@@ -8,7 +8,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "io.github.ivfrost.zestmusic"
+      "bundleIdentifier": "io.github.ivfrost.zestmusic",
+      "buildNumber": "1"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,6 +19,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "io.github.ivfrost.zestmusic",
+      "versionCode": 1,
       "permissions": ["android.permission.READ_MEDIA_AUDIO"]
     },
     "web": {

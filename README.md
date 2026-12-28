@@ -158,6 +158,16 @@ npx expo start -c    # after adding routes or changing tailwind classes
 - Stream music from a user-selected cloud provider, such as Google Drive
 - Resume an interrupted scan instead of restarting the folder
 
+## Versioning
+
+Releases follow [Semantic Versioning](https://semver.org/) and are tagged `vMAJOR.MINOR.PATCH`.
+Before tagging a release:
+
+1. Update `expo.version` in `app.json` and `version` in `package.json`.
+2. Increment `expo.android.versionCode` (integer) and `expo.ios.buildNumber` (string) in `app.json`.
+3. Add a `CHANGELOG.md` entry for the version.
+4. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`, then attach `android/app/build/outputs/apk/release/app-release.apk` to the GitHub release.
+
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
