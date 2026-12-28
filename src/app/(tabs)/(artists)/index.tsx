@@ -159,18 +159,17 @@ export default function ArtistTab() {
                 icon={FILTER_ICON}
               />
             </View>
-            {mode === 'all' && (
-              <View className="overflow-hidden rounded-md3-full">
-                <FilterDropdown
-                  label={SORT_OPTIONS[isDescending ? 1 : 0] ?? ''}
-                  options={SORT_OPTIONS}
-                  selectedIndex={isDescending ? 1 : 0}
-                  onSelect={index => setIsDescending(index === 1)}
-                  accessibilityLabel={`Sort artists, ${SORT_OPTIONS[isDescending ? 1 : 0]}`}
-                  icon={SORT_ICON}
-                />
-              </View>
-            )}
+            <View className="overflow-hidden rounded-md3-full">
+              <FilterDropdown
+                label={SORT_OPTIONS[isDescending ? 1 : 0] ?? ''}
+                options={SORT_OPTIONS}
+                selectedIndex={isDescending ? 1 : 0}
+                onSelect={index => setIsDescending(index === 1)}
+                accessibilityLabel={`Sort artists, ${SORT_OPTIONS[isDescending ? 1 : 0]}`}
+                icon={SORT_ICON}
+                disabled={mode !== 'all'}
+              />
+            </View>
           </>
         }
       >

@@ -118,22 +118,22 @@ export default function SettingsScreen() {
                 <Text className="text-body-large text-on-surface leading-tight">
                   Tapping the current song
                 </Text>
-                <Text className="mt-1 text-body-medium text-on-surface-variant opacity-70">
+                <Text className="mt-1 text-body-medium text-on-surface-variant">
                   Choose what happens when you tap the song that is already
                   playing.
                 </Text>
-                <View className="mt-4 flex-row gap-1">
+                <View className="mt-4 flex-row gap-1 rounded-md3-md bg-surface-container-high p-1">
                   {TAP_OPTIONS.map(option => {
                     const selected =
                       preferences.currentPlayingTapBehavior === option.value;
                     return (
                       <View
                         key={option.value}
-                        className="flex-1 overflow-hidden rounded-md3-full"
+                        className="flex-1 overflow-hidden rounded-md3-sm"
                       >
                         <Pressable
                           accessibilityRole="radio"
-                          accessibilityState={{ selected }}
+                          accessibilityState={{ checked: selected }}
                           onPress={() =>
                             void updatePreferences({
                               currentPlayingTapBehavior: option.value,
@@ -143,7 +143,7 @@ export default function SettingsScreen() {
                             color: rippleColor,
                             borderless: true,
                           }}
-                          className={`items-center py-2 ${
+                          className={`h-11 items-center justify-center rounded-md3-sm ${
                             selected ? 'bg-primary-container' : ''
                           }`}
                         >
@@ -167,12 +167,12 @@ export default function SettingsScreen() {
 
             <Section title="Artist images">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">
-                <View className="flex-row items-center gap-4 px-4 py-3">
+                <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
                   <View className="flex-1">
                     <Text className="text-body-large text-on-surface">
                       Show artist images
                     </Text>
-                    <Text className="mt-0.5 text-body-medium text-on-surface-variant opacity-70">
+                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
                       Portraits from Wikimedia Commons
                     </Text>
                   </View>
@@ -185,25 +185,25 @@ export default function SettingsScreen() {
                       })
                     }
                     trackColor={{
-                      false: colors.surfaceContainerHigh,
+                      false: colors.outlineVariant,
                       true: colors.primary,
                     }}
                     thumbColor={
                       !imagesDisabled ? colors.onPrimary : colors.outline
                     }
-                    ios_backgroundColor={colors.surfaceContainerHigh}
+                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
                 <RowSeparator dividerColor={dividerColor} />
                 <View
-                  className="flex-row items-center gap-4 px-4 py-3"
+                  className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
                   style={{ opacity: imagesDisabled ? 0.4 : 1 }}
                 >
                   <View className="flex-1">
                     <Text className="text-body-large text-on-surface">
                       Deezer fallback
                     </Text>
-                    <Text className="mt-0.5 text-body-medium text-on-surface-variant opacity-70">
+                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
                       Look up artists missing from Wikimedia. Sends their names
                       to Deezer.
                     </Text>
@@ -218,7 +218,7 @@ export default function SettingsScreen() {
                       })
                     }
                     trackColor={{
-                      false: colors.surfaceContainerHigh,
+                      false: colors.outlineVariant,
                       true: colors.primary,
                     }}
                     thumbColor={
@@ -226,7 +226,7 @@ export default function SettingsScreen() {
                         ? colors.onPrimary
                         : colors.outline
                     }
-                    ios_backgroundColor={colors.surfaceContainerHigh}
+                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
               </View>
@@ -241,11 +241,11 @@ export default function SettingsScreen() {
                   onPress={() => void addMusicFolder()}
                   android_ripple={{ color: rippleColor, foreground: true }}
                   style={({ pressed }) =>
-                    pressed ? { opacity: 0.6 } : undefined
+                    pressed ? { opacity: 0.7 } : undefined
                   }
-                  className="flex-row items-center gap-4 px-4 py-2"
+                  className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
                 >
-                  <View className="h-14 w-14 items-center justify-center rounded-md3-sm bg-surface-variant">
+                  <View className="h-14 w-14 items-center justify-center rounded-md3-md bg-surface-variant">
                     <SymbolView
                       name={{
                         ios: 'folder.badge.plus',
@@ -260,7 +260,7 @@ export default function SettingsScreen() {
                     <Text className="text-body-large text-on-surface">
                       Add music folder
                     </Text>
-                    <Text className="mt-0.5 text-body-medium text-on-surface-variant opacity-60">
+                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
                       {isAdding
                         ? 'Opening folder picker…'
                         : 'Choose a folder to scan for music'}
@@ -274,9 +274,12 @@ export default function SettingsScreen() {
                     isScanning && scanningLocationUri === location.uri;
                   return (
                     <View key={location.uri}>
-                      <RowSeparator dividerColor={dividerColor} />
-                      <View className="flex-row items-center gap-4 px-4 py-2">
-                        <View className="h-14 w-14 items-center justify-center rounded-md3-sm bg-surface-variant">
+                      <RowSeparator
+                        dividerColor={dividerColor}
+                        insetStart={88}
+                      />
+                      <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                        <View className="h-14 w-14 items-center justify-center rounded-md3-md bg-surface-variant">
                           <SymbolView
                             name={{
                               ios: 'folder',
@@ -297,7 +300,7 @@ export default function SettingsScreen() {
                           {isScanningThis ? (
                             <Text
                               numberOfLines={1}
-                              className="mt-0.5 text-body-medium text-on-surface-variant opacity-60"
+                              className="mt-0.5 text-body-medium text-on-surface-variant"
                             >
                               {scanningSongTitle ??
                                 (scanningAction === 'remove'
@@ -307,14 +310,14 @@ export default function SettingsScreen() {
                           ) : volume ? (
                             <Text
                               numberOfLines={1}
-                              className="mt-0.5 text-body-medium text-on-surface-variant opacity-60"
+                              className="mt-0.5 text-body-medium text-on-surface-variant"
                             >
                               {`${volume.charAt(0).toUpperCase()}${volume.slice(1)} storage`}
                             </Text>
                           ) : null}
                         </View>
                         {isScanningThis ? (
-                          <View className="h-10 w-10 items-center justify-center">
+                          <View className="h-12 w-12 items-center justify-center">
                             <ActivityIndicator
                               size="small"
                               color={colors.onSurfaceVariant}
@@ -324,15 +327,17 @@ export default function SettingsScreen() {
                           <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={`Remove ${name}`}
-                            hitSlop={8}
                             android_ripple={{
                               color: rippleColor,
                               borderless: true,
                             }}
+                            style={({ pressed }) =>
+                              pressed ? { opacity: 0.7 } : undefined
+                            }
                             onPress={() =>
                               confirmRemoveLocation(location, name)
                             }
-                            className="h-10 w-10 items-center justify-center rounded-md3-full"
+                            className="h-12 w-12 items-center justify-center rounded-md3-full"
                           >
                             <SymbolView
                               name={{
@@ -352,8 +357,8 @@ export default function SettingsScreen() {
 
                 {locations.length === 0 ? (
                   <>
-                    <RowSeparator dividerColor={dividerColor} />
-                    <Text className="px-4 py-3 text-body-medium text-on-surface-variant opacity-70">
+                    <RowSeparator dividerColor={dividerColor} insetStart={88} />
+                    <Text className="px-4 py-3 text-body-medium text-on-surface-variant">
                       No folders added yet
                     </Text>
                   </>
@@ -368,7 +373,7 @@ export default function SettingsScreen() {
                   onPress={() => void refresh()}
                   android_ripple={{ color: rippleColor, borderless: false }}
                   style={({ pressed }) =>
-                    pressed ? { opacity: 0.6 } : undefined
+                    pressed ? { opacity: 0.7 } : undefined
                   }
                   className="mt-3 h-12 flex-row items-center justify-center gap-2 self-start rounded-md3-full bg-primary-container px-5"
                 >

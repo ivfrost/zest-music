@@ -16,6 +16,10 @@ export const LIGHT_MATERIAL_COLORS = {
   surfaceContainerLow: '#F3F3F3',
   surfaceContainer: '#EEEEEE',
   surfaceContainerHigh: '#E8E8E8',
+  inverseSurface: '#303030',
+  inverseOnSurface: '#F2F2F2',
+  error: '#BA1A1A',
+  onError: '#FFFFFF',
   outline: '#777777',
   outlineVariant: '#C6C6C6',
 };
@@ -36,6 +40,10 @@ export const DARK_MATERIAL_COLORS: MaterialPalette = {
   surfaceContainerLow: '#1B1B1B',
   surfaceContainer: '#202020',
   surfaceContainerHigh: '#2A2A2A',
+  inverseSurface: '#E2E2E2',
+  inverseOnSurface: '#303030',
+  error: '#FFB4AB',
+  onError: '#690005',
   outline: '#919191',
   outlineVariant: '#474747',
 };

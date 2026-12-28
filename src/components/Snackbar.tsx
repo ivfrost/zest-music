@@ -34,10 +34,15 @@ export function Snackbar({ message, onDismiss }: SnackbarProps) {
 
   return (
     <View pointerEvents="none" style={styles.container}>
-      <View className="rounded-md3-sm bg-primary-container px-4 py-3">
+      <View
+        accessibilityLiveRegion="polite"
+        accessibilityRole="alert"
+        className="rounded-md3-xs bg-inverse-surface px-4 py-3"
+        style={styles.card}
+      >
         <Text
           numberOfLines={2}
-          className="text-body-medium text-on-primary-container"
+          className="text-body-medium text-inverse-on-surface"
         >
           {message.text}
         </Text>
@@ -54,5 +59,12 @@ const styles = StyleSheet.create({
     bottom: MINI_PLAYER_CLEARANCE,
     alignItems: 'center',
     zIndex: 200,
+  },
+  card: {
+    elevation: 6,
+    shadowColor: '#000000',
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
   },
 });

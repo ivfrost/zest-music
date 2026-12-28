@@ -214,8 +214,6 @@ export default function SongsTab() {
       ? 'All songs'
       : MODE_LABELS[mode];
 
-  const showHeader = albumId === null || visibleSongs.length > 0;
-
   const emptyMessage = albumId
     ? 'No songs in this album'
     : mode === 'recent'
@@ -293,87 +291,90 @@ export default function SongsTab() {
           </View>
         }
         label={countLabel}
-        showHeader={showHeader}
         actions={
           <>
-            {albumId === null && (
-              <View className="overflow-hidden rounded-md3-full">
-                <FilterDropdown
-                  label={MODE_LABELS[mode]}
-                  options={MODE_OPTIONS}
-                  selectedIndex={MODES.indexOf(mode)}
-                  onSelect={index => {
-                    const next = MODES[index];
-                    if (next) setMode(next);
+            <View className="overflow-hidden rounded-md3-full">
+              <FilterDropdown
+                label={MODE_LABELS[mode]}
+                options={MODE_OPTIONS}
+                selectedIndex={MODES.indexOf(mode)}
+                onSelect={index => {
+                  const next = MODES[index];
+                  if (next) setMode(next);
+                }}
+                accessibilityLabel={`Filter songs, ${MODE_LABELS[mode]}`}
+                icon={FILTER_ICON}
+                disabled={albumId !== null}
+              />
+            </View>
+            <View className="overflow-hidden rounded-md3-full">
+              <FilterDropdown
+                label={SORT_LABELS[sort]}
+                options={SORT_OPTIONS}
+                selectedIndex={SORTS.indexOf(sort)}
+                onSelect={index => {
+                  const next = SORTS[index];
+                  if (next) setSort(next);
+                }}
+                accessibilityLabel={`Sort songs, ${SORT_LABELS[sort]}`}
+                icon={SORT_ICON}
+                disabled={albumId === null && mode !== 'all'}
+              />
+            </View>
+            <View className="overflow-hidden rounded-md3-full">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Shuffle all, ${visibleSongs.length} songs`}
+                accessibilityState={{ disabled: visibleSongs.length === 0 }}
+                disabled={visibleSongs.length === 0}
+                onPress={playAllShuffled}
+                android_ripple={{
+                  color: rippleColor,
+                  borderless: true,
+                }}
+                style={({ pressed }) => ({
+                  opacity: visibleSongs.length === 0 ? 0.24 : pressed ? 0.7 : 1,
+                })}
+                className="h-12 w-12 items-center justify-center"
+              >
+                <SymbolView
+                  name={{
+                    ios: 'shuffle',
+                    android: 'shuffle',
+                    web: 'shuffle',
                   }}
-                  accessibilityLabel={`Filter songs, ${MODE_LABELS[mode]}`}
-                  icon={FILTER_ICON}
+                  size={20}
+                  tintColor={colors.onSurfaceVariant}
                 />
-              </View>
-            )}
-            {(albumId !== null || mode === 'all') && (
-              <View className="overflow-hidden rounded-md3-full">
-                <FilterDropdown
-                  label={SORT_LABELS[sort]}
-                  options={SORT_OPTIONS}
-                  selectedIndex={SORTS.indexOf(sort)}
-                  onSelect={index => {
-                    const next = SORTS[index];
-                    if (next) setSort(next);
+              </Pressable>
+            </View>
+            <View className="overflow-hidden rounded-md3-full">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Play all, ${visibleSongs.length} songs`}
+                accessibilityState={{ disabled: visibleSongs.length === 0 }}
+                disabled={visibleSongs.length === 0}
+                onPress={playAll}
+                android_ripple={{
+                  color: rippleColor,
+                  borderless: true,
+                }}
+                style={({ pressed }) => ({
+                  opacity: visibleSongs.length === 0 ? 0.24 : pressed ? 0.7 : 1,
+                })}
+                className="h-12 w-12 items-center justify-center"
+              >
+                <SymbolView
+                  name={{
+                    ios: 'play.fill',
+                    android: 'play_arrow',
+                    web: 'play_arrow',
                   }}
-                  accessibilityLabel={`Sort songs, ${SORT_LABELS[sort]}`}
-                  icon={SORT_ICON}
+                  size={24}
+                  tintColor={colors.onSurfaceVariant}
                 />
-              </View>
-            )}
-            {visibleSongs.length > 0 && (
-              <>
-                <View className="overflow-hidden rounded-md3-full">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Shuffle all, ${visibleSongs.length} songs`}
-                    onPress={playAllShuffled}
-                    android_ripple={{
-                      color: rippleColor,
-                      borderless: true,
-                    }}
-                    className="h-12 w-12 items-center justify-center"
-                  >
-                    <SymbolView
-                      name={{
-                        ios: 'shuffle',
-                        android: 'shuffle',
-                        web: 'shuffle',
-                      }}
-                      size={20}
-                      tintColor={colors.onSurfaceVariant}
-                    />
-                  </Pressable>
-                </View>
-                <View className="overflow-hidden rounded-md3-full">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Play all, ${visibleSongs.length} songs`}
-                    onPress={playAll}
-                    android_ripple={{
-                      color: rippleColor,
-                      borderless: true,
-                    }}
-                    className="h-12 w-12 items-center justify-center"
-                  >
-                    <SymbolView
-                      name={{
-                        ios: 'play.fill',
-                        android: 'play_arrow',
-                        web: 'play_arrow',
-                      }}
-                      size={24}
-                      tintColor={colors.onSurfaceVariant}
-                    />
-                  </Pressable>
-                </View>
-              </>
-            )}
+              </Pressable>
+            </View>
           </>
         }
       >
