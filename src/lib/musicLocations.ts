@@ -43,3 +43,39 @@ export async function removeMusicLocation(
   await storage.setItem(STORAGE_KEYS.musicLocations, JSON.stringify(updated));
   return updated;
 }
+
+/** Last complete walk time per location URI, so fresh scans survive restarts. */
+export async function loadMusicScanTimes(): Promise<Map<string, number>> {
+  const json = await storage.getItem(STORAGE_KEYS.musicScanTimes);
+  if (json === null) return new Map();
+
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    console.warn('Malformed music scan times JSON; ignoring it.');
+    return new Map();
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return new Map();
+  }
+
+  const times = new Map<string, number>();
+  for (const [uri, at] of Object.entries(value)) {
+    if (typeof at === 'number' && Number.isFinite(at)) times.set(uri, at);
+  }
+  return times;
+}
+
+export async function saveMusicScanTimes(
+  times: ReadonlyMap<string, number>,
+): Promise<void> {
+  try {
+    await storage.setItem(
+      STORAGE_KEYS.musicScanTimes,
+      JSON.stringify(Object.fromEntries(times)),
+    );
+  } catch (error) {
+    console.warn('Could not save music scan times:', error);
+  }
+}

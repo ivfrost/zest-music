@@ -26,7 +26,9 @@ import { indexAudioFiles, type LibraryAudioFile } from '@/lib/musicIndexer';
 import {
   addMusicLocation,
   loadMusicLocations,
+  loadMusicScanTimes,
   removeMusicLocation,
+  saveMusicScanTimes,
 } from '@/lib/musicLocations';
 import {
   clearStoredArtworkCache,
@@ -47,8 +49,8 @@ import type { Song } from '@/types/songs';
 const PURGE_BATCH_SIZE = 200;
 const INDEX_BATCH_SIZE = 25;
 const SONG_REPORT_INTERVAL_MS = 250;
-/** A location is not walked again on foreground until this much time passes. */
-const FOREGROUND_RESCAN_INTERVAL_MS = 2 * 60 * 1000;
+/** A location is not walked again automatically within this window. */
+const RESCAN_WINDOW_MS = 2 * 60 * 1000;
 
 type MusicLocationsContextValue = {
   locations: MusicLocation[];
@@ -360,6 +362,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
             if (missing.length > 0) await purgeOrphanedRows(db);
             if (missing.length > 0) didChange = true;
             lastScannedAt.current.set(location.uri, Date.now());
+            void saveMusicScanTimes(lastScannedAt.current);
           } catch (error) {
             console.warn(`Could not scan music folder ${location.uri}:`, error);
           }
@@ -413,22 +416,42 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let cancelled = false;
-    refresh('app-boot', false)
-      .then(loaded => {
+    void (async () => {
+      try {
+        const [loaded, savedTimes] = await Promise.all([
+          refresh('app-boot', false),
+          loadMusicScanTimes(),
+        ]);
         if (cancelled) return;
+
+        const known = new Set(loaded.map(location => location.uri));
+        lastScannedAt.current = new Map(
+          [...savedTimes].filter(([uri]) => known.has(uri)),
+        );
+
+        const now = Date.now();
+        const stale = loaded.filter(
+          location =>
+            now - (lastScannedAt.current.get(location.uri) ?? 0) >=
+            RESCAN_WINDOW_MS,
+        );
+        if (stale.length === 0) return;
+
         // The cached library is on screen by now. Walk the folders on the next tick so
         // they do not compete with the first render for the JS thread.
         setTimeout(() => {
           if (cancelled) return;
           setIsScanning(true);
-          scanLocations(loaded, 'app-boot')
+          scanLocations(stale, 'app-boot')
             .catch(error =>
               console.warn('Unable to scan music folders:', error),
             )
             .finally(() => setIsScanning(false));
         }, 0);
-      })
-      .catch(error => console.warn('Unable to load music library:', error));
+      } catch (error) {
+        console.warn('Unable to load music library:', error);
+      }
+    })();
     return () => {
       cancelled = true;
       // Stop an in-flight scan before the provider's DB connection closes.
@@ -448,7 +471,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       const stale = loaded.filter(
         location =>
           now - (lastScannedAt.current.get(location.uri) ?? 0) >=
-          FOREGROUND_RESCAN_INTERVAL_MS,
+          RESCAN_WINDOW_MS,
       );
       if (stale.length === 0) return;
 
@@ -564,6 +587,8 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
     setIsScanning(true);
     try {
       await storage.removeItem(STORAGE_KEYS.musicLocations);
+      lastScannedAt.current.clear();
+      await saveMusicScanTimes(lastScannedAt.current);
       setLocations([]);
       await purgeSongs(null, 'locations-cleared');
       return [];
@@ -581,6 +606,8 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
         // folder saved, so the next scan rebuilds its rows instead of orphaning them.
         await purgeSongs(location.uri, 'folder-removed');
         const remaining = await removeMusicLocation(location);
+        lastScannedAt.current.delete(location.uri);
+        await saveMusicScanTimes(lastScannedAt.current);
         setLocations(remaining);
         return remaining;
       } finally {
