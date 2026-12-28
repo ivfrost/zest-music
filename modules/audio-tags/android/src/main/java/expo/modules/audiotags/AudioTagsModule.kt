@@ -126,11 +126,15 @@ class AudioTagsModule : Module() {
     /** Release identity -> cover URI already written during this scan. */
     private val artworkCache = ConcurrentHashMap<String, String>()
 
+    /** Serializes the first cover write for each release across tag readers. */
+    private val artworkLocks = ConcurrentHashMap<String, Any>()
+
     override fun definition() = ModuleDefinition {
         Name("AudioTags")
 
         Function("clearArtworkCache") {
             artworkCache.clear()
+            artworkLocks.clear()
         }
 
         // jaudiotagger logs every metadata block at INFO, which is noise for each file.
@@ -177,10 +181,17 @@ class AudioTagsModule : Module() {
                         musicBrainzArtistIds = allMatching(tag, ARTIST_ID_KEYS)
                         musicBrainzAlbumArtistIds = allMatching(tag, ALBUM_ARTIST_ID_KEYS)
                         val artworkKey = releaseArtworkKey(tag)
-                        artworkUri = cachedArtwork(artworkKey)
-                            ?: storeArtwork(tag, context.filesDir).also { uri ->
-                                if (uri.isNotEmpty()) artworkCache[artworkKey] = uri
+                        val artworkLock = artworkLocks.computeIfAbsent(artworkKey) { Any() }
+                        artworkUri = try {
+                            synchronized(artworkLock) {
+                                cachedArtwork(artworkKey)
+                                    ?: storeArtwork(tag, context.filesDir).also { uri ->
+                                        if (uri.isNotEmpty()) artworkCache[artworkKey] = uri
+                                    }
                             }
+                        } finally {
+                            artworkLocks.remove(artworkKey, artworkLock)
+                        }
                     }
                 } finally {
                     descriptor.close()

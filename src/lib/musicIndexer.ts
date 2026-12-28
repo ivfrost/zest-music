@@ -132,7 +132,14 @@ export async function indexAudioFile(
   db: LibraryDatabase,
   file: LibraryAudioFile,
 ): Promise<string> {
-  const tags = await readTags(file);
+  return writeAudioFile(db, file, await readTags(file));
+}
+
+async function writeAudioFile(
+  db: LibraryDatabase,
+  file: LibraryAudioFile,
+  tags: AudioTags,
+): Promise<string> {
   const title = tags.title || titleFromFilename(file.name);
 
   const albumArtistNames = tags.albumArtists;
@@ -216,25 +223,88 @@ export async function indexAudioFile(
   return title;
 }
 
+const TAG_READ_CONCURRENCY = 4;
+
+type IndexedRead =
+  | { file: LibraryAudioFile; tags: AudioTags }
+  | { file: LibraryAudioFile; error: unknown };
+
 /**
- * Indexes files in batches. SQLite commits and fsyncs once per batch, not once per
- * row. One unreadable file does not abort the batch.
+ * Indexes files with concurrent tag reads. Parsing runs on native IO threads in
+ * parallel; completed results are written sequentially in short transactions so
+ * one unreadable file does not abort the batch and the DB lock stays brief.
  */
 export async function indexAudioFiles(
   db: LibraryDatabase,
   files: readonly LibraryAudioFile[],
   report: (title: string) => void,
 ): Promise<void> {
-  // Drizzle queries share the expo-sqlite connection, so they run inside this
-  // transaction. Drizzle's own `transaction` type rejects async callbacks.
-  await db.$client.withTransactionAsync(async () => {
-    for (const file of files) {
+  if (files.length === 0) return;
+
+  const concurrency = Math.min(TAG_READ_CONCURRENCY, files.length);
+  const pending: IndexedRead[] = [];
+  let completedReads = 0;
+  let wakeWriter: (() => void) | null = null;
+
+  const notifyWriter = () => {
+    const wake = wakeWriter;
+    if (!wake) return;
+    wakeWriter = null;
+    wake();
+  };
+  const pushResult = (result: IndexedRead) => {
+    pending.push(result);
+    completedReads += 1;
+    notifyWriter();
+  };
+
+  let nextIndex = 0;
+  const workers = Array.from({ length: concurrency }, async () => {
+    while (nextIndex < files.length) {
+      const file = files[nextIndex];
+      nextIndex += 1;
       try {
-        report(titleFromFilename(file.name));
-        report(await indexAudioFile(db, file));
+        pushResult({ file, tags: await readTags(file) });
       } catch (error) {
-        console.warn(`Could not index music file ${file.uri}:`, error);
+        pushResult({ file, error });
       }
     }
   });
+
+  const writer = async () => {
+    while (completedReads < files.length || pending.length > 0) {
+      if (pending.length === 0) {
+        await new Promise<void>(resolve => {
+          wakeWriter = resolve;
+        });
+        continue;
+      }
+
+      const batch = pending.splice(0);
+      // Drizzle queries share the expo-sqlite connection, so they run inside this
+      // transaction. Drizzle's own `transaction` type rejects async callbacks.
+      await db.$client.withTransactionAsync(async () => {
+        for (const result of batch) {
+          if ('error' in result) {
+            console.warn(
+              `Could not index music file ${result.file.uri}:`,
+              result.error,
+            );
+            continue;
+          }
+          try {
+            report(titleFromFilename(result.file.name));
+            report(await writeAudioFile(db, result.file, result.tags));
+          } catch (error) {
+            console.warn(
+              `Could not index music file ${result.file.uri}:`,
+              error,
+            );
+          }
+        }
+      });
+    }
+  };
+
+  await Promise.all([writer(), ...workers]);
 }
