@@ -494,9 +494,18 @@ class AudioEngine {
 
   private releaseSource() {
     this.handle = null;
-    // The Audio element owns and disposes its file source. Dropping the
-    // reference lets the next onLoad build a fresh media-element source.
+    // A MediaElementAudioSourceNode stays attached to the audio graph until it is
+    // disconnected. Dropping the reference alone leaked one source per skip.
+    const mediaSource = this.mediaSource;
     this.mediaSource = null;
+    if (!mediaSource) return;
+    try {
+      mediaSource.disconnect();
+    } catch (error) {
+      if (__DEV__) {
+        console.warn('[Audio] Could not disconnect previous source', error);
+      }
+    }
   }
 
   /**

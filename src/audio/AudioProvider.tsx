@@ -151,7 +151,7 @@ function StreamingAudio({ onEnded }: { onEnded: () => void }) {
 
   return (
     <Audio
-      key={sourceInfo?.generation ?? 0}
+      key={sourceInfo ? `${sourceInfo.uri}:${sourceInfo.generation}` : 'none'}
       ref={handleRef}
       source={source}
       context={audioEngine.audioContext}
