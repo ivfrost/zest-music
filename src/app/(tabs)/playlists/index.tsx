@@ -13,6 +13,7 @@ import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { deletePlaylist } from '@/db/library';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import useMusicLocations from '@/hooks/useMusicLocation';
 import { nameCollator } from '@/lib/collator';
 import {
   type PlaylistSummary,
@@ -41,7 +42,18 @@ const SORT_OPTIONS = ['Name A–Z', 'Name Z–A'];
 export default function PlaylistTab() {
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
+  const { songs, releaseById } = useMusicLocations();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
+  const artworkBySongId = useMemo(
+    () =>
+      new Map(
+        songs.map(song => [
+          song.id,
+          releaseById.get(song.releaseId)?.artworkUri ?? null,
+        ]),
+      ),
+    [songs, releaseById],
+  );
   const renderSeparator = useRowSeparator(dividerColor, 88);
   const [isCreating, setIsCreating] = useState(false);
   const [isDescending, setIsDescending] = useState(false);
@@ -177,6 +189,11 @@ export default function PlaylistTab() {
               <Row
                 title={playlist.title}
                 subtitle={songLabel(playlist.songCount)}
+                artworkUri={
+                  playlist.firstSongId
+                    ? (artworkBySongId.get(playlist.firstSongId) ?? null)
+                    : null
+                }
                 icon={QUEUE_ICON}
                 iconColor={colors.onSurfaceVariant}
                 rippleColor={rippleColor}

@@ -9,6 +9,7 @@ import {
   getSongDisplayInfo,
 } from '@/audio/trackHelpers';
 import { ActionSheet } from '@/components/ActionSheet';
+import { EmptyState } from '@/components/EmptyState';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
@@ -90,6 +91,7 @@ export default function PlaylistDetailScreen() {
             accessibilityLabel="Back"
             onPress={() => router.back()}
             android_ripple={{ color: rippleColor, borderless: true }}
+            style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
             className="h-full w-full items-center justify-center"
           >
             <SymbolView
@@ -108,7 +110,7 @@ export default function PlaylistDetailScreen() {
           >
             {playlist?.title ?? 'Playlist'}
           </Text>
-          <Text className="text-body-medium text-on-surface-variant opacity-70">
+          <Text className="text-body-medium text-on-surface-variant">
             {songLabel(playlistSongs.length)}
           </Text>
         </View>
@@ -121,9 +123,15 @@ export default function PlaylistDetailScreen() {
         ItemSeparatorComponent={renderSeparator}
         contentContainerStyle={{ paddingBottom: MINI_PLAYER_CLEARANCE }}
         ListEmptyComponent={
-          <Text className="p-6 text-on-surface-variant">
-            No songs in this playlist
-          </Text>
+          <EmptyState
+            title="No songs in this playlist"
+            description="Long-press a song and choose Add to playlist"
+            icon={{
+              ios: 'music.note.list',
+              android: 'queue_music',
+              web: 'queue_music',
+            }}
+          />
         }
         renderItem={({ item: song }) => {
           const release = releaseById.get(song.releaseId);

@@ -30,6 +30,12 @@ const CHEVRON = {
   web: 'arrow_drop_down',
 } as const;
 
+const CHECK_ICON = {
+  ios: 'checkmark',
+  android: 'check',
+  web: 'check',
+} as const;
+
 export const FILTER_ICON = {
   ios: 'line.3.horizontal.decrease',
   android: 'filter_list',
@@ -62,7 +68,7 @@ export function FilterDropdown({
 
   const triggerClass = icon
     ? 'h-12 w-12 items-center justify-center'
-    : 'h-9 flex-row items-center gap-1 pl-3 pr-2';
+    : 'h-12 flex-row items-center gap-1 pl-3 pr-2';
 
   const content = icon ? (
     <SymbolView
@@ -120,6 +126,7 @@ export function FilterDropdown({
           visible={isSheetOpen}
           title={accessibilityLabel}
           options={options}
+          selectedIndex={selectedIndex}
           itemChevron={itemChevron}
           onSelect={index => {
             setIsSheetOpen(false);
@@ -132,7 +139,7 @@ export function FilterDropdown({
   }
 
   return (
-    <View className={icon ? 'h-12 w-12' : 'h-9'}>
+    <View className={icon ? 'h-12 w-12' : 'h-12'}>
       <Host matchContents>
         <DropdownMenu
           expanded={isExpanded}
@@ -164,7 +171,17 @@ export function FilterDropdown({
                 <DropdownMenuItem.Text>
                   <ComposeText>{option}</ComposeText>
                 </DropdownMenuItem.Text>
-                {itemChevron ? (
+                {index === selectedIndex ? (
+                  <DropdownMenuItem.TrailingIcon>
+                    <RNHostView matchContents>
+                      <SymbolView
+                        name={CHECK_ICON}
+                        size={20}
+                        tintColor={colors.primary}
+                      />
+                    </RNHostView>
+                  </DropdownMenuItem.TrailingIcon>
+                ) : itemChevron ? (
                   <DropdownMenuItem.TrailingIcon>
                     <RNHostView matchContents>
                       <SymbolView

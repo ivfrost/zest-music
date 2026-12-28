@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle, useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo } from 'react';
@@ -9,6 +9,7 @@ export interface PlaylistSummary {
   id: string;
   title: string;
   songCount: number;
+  firstSongId: string | null;
 }
 
 /** The provider's connection, wrapped once per connection for Drizzle. */
@@ -35,20 +36,29 @@ export function usePlaylists(): PlaylistSummary[] {
 
   const { data: memberships } = useLiveQuery(
     db
-      .select({ playlistId: schema.songPlaylists.playlistId })
-      .from(schema.songPlaylists),
+      .select({
+        playlistId: schema.songPlaylists.playlistId,
+        songId: schema.songPlaylists.songId,
+      })
+      .from(schema.songPlaylists)
+      .orderBy(sql`rowid`),
     [db],
   );
 
   return useMemo(() => {
     const counts = new Map<string, number>();
+    const firstSongIds = new Map<string, string>();
     for (const row of memberships) {
       counts.set(row.playlistId, (counts.get(row.playlistId) ?? 0) + 1);
+      if (!firstSongIds.has(row.playlistId)) {
+        firstSongIds.set(row.playlistId, row.songId);
+      }
     }
 
     return playlists.map(playlist => ({
       ...playlist,
       songCount: counts.get(playlist.id) ?? 0,
+      firstSongId: firstSongIds.get(playlist.id) ?? null,
     }));
   }, [playlists, memberships]);
 }
@@ -61,7 +71,8 @@ export function usePlaylistSongIds(playlistId: string): string[] {
     db
       .select({ songId: schema.songPlaylists.songId })
       .from(schema.songPlaylists)
-      .where(eq(schema.songPlaylists.playlistId, playlistId)),
+      .where(eq(schema.songPlaylists.playlistId, playlistId))
+      .orderBy(sql`rowid`),
     [db, playlistId],
   );
 

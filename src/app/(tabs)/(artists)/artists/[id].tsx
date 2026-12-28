@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlbumRow } from '@/components/AlbumRow';
+import { EmptyState } from '@/components/EmptyState';
 import { useArtistImages } from '@/hooks/useArtistImages';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
@@ -28,7 +29,7 @@ const HERO_HEIGHT = 280;
 export default function ArtistDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { artists, songs, releaseById } = useMusicLocations();
-  const { vars: themeVars, colors } = useMaterialTheme();
+  const { vars: themeVars, colors, rippleColor } = useMaterialTheme();
   const { preferences } = usePreferences();
   const insets = useSafeAreaInsets();
   const artist = artists.find(candidate => candidate.id === id);
@@ -40,6 +41,7 @@ export default function ArtistDetailScreen() {
   );
   const image = artist ? (artistImages.get(artist.id) ?? null) : null;
   const imageUri = image ? artistImageUrl(image, 'hero') : null;
+  const overImage = Boolean(imageUri);
   const [heroAtTop, setHeroAtTop] = useState(true);
   const heroAtTopRef = useRef(true);
 
@@ -99,7 +101,7 @@ export default function ArtistDetailScreen() {
 
   return (
     <View style={[themeVars, { flex: 1 }]} className="bg-background">
-      <StatusBar style={heroAtTop && imageUri ? 'light' : 'auto'} />
+      <StatusBar style={heroAtTop && overImage ? 'light' : 'auto'} />
 
       <ScrollView
         className="flex-1"
@@ -144,7 +146,7 @@ export default function ArtistDetailScreen() {
           <Text className="text-headline-small font-medium text-on-surface">
             {artist?.name ?? 'Unknown artist'}
           </Text>
-          <Text className="mt-1 text-body-medium text-on-surface-variant opacity-70">
+          <Text className="mt-1 text-body-medium text-on-surface-variant">
             {albums.length === 1 ? '1 album' : `${albums.length} albums`}
           </Text>
         </View>
@@ -169,7 +171,10 @@ export default function ArtistDetailScreen() {
             ))}
           </ScrollView>
         ) : (
-          <Text className="px-4 py-6 text-on-surface-variant">No albums</Text>
+          <EmptyState
+            title="No albums"
+            icon={{ ios: 'square.stack', android: 'album', web: 'album' }}
+          />
         )}
       </ScrollView>
 
@@ -187,10 +192,20 @@ export default function ArtistDetailScreen() {
           accessibilityLabel="Go back"
           onPress={() => router.back()}
           android_ripple={{
-            color: 'rgba(255, 255, 255, 0.25)',
+            color:
+              overImage && heroAtTop
+                ? 'rgba(255, 255, 255, 0.25)'
+                : rippleColor,
             borderless: true,
           }}
-          className="h-10 w-10 items-center justify-center bg-black/40"
+          style={({ pressed }) => ({
+            backgroundColor:
+              overImage && heroAtTop
+                ? 'rgba(0, 0, 0, 0.48)'
+                : colors.surfaceContainerHigh,
+            opacity: pressed ? 0.8 : 1,
+          })}
+          className="h-12 w-12 items-center justify-center"
         >
           <SymbolView
             name={{
@@ -198,8 +213,8 @@ export default function ArtistDetailScreen() {
               android: 'arrow_back',
               web: 'arrow_back',
             }}
-            size={22}
-            tintColor="#FFFFFF"
+            size={24}
+            tintColor={overImage && heroAtTop ? '#FFFFFF' : colors.onSurface}
           />
         </Pressable>
       </View>

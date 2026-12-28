@@ -82,7 +82,7 @@ export function CenteredDialog({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: 'rgba(0, 0, 0, 0.5)' },
+  backdrop: { backgroundColor: 'rgba(0, 0, 0, 0.4)' },
   card: { maxWidth: 420, maxHeight: '80%' },
   body: { flexShrink: 1 },
 });

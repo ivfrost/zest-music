@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { addSongToPlaylist, createPlaylist } from '@/db/library';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import {
   type PlaylistSummary,
   useLibraryDatabase,
   usePlaylists,
 } from '@/hooks/usePlaylists';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { CenteredDialog } from './CenteredDialog';
 
 type PlaylistPickerProps = {
@@ -88,8 +88,10 @@ export function PlaylistPicker({
           <TextInput
             value={name}
             onChangeText={setName}
+            accessibilityLabel="Playlist name"
             placeholder="Playlist name"
             placeholderTextColor={colors.onSurfaceVariant}
+            selectionColor={colors.primary}
             autoFocus
             maxLength={80}
             returnKeyType="done"
@@ -104,7 +106,8 @@ export function PlaylistPicker({
               accessibilityLabel="Back to playlists"
               onPress={() => setMode('list')}
               android_ripple={{ color: rippleColor, borderless: true }}
-              className="rounded-md3-full px-4 py-2"
+              style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
+              className="min-h-12 items-center justify-center rounded-md3-full px-4"
             >
               <Text className="text-label-large text-primary">Cancel</Text>
             </Pressable>
@@ -112,10 +115,13 @@ export function PlaylistPicker({
               accessibilityRole="button"
               accessibilityLabel="Create playlist"
               disabled={!name.trim() || isBusy}
+              accessibilityState={{ disabled: !name.trim() || isBusy }}
               onPress={() => void createAndAdd()}
               android_ripple={{ color: rippleColor, borderless: true }}
-              className="rounded-md3-full px-4 py-2"
-              style={{ opacity: !name.trim() || isBusy ? 0.5 : 1 }}
+              className="min-h-12 items-center justify-center rounded-md3-full px-4"
+              style={({ pressed }) => ({
+                opacity: !name.trim() || isBusy ? 0.5 : pressed ? 0.7 : 1,
+              })}
             >
               <Text className="text-label-large text-primary">Create</Text>
             </Pressable>
@@ -147,7 +153,7 @@ export function PlaylistPicker({
                 >
                   {playlist.title}
                 </Text>
-                <Text className="mt-0.5 text-body-medium text-on-surface-variant opacity-70">
+                <Text className="mt-0.5 text-body-medium text-on-surface-variant">
                   {songLabel(playlist.songCount)}
                 </Text>
               </Pressable>
@@ -166,7 +172,7 @@ export function PlaylistPicker({
               borderTopColor: colors.outlineVariant,
             }}
           >
-            <Text className="text-body-large text-primary">New playlist…</Text>
+            <Text className="text-body-large text-primary">New playlist</Text>
           </Pressable>
         </ScrollView>
       )}

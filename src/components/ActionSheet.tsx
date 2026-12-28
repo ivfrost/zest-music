@@ -30,6 +30,7 @@ type ActionSheetProps = {
   title?: string;
   message?: string;
   options: readonly string[];
+  selectedIndex?: number;
   itemChevron?: boolean;
   onSelect: (index: number) => void;
   onCancel: () => void;
@@ -40,6 +41,7 @@ export function ActionSheet({
   title,
   message,
   options,
+  selectedIndex,
   itemChevron,
   onSelect,
   onCancel,
@@ -174,7 +176,7 @@ export function ActionSheet({
                 ) : null}
                 {message ? (
                   <Text
-                    className="mt-1 text-body-medium text-on-surface-variant opacity-70"
+                    className="mt-1 text-body-medium text-on-surface-variant"
                     numberOfLines={1}
                   >
                     {message}
@@ -197,7 +199,17 @@ export function ActionSheet({
                   <Text className="text-body-large text-on-surface">
                     {option}
                   </Text>
-                  {itemChevron ? (
+                  {index === selectedIndex ? (
+                    <SymbolView
+                      name={{
+                        ios: 'checkmark',
+                        android: 'check',
+                        web: 'check',
+                      }}
+                      size={20}
+                      tintColor={colors.primary}
+                    />
+                  ) : itemChevron ? (
                     <SymbolView
                       name={{
                         ios: 'chevron.right',

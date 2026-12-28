@@ -18,6 +18,7 @@ import {
   getSongDisplayInfo,
 } from '@/audio/trackHelpers';
 import { ArtistRow } from '@/components/ArtistRow';
+import { EmptyState } from '@/components/EmptyState';
 import { Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { SongRow } from '@/components/SongRow';
@@ -42,6 +43,12 @@ const SCOPES: { value: SearchScope; label: string }[] = [
   { value: 'songs', label: 'Songs' },
   { value: 'albums', label: 'Albums' },
 ];
+
+const SEARCH_ICON = {
+  ios: 'magnifyingglass',
+  android: 'search',
+  web: 'search',
+} as const;
 
 type SearchOverlayProps = {
   initialScope: SearchScope;
@@ -154,9 +161,10 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
     action();
   };
 
-  const emptyMessage = normalized
-    ? 'No results'
-    : 'Type to search your library';
+  const emptyTitle = normalized ? 'No results' : 'Search your library';
+  const emptyDescription = normalized
+    ? `Nothing matches “${query.trim()}”`
+    : 'Find songs, artists and albums';
 
   return (
     <Modal
@@ -177,25 +185,23 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
             className="flex-1"
           >
             <View className="flex-row items-center gap-2 px-4 py-3">
-              <View className="flex-1 flex-row items-center gap-2 rounded-md3-full bg-surface-container px-4 py-2">
+              <View className="min-h-12 flex-1 flex-row items-center gap-2 rounded-md3-full bg-surface-container px-4">
                 <SymbolView
-                  name={{
-                    ios: 'magnifyingglass',
-                    android: 'search',
-                    web: 'search',
-                  }}
-                  size={20}
+                  name={SEARCH_ICON}
+                  size={24}
                   tintColor={colors.onSurfaceVariant}
                 />
                 <TextInput
                   ref={searchInputRef}
                   showSoftInputOnFocus
+                  accessibilityLabel="Search library"
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="Search your library"
+                  placeholder="Search"
                   placeholderTextColor={colors.onSurfaceVariant}
+                  selectionColor={colors.primary}
                   returnKeyType="search"
-                  className="flex-1 text-body-large text-on-surface"
+                  className="flex-1 py-2 text-body-large text-on-surface"
                 />
                 {query ? (
                   <Pressable
@@ -203,6 +209,10 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                     accessibilityLabel="Clear search"
                     onPress={() => setQuery('')}
                     hitSlop={8}
+                    style={({ pressed }) =>
+                      pressed ? { opacity: 0.7 } : undefined
+                    }
+                    className="h-8 w-8 items-center justify-center rounded-md3-full"
                   >
                     <SymbolView
                       name={{
@@ -210,31 +220,33 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                         android: 'close',
                         web: 'close',
                       }}
-                      size={18}
+                      size={20}
                       tintColor={colors.onSurfaceVariant}
                     />
                   </Pressable>
                 ) : null}
               </View>
-              <View className="overflow-hidden rounded-md3-full">
+              <View className="h-12 w-12 overflow-hidden rounded-md3-full">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Close search"
                   onPress={onClose}
                   android_ripple={{ color: rippleColor, borderless: true }}
-                  hitSlop={8}
-                  className="p-2"
+                  style={({ pressed }) =>
+                    pressed ? { opacity: 0.7 } : undefined
+                  }
+                  className="h-full w-full items-center justify-center"
                 >
                   <SymbolView
                     name={{ ios: 'xmark', android: 'close', web: 'close' }}
-                    size={22}
+                    size={24}
                     tintColor={colors.onSurface}
                   />
                 </Pressable>
               </View>
             </View>
 
-            <View className="flex-row gap-1 px-4 pb-2">
+            <View className="mx-4 mb-2 flex-row gap-1 rounded-md3-full bg-surface-container p-1">
               {SCOPES.map(option => {
                 const selected = scope === option.value;
                 return (
@@ -247,7 +259,12 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                       accessibilityState={{ selected }}
                       onPress={() => setScope(option.value)}
                       android_ripple={{ color: rippleColor, borderless: true }}
-                      className={`items-center py-2 ${selected ? 'bg-primary-container' : ''}`}
+                      style={({ pressed }) =>
+                        pressed ? { opacity: 0.7 } : undefined
+                      }
+                      className={`h-11 items-center justify-center rounded-md3-full ${
+                        selected ? 'bg-primary-container' : ''
+                      }`}
                     >
                       <Text
                         numberOfLines={1}
@@ -277,7 +294,8 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                   songResults.length > 0 ? (
                     <View className="flex-row items-center py-1 pl-4 pr-1">
                       <Text className="flex-1 text-body-medium text-on-surface-variant">
-                        {songResults.length} songs
+                        {songResults.length}{' '}
+                        {songResults.length === 1 ? 'song' : 'songs'}
                       </Text>
                       <View className="overflow-hidden rounded-md3-full">
                         <Pressable
@@ -305,6 +323,9 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                             color: rippleColor,
                             borderless: true,
                           }}
+                          style={({ pressed }) =>
+                            pressed ? { opacity: 0.7 } : undefined
+                          }
                           className="h-12 w-12 items-center justify-center"
                         >
                           <SymbolView
@@ -313,7 +334,7 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                               android: 'shuffle',
                               web: 'shuffle',
                             }}
-                            size={20}
+                            size={24}
                             tintColor={colors.onSurfaceVariant}
                           />
                         </Pressable>
@@ -340,6 +361,9 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                             color: rippleColor,
                             borderless: true,
                           }}
+                          style={({ pressed }) =>
+                            pressed ? { opacity: 0.7 } : undefined
+                          }
                           className="h-12 w-12 items-center justify-center"
                         >
                           <SymbolView
@@ -357,9 +381,11 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                   ) : undefined
                 }
                 ListEmptyComponent={
-                  <Text className="p-6 text-center text-on-surface-variant">
-                    {emptyMessage}
-                  </Text>
+                  <EmptyState
+                    title={emptyTitle}
+                    description={emptyDescription}
+                    icon={SEARCH_ICON}
+                  />
                 }
                 renderItem={({ item: song }) => {
                   const release = releaseById.get(song.releaseId);
@@ -371,7 +397,7 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                     release && release.title !== song.title
                       ? release.title
                       : null;
-                  const subtitle = [albumTitle, artist || 'Unknown Artist']
+                  const subtitle = [artist || 'Unknown Artist', albumTitle]
                     .filter(Boolean)
                     .join(' · ');
 
@@ -410,9 +436,11 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                 onViewableItemsChanged={onViewableItemsChanged}
                 viewabilityConfig={viewabilityConfig}
                 ListEmptyComponent={
-                  <Text className="p-6 text-center text-on-surface-variant">
-                    {emptyMessage}
-                  </Text>
+                  <EmptyState
+                    title={emptyTitle}
+                    description={emptyDescription}
+                    icon={SEARCH_ICON}
+                  />
                 }
                 renderItem={({ item: artist }) => {
                   const artistImage = artistImages.get(artist.id);
@@ -447,9 +475,11 @@ export function SearchOverlay({ initialScope, onClose }: SearchOverlayProps) {
                 contentContainerClassName="py-2"
                 ItemSeparatorComponent={renderSeparator}
                 ListEmptyComponent={
-                  <Text className="p-6 text-center text-on-surface-variant">
-                    {emptyMessage}
-                  </Text>
+                  <EmptyState
+                    title={emptyTitle}
+                    description={emptyDescription}
+                    icon={SEARCH_ICON}
+                  />
                 }
                 renderItem={({ item: release }) => (
                   <Row
