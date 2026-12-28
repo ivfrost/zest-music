@@ -8,6 +8,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { MarqueeText } from '@/components/MarqueeText';
 import { useAudioProgress } from '@/hooks/useAudio';
 
 type MiniPlayerProps = {
@@ -110,15 +111,15 @@ export function MiniPlayerContent({
         )}
       </View>
       <View className="flex-1 justify-center">
-        <Text className="text-body-large text-on-surface" numberOfLines={1}>
+        <MarqueeText textClassName="text-body-large text-on-surface">
           {title}
-        </Text>
-        <Text
-          className="mt-0.5 text-body-medium text-on-surface-variant"
-          numberOfLines={1}
+        </MarqueeText>
+        <MarqueeText
+          containerClassName="mt-0.5"
+          textClassName="text-body-medium text-on-surface-variant"
         >
           {artist}
-        </Text>
+        </MarqueeText>
       </View>
     </View>
   );

@@ -36,6 +36,7 @@ import {
 } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { FilterDropdown } from '@/components/FilterDropdown';
+import { MarqueeText } from '@/components/MarqueeText';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useAudioProgress } from '@/hooks/useAudio';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -958,12 +959,9 @@ export function FullPlayer({
         </GestureDetector>
 
         <View className="mt-8 w-full">
-          <Text
-            className="text-headline-small font-semibold text-on-surface"
-            numberOfLines={1}
-          >
+          <MarqueeText textClassName="text-headline-small font-semibold text-on-surface">
             {title}
-          </Text>
+          </MarqueeText>
           <View className="mt-1">
             <View
               ref={artistRowRef}
@@ -1007,29 +1005,34 @@ export function FullPlayer({
               )}
             </View>
 
-            {album ? (
-              album.id ? (
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={`Open album ${album.title}`}
-                  onPress={() => onOpenAlbum(album.id as string)}
-                >
+            <View className="h-6 w-full justify-center overflow-hidden">
+              {album ? (
+                album.id ? (
+                  <Pressable
+                    className="w-full"
+                    accessibilityRole="link"
+                    accessibilityLabel={`Open album ${album.title}`}
+                    onPress={() => onOpenAlbum(album.id as string)}
+                  >
+                    <Text
+                      className="w-full text-title-medium text-on-surface-variant"
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      {album.title}
+                    </Text>
+                  </Pressable>
+                ) : (
                   <Text
-                    className="text-title-medium text-on-surface-variant"
+                    className="w-full text-title-medium text-on-surface-variant"
                     numberOfLines={1}
+                    ellipsizeMode="tail"
                   >
                     {album.title}
                   </Text>
-                </Pressable>
-              ) : (
-                <Text
-                  className="text-title-medium text-on-surface-variant"
-                  numberOfLines={1}
-                >
-                  {album.title}
-                </Text>
-              )
-            ) : null}
+                )
+              ) : null}
+            </View>
           </View>
         </View>
 
@@ -1319,8 +1322,6 @@ export function FullPlayer({
                   }
                   onPress={() => {
                     onSelectQueueTrack(track.queueIndex);
-                    setQueueSheetLevel('closed');
-                    setIsQueueDragging(false);
                   }}
                   style={({ pressed }) =>
                     pressed ? { opacity: 0.6 } : undefined

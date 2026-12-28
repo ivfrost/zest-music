@@ -22,7 +22,7 @@ import { ArtistRow } from '@/components/ArtistRow';
 import { EmptyState } from '@/components/EmptyState';
 import { Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
-import { SongRow } from '@/components/SongRow';
+import { SONG_ROW_SEPARATOR_INSET, SongRow } from '@/components/SongRow';
 import { useArtistImages } from '@/hooks/useArtistImages';
 import { useAudio } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -78,6 +78,10 @@ export function SearchOverlay({
     dividerColor,
   } = useMaterialTheme();
   const renderSeparator = useRowSeparator(dividerColor, 88);
+  const renderSongSeparator = useRowSeparator(
+    dividerColor,
+    SONG_ROW_SEPARATOR_INSET,
+  );
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>(initialScope);
   const searchInputRef = useRef<TextInputInstance>(null);
@@ -344,7 +348,7 @@ export function SearchOverlay({
                   keyExtractor={song => song.uri}
                   keyboardShouldPersistTaps="handled"
                   contentContainerClassName="py-2"
-                  ItemSeparatorComponent={renderSeparator}
+                  ItemSeparatorComponent={renderSongSeparator}
                   ListHeaderComponent={
                     songResults.length > 0 ? (
                       <View className="flex-row items-center py-1 pl-4 pr-1">

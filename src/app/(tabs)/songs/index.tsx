@@ -15,6 +15,7 @@ import {
   getSongDisplayInfo,
 } from '@/audio/trackHelpers';
 import { ActionSheet } from '@/components/ActionSheet';
+import { FilterChip } from '@/components/FilterChip';
 import {
   FilterDropdown,
   FILTER_ICON,
@@ -24,7 +25,7 @@ import { ListCard } from '@/components/ListCard';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
-import { SongRow } from '@/components/SongRow';
+import { SONG_ROW_SEPARATOR_INSET, SongRow } from '@/components/SongRow';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useAudio } from '@/hooks/useAudio';
@@ -82,7 +83,10 @@ export default function SongsTab() {
   } = useAudio();
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(dividerColor, 88);
+  const renderSeparator = useRowSeparator(
+    dividerColor,
+    SONG_ROW_SEPARATOR_INSET,
+  );
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
@@ -255,28 +259,14 @@ export default function SongsTab() {
   };
 
   const albumChip = albumId ? (
-    <View className="max-w-[58%] flex-row items-center gap-1 overflow-hidden rounded-md3-full bg-primary-container py-1 pl-3 pr-1">
-      <Text
-        numberOfLines={1}
-        className="shrink text-label-large font-medium text-on-primary-container"
-      >
-        {[albumTitle ?? 'Album', albumArtist].filter(Boolean).join(' · ')}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Clear album filter"
-        onPress={() => setAlbumFilter(null)}
-        android_ripple={{ color: rippleColor, borderless: true }}
-        hitSlop={8}
-        className="rounded-md3-full p-1"
-      >
-        <SymbolView
-          name={{ ios: 'xmark.circle.fill', android: 'close', web: 'close' }}
-          size={16}
-          tintColor={colors.onPrimaryContainer}
-        />
-      </Pressable>
-    </View>
+    <FilterChip
+      label={[albumTitle ?? 'Album', albumArtist].filter(Boolean).join(' · ')}
+      dismissLabel="Clear album filter"
+      onDismiss={() => setAlbumFilter(null)}
+      backgroundColor={colors.primaryContainer}
+      contentColor={colors.onPrimaryContainer}
+      rippleColor={rippleColor}
+    />
   ) : null;
 
   return (
