@@ -1322,7 +1322,6 @@ export function FullPlayer({
                     setQueueSheetLevel('closed');
                     setIsQueueDragging(false);
                   }}
-                  unstable_pressDelay={80}
                   style={({ pressed }) =>
                     pressed ? { opacity: 0.6 } : undefined
                   }

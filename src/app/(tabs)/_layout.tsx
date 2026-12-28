@@ -450,6 +450,8 @@ export default function TabsLayout() {
                 : 'songs'
           }
           onClose={() => setIsSearchOpen(false)}
+          onResult={text => setSnackbar({ id: Date.now(), text })}
+          onAddToPlaylist={songId => setPlaylistSongId(songId)}
         />
       ) : null}
     </View>

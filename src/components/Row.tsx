@@ -41,8 +41,8 @@ export function Row({
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       onPress={onPress}
       onLongPress={onLongPress}
-      unstable_pressDelay={80}
       android_ripple={{ color: rippleColor }}
+      style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
       className="flex-row items-center gap-4 px-4 py-2"
     >
       <View className="h-14 w-14 overflow-hidden rounded-md3-sm bg-surface-variant">

@@ -92,12 +92,18 @@ export default function PlaylistDetailScreen() {
       case 'Add to playlist':
         setPickerSong(song);
         break;
-      case 'Enqueue':
+      case 'Enqueue': {
         queueEnqueue(song.uri, currentRoute);
+        const { title } = getSongDisplayInfo(song, artistNameById);
+        setSnackbar({ id: Date.now(), text: `${title} queued` });
         break;
-      case 'Play Next':
+      }
+      case 'Play Next': {
         queuePlayNext(song.uri, currentRoute);
+        const { title } = getSongDisplayInfo(song, artistNameById);
+        setSnackbar({ id: Date.now(), text: `${title} will play next` });
         break;
+      }
       case 'Play Now':
         queuePlayNow(song.uri, currentRoute);
         break;

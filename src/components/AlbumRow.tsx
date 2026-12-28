@@ -24,7 +24,6 @@ export function AlbumRow({
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       onPress={onPress}
-      unstable_pressDelay={80}
       style={({ pressed }) => (pressed ? { opacity: 0.6 } : undefined)}
       className="w-36"
     >
