@@ -1,8 +1,15 @@
 package expo.modules.libraryscan
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -10,7 +17,10 @@ import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Locale
+
+private const val MEDIA_STORE_DEBOUNCE_MS = 1_500L
 
 class ScannedAudioFile : Record {
     @Field
@@ -44,8 +54,21 @@ class ScanDirectoryResult : Record {
  * not treat unseen files as deleted after a partial walk.
  */
 class LibraryScanModule : Module() {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var mediaObserver: ContentObserver? = null
+    private var observerContext: Context? = null
+    private var pendingMediaChange = false
+    private val notifyMediaChange = Runnable {
+        pendingMediaChange = false
+        sendEvent(
+            "onMediaStoreChange",
+            mapOf("reason" to "media-store"),
+        )
+    }
+
     override fun definition() = ModuleDefinition {
         Name("LibraryScan")
+        Events("onMediaStoreChange")
 
         AsyncFunction("scanDirectory") Coroutine { uriString: String, extensions: List<String> ->
             val context = appContext.reactContext
@@ -56,6 +79,83 @@ class LibraryScanModule : Module() {
                 scan(context, uriString, extensionSet)
             }
         }
+
+        AsyncFunction("startWatching") {
+            val context = appContext.reactContext ?: return@AsyncFunction false
+            if (!hasAudioPermission(context)) return@AsyncFunction false
+            startMediaObserver(context)
+            true
+        }
+
+        AsyncFunction("stopWatching") {
+            stopMediaObserver()
+        }
+
+        OnDestroy {
+            stopMediaObserver()
+        }
+    }
+
+    private fun hasAudioPermission(context: Context): Boolean {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun startMediaObserver(context: Context) {
+        if (mediaObserver != null) return
+
+        val observer = object : ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) {
+                scheduleMediaChange()
+            }
+
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                scheduleMediaChange()
+            }
+
+            override fun onChange(selfChange: Boolean, uri: Uri?, flags: Int) {
+                scheduleMediaChange()
+            }
+        }
+
+        val appContext = context.applicationContext
+        val uris = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val volumes = MediaStore.getExternalVolumeNames(appContext)
+            if (volumes.isEmpty()) {
+                listOf(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+            } else {
+                volumes.map { MediaStore.Audio.Media.getContentUri(it) }
+            }
+        } else {
+            listOf(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+        }
+        for (uri in uris) {
+            appContext.contentResolver.registerContentObserver(uri, true, observer)
+        }
+        mediaObserver = observer
+        observerContext = appContext
+    }
+
+    private fun stopMediaObserver() {
+        val observer = mediaObserver
+        mediaObserver = null
+        pendingMediaChange = false
+        mainHandler.removeCallbacks(notifyMediaChange)
+        if (observer != null) {
+            observerContext?.contentResolver?.unregisterContentObserver(observer)
+        }
+        observerContext = null
+    }
+
+    private fun scheduleMediaChange() {
+        if (pendingMediaChange) return
+        pendingMediaChange = true
+        mainHandler.removeCallbacks(notifyMediaChange)
+        mainHandler.postDelayed(notifyMediaChange, MEDIA_STORE_DEBOUNCE_MS)
     }
 
     private fun scan(
@@ -84,8 +184,47 @@ class LibraryScanModule : Module() {
             return result
         }
 
+        val path = uri.path
+        if (uri.scheme == "file" && path != null) {
+            val root = File(path)
+            if (root.isDirectory) {
+                val files = mutableListOf<ScannedAudioFile>()
+                result.complete = walkFile(root, extensions, files)
+                result.files = files
+                return result
+            }
+        }
+
         result.complete = false
         return result
+    }
+
+    private fun walkFile(
+        directory: File,
+        extensions: Set<String>,
+        out: MutableList<ScannedAudioFile>,
+    ): Boolean {
+        val children = try {
+            directory.listFiles()
+        } catch (error: Exception) {
+            null
+        } ?: return false
+
+        var complete = true
+        for (child in children) {
+            if (child.isDirectory) {
+                if (!walkFile(child, extensions, out)) complete = false
+                continue
+            }
+            if (!child.isFile || !isAudioName(child.name, extensions)) continue
+            out.add(ScannedAudioFile().apply {
+                uri = "file://${child.absolutePath}"
+                name = child.name
+                size = child.length()
+                lastModified = child.lastModified()
+            })
+        }
+        return complete
     }
 
     private fun walkTree(

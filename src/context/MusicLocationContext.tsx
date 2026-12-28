@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { audioEngine } from '@/audio/audioEngine';
 import {
   deleteSongsBatch,
@@ -39,7 +39,11 @@ import {
   supportedAudioExtensions,
 } from '@/lib/musicScan';
 import { clearAudioTagsArtworkCache } from '../../modules/audio-tags';
-import { scanAudioDirectory } from '../../modules/library-scan';
+import {
+  type MediaStoreWatch,
+  scanAudioDirectory,
+  startMediaStoreWatch,
+} from '../../modules/library-scan';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import type { Artist } from '@/types/artists';
 import type { MusicLocation } from '@/types/musicLocation';
@@ -51,6 +55,21 @@ const INDEX_BATCH_SIZE = 25;
 const SONG_REPORT_INTERVAL_MS = 250;
 /** A location is not walked again automatically within this window. */
 const RESCAN_WINDOW_MS = 2 * 60 * 1000;
+
+async function ensureMediaStorePermission(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  const permission =
+    Number(Platform.Version) >= 33
+      ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO
+      : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
+  try {
+    if (await PermissionsAndroid.check(permission)) return true;
+    const result = await PermissionsAndroid.request(permission);
+    return result === PermissionsAndroid.RESULTS.GRANTED;
+  } catch {
+    return false;
+  }
+}
 
 type MusicLocationsContextValue = {
   locations: MusicLocation[];
@@ -484,6 +503,52 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
     });
     return () => subscription.remove();
   }, [scanLocations]);
+
+  // MediaStore observer catches files dropped into shared storage while the app
+  // stays focused. Manual Rescan remains the fallback for non-MediaStore
+  // providers and dead-process gaps.
+  const hasLocations = locations.length > 0;
+  useEffect(() => {
+    if (!hasLocations) return;
+    let cancelled = false;
+    let watch: MediaStoreWatch | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const triggerScan = () => {
+      if (cancelled) return;
+      const loaded = locationsRef.current;
+      if (loaded.length === 0) return;
+      if (scanInFlight.current !== null) {
+        if (retryTimer) clearTimeout(retryTimer);
+        retryTimer = setTimeout(triggerScan, 1_500);
+        return;
+      }
+      setIsScanning(true);
+      scanLocations(loaded, 'media-store')
+        .catch(error => console.warn('Unable to scan music folders:', error))
+        .finally(() => {
+          if (scanInFlight.current === null) setIsScanning(false);
+        });
+    };
+
+    void (async () => {
+      const granted = await ensureMediaStorePermission();
+      if (cancelled || !granted) return;
+      const started = await startMediaStoreWatch(triggerScan);
+      if (!started) return;
+      if (cancelled) {
+        started.stop();
+        return;
+      }
+      watch = started;
+    })();
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      watch?.stop();
+    };
+  }, [hasLocations, scanLocations]);
 
   const addLocation = useCallback(
     async (location: MusicLocation) => {
