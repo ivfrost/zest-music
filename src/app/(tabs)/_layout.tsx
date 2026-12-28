@@ -54,6 +54,8 @@ export default function TabsLayout() {
     repeatMode,
     currentUri,
     durationSeconds,
+    playbackError,
+    clearPlaybackError,
     seekTo,
     togglePlayback,
     toggleShuffle,
@@ -65,8 +67,13 @@ export default function TabsLayout() {
     queueLabel,
     playQueueTrackAt,
   } = useAudio();
-  const { songs, artistNameById, releaseById, removedNowPlaying } =
-    useMusicLocations();
+  const {
+    songs,
+    artistNameById,
+    releaseById,
+    removedNowPlaying,
+    removeMissingSong,
+  } = useMusicLocations();
   const { currentSong, currentTitle, currentArtist } = useMemo(
     () => getCurrentTrackInfo(songs, currentUri, artistNameById, isLoading),
     [songs, currentUri, artistNameById, isLoading],
@@ -270,6 +277,13 @@ export default function TabsLayout() {
 
     return () => subscription.remove();
   }, [expandedProgress, isPlayerExpanded]);
+
+  useEffect(() => {
+    if (!playbackError) return;
+    setSnackbar({ id: playbackError.id, text: playbackError.message });
+    if (playbackError.uri) void removeMissingSong(playbackError.uri);
+    clearPlaybackError();
+  }, [playbackError, clearPlaybackError, removeMissingSong]);
 
   return (
     <View

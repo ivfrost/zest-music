@@ -31,6 +31,8 @@ const POSITION_SAVE_INTERVAL_MS = 5_000;
 /** Tracks warmed in each direction. Forward matters more, and back covers a rewind. */
 const PREFETCH_AHEAD = 3;
 const PREFETCH_BEHIND = 1;
+const PLAYBACK_FAILED_MESSAGE =
+  'Could not play this song. It may have been moved or deleted.';
 
 export interface PlaybackContext {
   currentRoute: string;
@@ -46,11 +48,19 @@ interface PlaybackQueueState extends PlaybackContext {
   isShuffling: boolean;
 }
 
+export type PlaybackError = {
+  id: number;
+  uri: string | null;
+  message: string;
+};
+
 interface AudioReactContextValue {
   currentUri: string | null;
   isPlaying: boolean;
   isLoading: boolean;
   durationSeconds: number;
+  playbackError: PlaybackError | null;
+  clearPlaybackError: () => void;
   seekTo: (seconds: number) => void;
   playTrack: (
     uri: string,
@@ -104,7 +114,13 @@ function shuffledCopy(items: readonly string[]): string[] {
 }
 
 /** Native Audio element output, routed through the engine's equalizer. */
-function StreamingAudio({ onEnded }: { onEnded: () => void }) {
+function StreamingAudio({
+  onEnded,
+  onPlaybackError,
+}: {
+  onEnded: () => void;
+  onPlaybackError: () => void;
+}) {
   const sourceInfo = useSyncExternalStore(
     audioEngine.subscribe,
     audioEngine.getSource,
@@ -162,7 +178,10 @@ function StreamingAudio({ onEnded }: { onEnded: () => void }) {
       onPositionChange={audioEngine.handlePositionChange}
       onWaiting={() => audioEngine.handleLoading(true)}
       onPlaying={() => audioEngine.handleLoading(false)}
-      onError={audioEngine.handleError}
+      onError={error => {
+        audioEngine.handleError(error);
+        onPlaybackError();
+      }}
     />
   );
 }
@@ -179,6 +198,18 @@ export function AudioProvider({ children }: PropsWithChildren) {
   const [isShuffling, setIsShuffling] = useState(false);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
   const [isRestoring, setIsRestoring] = useState(true);
+  const [playbackError, setPlaybackError] = useState<PlaybackError | null>(
+    null,
+  );
+  const playbackErrorId = useRef(0);
+  const reportPlaybackError = useCallback(
+    (uri: string | null, message = PLAYBACK_FAILED_MESSAGE) => {
+      playbackErrorId.current += 1;
+      setPlaybackError({ id: playbackErrorId.current, uri, message });
+    },
+    [],
+  );
+  const clearPlaybackError = useCallback(() => setPlaybackError(null), []);
   const restoreAborted = useRef(false);
   /** Invalidates an in-flight prefetch window when the queue moves on. */
   const prefetchGeneration = useRef(0);
@@ -385,9 +416,12 @@ export function AudioProvider({ children }: PropsWithChildren) {
         queueAfterCommit.currentIndex + 1,
         remaining,
       );
-      if (!played) commitQueue(null);
+      if (!played) {
+        reportPlaybackError(nextUri, PLAYBACK_FAILED_MESSAGE);
+        commitQueue(null);
+      }
     },
-    [commitQueue, playFromIndex, prefetchUpcoming],
+    [commitQueue, playFromIndex, prefetchUpcoming, reportPlaybackError],
   );
 
   const handleTrackEnded = useCallback(() => {
@@ -541,6 +575,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
         prefetchUpcoming();
       } catch (error) {
         console.error('[Audio] Failed to play track', { uri, error });
+        reportPlaybackError(uri, PLAYBACK_FAILED_MESSAGE);
+        commitQueue(null);
       }
     },
     [
@@ -549,6 +585,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
       isPlaying,
       preferences.currentPlayingTapBehavior,
       prefetchUpcoming,
+      reportPlaybackError,
     ],
   );
 
@@ -575,9 +612,10 @@ export function AudioProvider({ children }: PropsWithChildren) {
           uri,
           error,
         });
+        reportPlaybackError(uri, PLAYBACK_FAILED_MESSAGE);
       }
     },
-    [commitQueue, prefetchUpcoming],
+    [commitQueue, prefetchUpcoming, reportPlaybackError],
   );
 
   /**
@@ -608,6 +646,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
             uri,
             error,
           });
+          reportPlaybackError(uri, PLAYBACK_FAILED_MESSAGE);
         });
         return;
       }
@@ -645,7 +684,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
       commitQueue({ ...activeQueue, queue, order });
       prefetchUpcoming();
     },
-    [commitQueue, prefetchUpcoming],
+    [commitQueue, prefetchUpcoming, reportPlaybackError],
   );
 
   const playPrevious = useCallback(async () => {
@@ -775,6 +814,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
       isPlaying,
       isLoading,
       durationSeconds: duration,
+      playbackError,
+      clearPlaybackError,
       seekTo: audioEngine.seekTo,
       playTrack,
       playPrevious,
@@ -800,6 +841,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
       isPlaying,
       isLoading,
       duration,
+      playbackError,
+      clearPlaybackError,
       playTrack,
       playPrevious,
       playNext,
@@ -829,7 +872,15 @@ export function AudioProvider({ children }: PropsWithChildren) {
   return (
     <AudioReactContext.Provider value={contextValue}>
       <AudioProgressContext.Provider value={progressValue}>
-        <StreamingAudio onEnded={handleTrackEnded} />
+        <StreamingAudio
+          onEnded={handleTrackEnded}
+          onPlaybackError={() =>
+            reportPlaybackError(
+              null,
+              'Playback stopped because the file could not be read.',
+            )
+          }
+        />
         {children}
       </AudioProgressContext.Provider>
     </AudioReactContext.Provider>

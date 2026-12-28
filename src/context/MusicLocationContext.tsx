@@ -94,6 +94,7 @@ type MusicLocationsContextValue = {
   addLocation: (location: MusicLocation) => Promise<MusicLocation[]>;
   removeAllMusicLocations: () => Promise<MusicLocation[]>;
   removeLocation: (location: MusicLocation) => Promise<MusicLocation[]>;
+  removeMissingSong: (uri: string) => Promise<void>;
   refresh: () => Promise<MusicLocation[]>;
   releaseById: Map<string, ReleaseSummary>;
   artistNameById: Map<string, string>;
@@ -699,6 +700,43 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
     [purgeSongs],
   );
 
+  const removeMissingSong = useCallback(
+    async (uri: string) => {
+      const nextSongs = songsRef.current.filter(song => song.uri !== uri);
+      if (nextSongs.length === songsRef.current.length) return;
+
+      const releaseIds = new Set(nextSongs.map(song => song.releaseId));
+      const artistIds = new Set(nextSongs.flatMap(song => song.artistIds));
+      const nextReleases = releasesRef.current.filter(release =>
+        releaseIds.has(release.id),
+      );
+      const nextArtists = artistsRef.current.filter(artist =>
+        artistIds.has(artist.id),
+      );
+
+      songsRef.current = nextSongs;
+      artistsRef.current = nextArtists;
+      releasesRef.current = nextReleases;
+      setSongs(nextSongs);
+      setArtists(nextArtists);
+      setReleases(nextReleases);
+      void saveLibrarySnapshot({
+        songs: nextSongs,
+        artists: nextArtists,
+        releases: nextReleases,
+      });
+
+      try {
+        await deleteSongsByUris(db, [uri]);
+        await purgeOrphanedRows(db);
+        await pruneArtwork();
+      } catch (error) {
+        console.warn('Could not remove missing song:', { uri, error });
+      }
+    },
+    [db, pruneArtwork],
+  );
+
   const releaseById = useMemo(
     () => new Map(releases.map(release => [release.id, release])),
     [releases],
@@ -722,6 +760,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       addLocation,
       removeAllMusicLocations,
       removeLocation,
+      removeMissingSong,
       refresh,
       releaseById,
       artistNameById,
@@ -739,6 +778,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       addLocation,
       removeAllMusicLocations,
       removeLocation,
+      removeMissingSong,
       refresh,
       releaseById,
       artistNameById,
