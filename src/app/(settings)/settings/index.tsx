@@ -62,6 +62,7 @@ export default function SettingsScreen() {
     addLocation,
     isScanning,
     locations,
+    refresh,
     removeLocation,
     scanningAction,
     scanningLocationUri,
@@ -265,6 +266,54 @@ export default function SettingsScreen() {
                         : 'Choose a folder to scan for music'}
                     </Text>
                   </View>
+                </Pressable>
+
+                <RowSeparator dividerColor={dividerColor} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Rescan library"
+                  disabled={isScanning || locations.length === 0}
+                  onPress={() => void refresh()}
+                  android_ripple={{ color: rippleColor, foreground: true }}
+                  style={({ pressed }) =>
+                    pressed ? { opacity: 0.6 } : undefined
+                  }
+                  className="flex-row items-center gap-4 px-4 py-2"
+                >
+                  <View className="h-14 w-14 items-center justify-center rounded-md3-sm bg-surface-variant">
+                    <SymbolView
+                      name={{
+                        ios: 'arrow.clockwise',
+                        android: 'refresh',
+                        web: 'refresh',
+                      }}
+                      size={ICON_SIZES.large}
+                      tintColor={colors.onSurfaceVariant}
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-body-large text-on-surface">
+                      Rescan library
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      className="mt-0.5 text-body-medium text-on-surface-variant opacity-60"
+                    >
+                      {locations.length === 0
+                        ? 'Add a music folder first'
+                        : isScanning
+                          ? (scanningSongTitle ?? 'Scanning…')
+                          : 'Check folders for new or changed songs'}
+                    </Text>
+                  </View>
+                  {isScanning && locations.length > 0 ? (
+                    <View className="h-10 w-10 items-center justify-center">
+                      <ActivityIndicator
+                        size="small"
+                        color={colors.onSurfaceVariant}
+                      />
+                    </View>
+                  ) : null}
                 </Pressable>
 
                 {locations.map(location => {
