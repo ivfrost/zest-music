@@ -24,6 +24,10 @@ import {
 } from '@/db/library';
 import { indexAudioFiles, type LibraryAudioFile } from '@/lib/musicIndexer';
 import {
+  loadLibrarySnapshot,
+  saveLibrarySnapshot,
+} from '@/lib/librarySnapshot';
+import {
   addMusicLocation,
   loadMusicLocations,
   loadMusicScanTimes,
@@ -106,6 +110,8 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
   const scanInFlight = useRef<number | null>(null);
   /** Last complete walk time per saved location URI. */
   const lastScannedAt = useRef(new Map<string, number>());
+  /** True once the live SQLite library has been published once. */
+  const libraryLoaded = useRef(false);
   const locationRevision = useRef(0);
   const locationsRef = useRef<MusicLocation[]>([]);
   const [locations, setLocations] = useState<MusicLocation[]>([]);
@@ -187,6 +193,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       const library = await readLibrary(db, source);
       // A superseded scan must not publish its snapshot over newer state.
       if (shouldApply && !shouldApply()) return library.songs;
+      libraryLoaded.current = true;
 
       // Stop overriding the player once the track is gone for good or back in the
       // library. The lists themselves never contain it.
@@ -206,6 +213,13 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       setSongs(library.songs);
       setArtists(library.artists);
       setReleases(library.releases);
+      if (!source.endsWith('-cached')) {
+        void saveLibrarySnapshot({
+          songs: library.songs,
+          artists: library.artists,
+          releases: library.releases,
+        });
+      }
       return library.songs;
     },
     [db],
@@ -244,9 +258,6 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       // Rows indexed before mtime was stored have a null marker and match on size
       // alone. An upgrade therefore does not rescan the whole library once.
       const indexed = await readIndexedFiles(db);
-      const flusher = createProgressFlusher(() =>
-        loadLibraryFromDatabase(source, () => !isCancelled()),
-      );
 
       const pending: LibraryAudioFile[] = [];
       let didChange = false;
@@ -274,7 +285,6 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
           });
         }
         didChange = true;
-        flusher.request();
       }
 
       /**
@@ -376,7 +386,6 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
                 db,
                 missing.slice(i, i + PURGE_BATCH_SIZE),
               );
-              flusher.request();
             }
             if (missing.length > 0) await purgeOrphanedRows(db);
             if (missing.length > 0) didChange = true;
@@ -397,11 +406,8 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       }
 
       if (isCancelled()) return [];
-      // Drain the last incremental reload so it cannot land after the final snapshot.
-      await flusher.drain();
-      if (isCancelled()) return [];
       await pruneArtwork();
-      // The published snapshot is already current when the walk changed nothing.
+      // Publish the new library once after the walk instead of in batches.
       if (!didChange) return songsRef.current;
       return loadLibraryFromDatabase(source, () => !isCancelled());
     },
@@ -435,6 +441,17 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let cancelled = false;
+    void loadLibrarySnapshot()
+      .then(snapshot => {
+        if (cancelled || !snapshot || libraryLoaded.current) return;
+        songsRef.current = snapshot.songs;
+        artistsRef.current = snapshot.artists;
+        releasesRef.current = snapshot.releases;
+        setSongs(snapshot.songs);
+        setArtists(snapshot.artists);
+        setReleases(snapshot.releases);
+      })
+      .catch(() => {});
     void (async () => {
       try {
         const [loaded, savedTimes] = await Promise.all([
