@@ -102,10 +102,13 @@ function coversDirectory(): Directory {
 
 /** Release identity -> cover URI already written during this scan. */
 const artworkCache = new Map<string, string>();
+/** In-flight cover jobs so concurrent tracks of one release hash it once. */
+const artworkInFlight = new Map<string, Promise<string | null>>();
 
 /** Clears the per-release cover cache so the next scan picks up changed tags. */
 export function clearStoredArtworkCache(): void {
   artworkCache.clear();
+  artworkInFlight.clear();
 }
 
 /**
@@ -117,31 +120,49 @@ export async function storeArtwork(
   picture: IPicture | undefined,
   cacheKey?: string,
 ): Promise<string | null> {
-  if (!picture) return null;
   if (cacheKey) {
     const cached = artworkCache.get(cacheKey);
     if (cached) return cached;
+    const inFlight = artworkInFlight.get(cacheKey);
+    if (inFlight) return inFlight;
   }
+  if (!picture) return null;
 
-  const directory = coversDirectory();
-  if (!directory.exists) {
-    directory.create({ intermediates: true, idempotent: true });
+  const job = (async () => {
+    const directory = coversDirectory();
+    if (!directory.exists) {
+      directory.create({ intermediates: true, idempotent: true });
+    }
+
+    const pictureData = new Uint8Array(picture.data);
+    const digestBuffer = await digest(
+      CryptoDigestAlgorithm.SHA256,
+      pictureData,
+    );
+    const hash = Array.from(new Uint8Array(digestBuffer))
+      .map(byte => byte.toString(16).padStart(2, '0'))
+      .join('');
+    const extension = COVER_EXTENSIONS[picture.format.toLowerCase()] ?? '.img';
+    const file = new File(directory, `${hash}${extension}`);
+
+    if (!file.exists) {
+      await file.write(pictureData);
+    }
+
+    if (cacheKey) artworkCache.set(cacheKey, file.uri);
+    return file.uri;
+  })();
+
+  if (!cacheKey) return job;
+
+  artworkInFlight.set(cacheKey, job);
+  try {
+    return await job;
+  } finally {
+    if (artworkInFlight.get(cacheKey) === job) {
+      artworkInFlight.delete(cacheKey);
+    }
   }
-
-  const pictureData = new Uint8Array(picture.data);
-  const digestBuffer = await digest(CryptoDigestAlgorithm.SHA256, pictureData);
-  const hash = Array.from(new Uint8Array(digestBuffer))
-    .map(byte => byte.toString(16).padStart(2, '0'))
-    .join('');
-  const extension = COVER_EXTENSIONS[picture.format.toLowerCase()] ?? '.img';
-  const file = new File(directory, `${hash}${extension}`);
-
-  if (!file.exists) {
-    await file.write(pictureData);
-  }
-
-  if (cacheKey) artworkCache.set(cacheKey, file.uri);
-  return file.uri;
 }
 
 /**
