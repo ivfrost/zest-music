@@ -10,6 +10,7 @@ import {
 } from '@/audio/trackHelpers';
 import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
+import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
@@ -36,6 +37,14 @@ const BACK_ICON = {
 const songLabel = (count: number) =>
   count === 1 ? '1 song' : `${count} songs`;
 
+const SONG_ACTIONS = [
+  'Add to playlist',
+  'Enqueue',
+  'Play Next',
+  'Play Now',
+  'Remove from playlist',
+];
+
 export default function PlaylistDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const playlistId = typeof id === 'string' ? id : '';
@@ -44,11 +53,12 @@ export default function PlaylistDetailScreen() {
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const renderSeparator = useRowSeparator(dividerColor, 88);
   const { songs, releaseById, artistNameById } = useMusicLocations();
-  const { playTrack } = useAudio();
+  const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } = useAudio();
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
   const songIds = usePlaylistSongIds(playlistId);
   const [actionSong, setActionSong] = useState<Song | null>(null);
+  const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
 
   const playlist =
@@ -80,6 +90,30 @@ export default function PlaylistDetailScreen() {
       },
       shuffle ? { shuffle: true } : undefined,
     );
+  };
+
+  const handleSongAction = (index: number) => {
+    const song = actionSong;
+    setActionSong(null);
+    if (!song) return;
+
+    switch (SONG_ACTIONS[index]) {
+      case 'Add to playlist':
+        setPickerSong(song);
+        break;
+      case 'Enqueue':
+        queueEnqueue(song.uri, currentRoute);
+        break;
+      case 'Play Next':
+        queuePlayNext(song.uri, currentRoute);
+        break;
+      case 'Play Now':
+        queuePlayNow(song.uri, currentRoute);
+        break;
+      case 'Remove from playlist':
+        void removeFromPlaylist(song);
+        break;
+    }
   };
 
   const removeFromPlaylist = async (song: Song) => {
@@ -251,13 +285,15 @@ export default function PlaylistDetailScreen() {
             : undefined
         }
         message={playlist?.title}
-        options={['Remove from playlist']}
-        onSelect={() => {
-          const song = actionSong;
-          setActionSong(null);
-          if (song) void removeFromPlaylist(song);
-        }}
+        options={SONG_ACTIONS}
+        onSelect={handleSongAction}
         onCancel={() => setActionSong(null)}
+      />
+      <PlaylistPicker
+        visible={pickerSong !== null}
+        songId={pickerSong?.id ?? null}
+        onClose={() => setPickerSong(null)}
+        onResult={text => setSnackbar({ id: Date.now(), text })}
       />
       <Snackbar message={snackbar} onDismiss={() => setSnackbar(null)} />
     </View>
