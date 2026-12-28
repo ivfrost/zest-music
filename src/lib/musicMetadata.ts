@@ -1,5 +1,13 @@
 import type { ReleaseType } from '@/types/releases';
 
+/**
+ * Identity key for artist names. Case, compatibility forms and surrounding or
+ * repeated whitespace are ignored so "Groza" and "GROZA" are one artist.
+ */
+export function artistMatchKey(name: string): string {
+  return name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 export function titleFromFilename(filename: string): string {
   return filename.replace(/\.[^.]+$/, '');
 }

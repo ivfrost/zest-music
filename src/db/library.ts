@@ -3,6 +3,7 @@ import type { drizzle } from 'drizzle-orm/expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 import * as schema from '@/db/schema';
 import { nameCollator } from '@/lib/collator';
+import { artistMatchKey } from '@/lib/musicMetadata';
 import type { Artist } from '@/types/artists';
 import type { ReleaseSummary, ReleaseType } from '@/types/releases';
 import type { Song } from '@/types/songs';
@@ -79,39 +80,64 @@ export async function findOrCreateRelease(
   return id;
 }
 
+type ArtistRow = {
+  id: string;
+  name: string;
+  musicBrainzId: string | null;
+};
+
 /** Returns ids for each name, creating artists that are not indexed yet. */
 export async function findOrCreateArtists(
   db: LibraryDatabase,
   names: string[],
   musicBrainzIds: (string | null)[],
 ): Promise<string[]> {
+  const rows: ArtistRow[] = await db
+    .select({
+      id: schema.artists.id,
+      name: schema.artists.name,
+      musicBrainzId: schema.artists.musicBrainzId,
+    })
+    .from(schema.artists);
+  const byMusicBrainzId = new Map<string, ArtistRow>();
+  const byNameKey = new Map<string, ArtistRow[]>();
+  const index = (row: ArtistRow) => {
+    if (row.musicBrainzId) byMusicBrainzId.set(row.musicBrainzId, row);
+    const key = artistMatchKey(row.name);
+    const bucket = byNameKey.get(key);
+    if (bucket) bucket.push(row);
+    else byNameKey.set(key, [row]);
+  };
+  for (const row of rows) index(row);
+
   const ids: string[] = [];
 
-  for (const [index, name] of names.entries()) {
-    const musicBrainzId = musicBrainzIds[index] ?? null;
-    const byMusicBrainzId = musicBrainzId
-      ? await db
-          .select({ id: schema.artists.id })
-          .from(schema.artists)
-          .where(eq(schema.artists.musicBrainzId, musicBrainzId))
-          .limit(1)
-      : [];
-    const existing =
-      byMusicBrainzId[0] ??
-      (
-        await db
-          .select({ id: schema.artists.id })
-          .from(schema.artists)
-          .where(eq(schema.artists.name, name))
-          .limit(1)
-      )[0];
+  for (const [nameIndex, name] of names.entries()) {
+    const musicBrainzId = musicBrainzIds[nameIndex] ?? null;
+    const candidates = byNameKey.get(artistMatchKey(name)) ?? [];
+    // A MusicBrainz id wins. Otherwise reuse a row with no id, then a row
+    // whose id matches, and only fall back to another null-id row when this
+    // file has no id to conflict with.
+    let existing = musicBrainzId
+      ? byMusicBrainzId.get(musicBrainzId)
+      : undefined;
+    if (!existing) {
+      existing = candidates.find(
+        candidate =>
+          !candidate.musicBrainzId ||
+          (musicBrainzId != null && candidate.musicBrainzId === musicBrainzId),
+      );
+    }
+    if (!existing && !musicBrainzId) existing = candidates[0];
 
     if (existing) {
-      if (musicBrainzId) {
+      if (musicBrainzId && !existing.musicBrainzId) {
         await db
           .update(schema.artists)
           .set({ musicBrainzId })
           .where(eq(schema.artists.id, existing.id));
+        existing.musicBrainzId = musicBrainzId;
+        byMusicBrainzId.set(musicBrainzId, existing);
       }
       ids.push(existing.id);
       continue;
@@ -119,6 +145,7 @@ export async function findOrCreateArtists(
 
     const id = randomUUID();
     await db.insert(schema.artists).values({ id, name, musicBrainzId });
+    index({ id, name, musicBrainzId });
     if (__DEV__)
       console.info('[MusicLibrary] Created artist', {
         id,
@@ -129,6 +156,75 @@ export async function findOrCreateArtists(
   }
 
   return ids;
+}
+
+/**
+ * Merges artist rows whose names differ only by case, compatibility form or
+ * whitespace. A row that carries a MusicBrainz id absorbs the unnamed copies;
+ * a group with conflicting ids is left alone. Existing release links move to
+ * the surviving artist so albums stay attached.
+ */
+export async function mergeDuplicateArtists(
+  db: LibraryDatabase,
+): Promise<void> {
+  const rows: ArtistRow[] = await db
+    .select({
+      id: schema.artists.id,
+      name: schema.artists.name,
+      musicBrainzId: schema.artists.musicBrainzId,
+    })
+    .from(schema.artists);
+  const groups = new Map<string, ArtistRow[]>();
+  for (const row of rows) {
+    const key = artistMatchKey(row.name);
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(row);
+    else groups.set(key, [row]);
+  }
+
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const ids = new Set(
+      group
+        .map(row => row.musicBrainzId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    if (ids.size > 1) continue;
+
+    const survivor = group.find(row => row.musicBrainzId) ?? group[0];
+    for (const duplicate of group) {
+      if (duplicate.id === survivor.id) continue;
+
+      const links = await db
+        .select({
+          releaseId: schema.releaseArtists.releaseId,
+          role: schema.releaseArtists.role,
+        })
+        .from(schema.releaseArtists)
+        .where(eq(schema.releaseArtists.artistId, duplicate.id));
+      for (const link of links) {
+        await db
+          .insert(schema.releaseArtists)
+          .values({
+            releaseId: link.releaseId,
+            artistId: survivor.id,
+            role: link.role,
+          })
+          .onConflictDoNothing();
+      }
+      await db
+        .delete(schema.releaseArtists)
+        .where(eq(schema.releaseArtists.artistId, duplicate.id));
+      await db
+        .delete(schema.artists)
+        .where(eq(schema.artists.id, duplicate.id));
+      if (__DEV__)
+        console.info('[MusicLibrary] Merged duplicate artist', {
+          duplicate: duplicate.name,
+          survivor: survivor.name,
+        });
+    }
+  }
 }
 
 /**

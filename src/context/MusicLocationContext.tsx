@@ -16,6 +16,7 @@ import {
   deleteSongsBatch,
   deleteSongsByUriPrefix,
   deleteSongsByUris,
+  mergeDuplicateArtists,
   purgeOrphanedRows,
   readIndexedFiles,
   readLibrary,
@@ -357,6 +358,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
             locationCount: loaded.length,
           });
         if (revisionAtStart === locationRevision.current) setLocations(loaded);
+        await mergeDuplicateArtists(db);
         await loadLibraryFromDatabase(`${source}-cached`);
         if (scan && revisionAtStart === locationRevision.current) {
           await scanLocations(loaded, source);
@@ -366,7 +368,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
         setIsScanning(false);
       }
     },
-    [loadLibraryFromDatabase, scanLocations],
+    [db, loadLibraryFromDatabase, scanLocations],
   );
 
   useEffect(() => {
