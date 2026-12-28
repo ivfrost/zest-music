@@ -268,54 +268,6 @@ export default function SettingsScreen() {
                   </View>
                 </Pressable>
 
-                <RowSeparator dividerColor={dividerColor} />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Rescan library"
-                  disabled={isScanning || locations.length === 0}
-                  onPress={() => void refresh()}
-                  android_ripple={{ color: rippleColor, foreground: true }}
-                  style={({ pressed }) =>
-                    pressed ? { opacity: 0.6 } : undefined
-                  }
-                  className="flex-row items-center gap-4 px-4 py-2"
-                >
-                  <View className="h-14 w-14 items-center justify-center rounded-md3-sm bg-surface-variant">
-                    <SymbolView
-                      name={{
-                        ios: 'arrow.clockwise',
-                        android: 'refresh',
-                        web: 'refresh',
-                      }}
-                      size={ICON_SIZES.large}
-                      tintColor={colors.onSurfaceVariant}
-                    />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-body-large text-on-surface">
-                      Rescan library
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      className="mt-0.5 text-body-medium text-on-surface-variant opacity-60"
-                    >
-                      {locations.length === 0
-                        ? 'Add a music folder first'
-                        : isScanning
-                          ? (scanningSongTitle ?? 'Scanning…')
-                          : 'Check folders for new or changed songs'}
-                    </Text>
-                  </View>
-                  {isScanning && locations.length > 0 ? (
-                    <View className="h-10 w-10 items-center justify-center">
-                      <ActivityIndicator
-                        size="small"
-                        color={colors.onSurfaceVariant}
-                      />
-                    </View>
-                  ) : null}
-                </Pressable>
-
                 {locations.map(location => {
                   const { name, volume } = folderInfo(location.uri);
                   const isScanningThis =
@@ -407,6 +359,40 @@ export default function SettingsScreen() {
                   </>
                 ) : null}
               </View>
+
+              {locations.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Rescan library"
+                  disabled={isScanning}
+                  onPress={() => void refresh()}
+                  android_ripple={{ color: rippleColor, borderless: false }}
+                  style={({ pressed }) =>
+                    pressed ? { opacity: 0.6 } : undefined
+                  }
+                  className="mt-3 h-12 flex-row items-center justify-center gap-2 self-start rounded-md3-full bg-primary-container px-5"
+                >
+                  {isScanning ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={colors.onPrimaryContainer}
+                    />
+                  ) : (
+                    <SymbolView
+                      name={{
+                        ios: 'arrow.clockwise',
+                        android: 'refresh',
+                        web: 'refresh',
+                      }}
+                      size={ICON_SIZES.medium}
+                      tintColor={colors.onPrimaryContainer}
+                    />
+                  )}
+                  <Text className="text-label-large font-medium text-on-primary-container">
+                    {isScanning ? 'Scanning…' : 'Rescan library'}
+                  </Text>
+                </Pressable>
+              ) : null}
             </Section>
           </View>
         </ScrollView>
