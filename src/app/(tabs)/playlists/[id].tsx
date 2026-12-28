@@ -83,7 +83,7 @@ export default function PlaylistDetailScreen() {
     <View style={{ flex: 1, paddingTop: insets.top }} className="bg-background">
       <StatusBar style="auto" />
 
-      <View className="flex-row items-center pb-2 pr-4">
+      <View className="flex-row items-center gap-3 pb-2 pr-4">
         <View className="h-12 w-12 overflow-hidden rounded-md3-full">
           <Pressable
             accessibilityRole="button"
