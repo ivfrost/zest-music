@@ -1,9 +1,7 @@
-import { router, useLocalSearchParams, usePathname } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   createQueueFromSongList,
   getSongDisplayInfo,
@@ -28,12 +26,6 @@ import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 
-const BACK_ICON = {
-  ios: 'chevron.left',
-  android: 'arrow_back',
-  web: 'arrow_back',
-} as const;
-
 const songLabel = (count: number) =>
   count === 1 ? '1 song' : `${count} songs`;
 
@@ -48,7 +40,6 @@ const SONG_ACTIONS = [
 export default function PlaylistDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const playlistId = typeof id === 'string' ? id : '';
-  const insets = useSafeAreaInsets();
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const renderSeparator = useRowSeparator(dividerColor, 88);
@@ -134,43 +125,12 @@ export default function PlaylistDetailScreen() {
 
   return (
     <View
-      style={{
-        flex: 1,
-        paddingTop: insets.top,
-        paddingBottom: MINI_PLAYER_CLEARANCE,
-      }}
+      style={{ flex: 1, paddingBottom: MINI_PLAYER_CLEARANCE }}
       className="bg-background"
     >
-      <StatusBar style="auto" />
+      <Stack.Screen options={{ title: playlist?.title ?? 'Playlist' }} />
 
-      <View className="h-12 flex-row items-center gap-3 pr-4">
-        <View className="h-12 w-12 overflow-hidden rounded-md3-full">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={() => router.back()}
-            android_ripple={{ color: rippleColor, borderless: true }}
-            style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-            className="h-full w-full items-center justify-center"
-          >
-            <SymbolView
-              name={BACK_ICON}
-              size={24}
-              tintColor={colors.onSurface}
-            />
-          </Pressable>
-        </View>
-
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          className="flex-1 text-title-large font-medium text-on-surface"
-        >
-          {playlist?.title ?? 'Playlist'}
-        </Text>
-      </View>
-
-      <View className="mx-4 mt-3 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
+      <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
         <View className="flex-row items-center py-1 pl-5 pr-3">
           <Text className="flex-1 text-body-medium text-on-surface-variant">
             {songLabel(playlistSongs.length)}
