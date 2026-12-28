@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
@@ -17,7 +16,6 @@ import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { removeSongFromPlaylist } from '@/db/library';
 import { useAudio } from '@/hooks/useAudio';
-import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import {
@@ -26,7 +24,6 @@ import {
   usePlaylists,
 } from '@/hooks/usePlaylists';
 import { SEPARATOR_HEIGHT } from '@/hooks/useWholeRowList';
-import { imageSource } from '@/lib/http';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
@@ -70,12 +67,6 @@ export default function PlaylistDetailScreen() {
     () => new Map(songs.map(song => [song.id, song])),
     [songs],
   );
-  const coverSong = playlist?.firstSongId
-    ? songsById.get(playlist.firstSongId)
-    : null;
-  const coverUri = coverSong
-    ? (releaseById.get(coverSong.releaseId)?.artworkUri ?? null)
-    : null;
   const playlistSongs = useMemo(
     () =>
       songIds.flatMap(songId => {
@@ -152,7 +143,7 @@ export default function PlaylistDetailScreen() {
     >
       <StatusBar style="auto" />
 
-      <View className="h-12 flex-row items-center pr-4">
+      <View className="h-12 flex-row items-center gap-3 pr-4">
         <View className="h-12 w-12 overflow-hidden rounded-md3-full">
           <Pressable
             accessibilityRole="button"
@@ -169,95 +160,67 @@ export default function PlaylistDetailScreen() {
             />
           </Pressable>
         </View>
+
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          className="flex-1 text-title-large font-medium text-on-surface"
+        >
+          {playlist?.title ?? 'Playlist'}
+        </Text>
       </View>
 
-      <View className="flex-row items-start gap-4 px-4 pt-2">
-        <View className="h-28 w-28 items-center justify-center overflow-hidden rounded-md3-lg bg-surface-variant">
-          {coverUri ? (
-            <Image
-              accessible={false}
-              source={imageSource(coverUri)}
-              style={{ width: '100%', height: '100%' }}
-              contentFit="cover"
-              cachePolicy="memory-disk"
-            />
-          ) : (
-            <SymbolView
-              name={{
-                ios: 'music.note.list',
-                android: 'queue_music',
-                web: 'queue_music',
-              }}
-              size={ICON_SIZES.display}
-              tintColor={colors.onSurfaceVariant}
-            />
-          )}
-        </View>
-
-        <View className="flex-1">
-          <Text
-            accessibilityRole="header"
-            numberOfLines={2}
-            className="text-headline-small font-medium text-on-surface"
-          >
-            {playlist?.title ?? 'Playlist'}
+      <View className="mx-4 mt-3 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
+        <View className="flex-row items-center py-1 pl-5 pr-3">
+          <Text className="flex-1 text-body-medium text-on-surface-variant">
+            {songLabel(playlistSongs.length)}
           </Text>
-          <Text className="mt-1 text-body-medium text-on-surface-variant">
-            {`Playlist · ${songLabel(playlistSongs.length)}`}
-          </Text>
-          <View className="mt-3 flex-row items-center gap-2">
-            <View className="overflow-hidden rounded-md3-full">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Play playlist, ${playlistSongs.length} songs`}
-                accessibilityState={{ disabled: !hasSongs }}
-                disabled={!hasSongs}
-                onPress={() => playFirst(false)}
-                android_ripple={{ color: rippleColor, borderless: true }}
-                style={({ pressed }) => ({
-                  opacity: !hasSongs ? 0.24 : pressed ? 0.7 : 1,
-                })}
-                className="h-12 flex-row items-center justify-center gap-2 rounded-md3-full bg-primary-container px-5"
-              >
-                <SymbolView
-                  name={{
-                    ios: 'play.fill',
-                    android: 'play_arrow',
-                    web: 'play_arrow',
-                  }}
-                  size={ICON_SIZES.small}
-                  tintColor={colors.onPrimaryContainer}
-                />
-                <Text className="text-label-large font-medium text-on-primary-container">
-                  Play
-                </Text>
-              </Pressable>
-            </View>
-            <View className="overflow-hidden rounded-md3-full">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Shuffle playlist, ${playlistSongs.length} songs`}
-                accessibilityState={{ disabled: !hasSongs }}
-                disabled={!hasSongs}
-                onPress={() => playFirst(true)}
-                android_ripple={{ color: rippleColor, borderless: true }}
-                style={({ pressed }) => ({
-                  opacity: !hasSongs ? 0.24 : pressed ? 0.7 : 1,
-                })}
-                className="h-12 w-12 items-center justify-center rounded-md3-full bg-surface-container-high"
-              >
-                <SymbolView
-                  name={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
-                  size={ICON_SIZES.small}
-                  tintColor={colors.onSurfaceVariant}
-                />
-              </Pressable>
-            </View>
+          <View className="overflow-hidden rounded-md3-full">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Shuffle playlist, ${playlistSongs.length} songs`}
+              accessibilityState={{ disabled: !hasSongs }}
+              disabled={!hasSongs}
+              onPress={() => playFirst(true)}
+              android_ripple={{ color: rippleColor, borderless: true }}
+              style={({ pressed }) => ({
+                opacity: !hasSongs ? 0.24 : pressed ? 0.7 : 1,
+              })}
+              className="h-12 w-12 items-center justify-center"
+            >
+              <SymbolView
+                name={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
+                size={20}
+                tintColor={colors.onSurfaceVariant}
+              />
+            </Pressable>
+          </View>
+          <View className="overflow-hidden rounded-md3-full">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Play playlist, ${playlistSongs.length} songs`}
+              accessibilityState={{ disabled: !hasSongs }}
+              disabled={!hasSongs}
+              onPress={() => playFirst(false)}
+              android_ripple={{ color: rippleColor, borderless: true }}
+              style={({ pressed }) => ({
+                opacity: !hasSongs ? 0.24 : pressed ? 0.7 : 1,
+              })}
+              className="h-12 w-12 items-center justify-center"
+            >
+              <SymbolView
+                name={{
+                  ios: 'play.fill',
+                  android: 'play_arrow',
+                  web: 'play_arrow',
+                }}
+                size={24}
+                tintColor={colors.onSurfaceVariant}
+              />
+            </Pressable>
           </View>
         </View>
-      </View>
 
-      <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
         <FlatList
           className="flex-1"
           data={playlistSongs}
