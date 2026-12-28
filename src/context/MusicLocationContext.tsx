@@ -241,22 +241,28 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
         flusher.request();
       }
 
+      /**
+       * Walks a directory tree and records every audio URI it sees. Returns
+       * false when any directory could not be listed: a partial walk cannot
+       * prove the missing files are gone, so callers must not purge them.
+       */
       async function visit(
         directory: Directory,
         seen: Set<string>,
-      ): Promise<void> {
+      ): Promise<boolean> {
         let items: ReturnType<Directory['list']>;
         try {
           items = directory.list();
         } catch (error) {
           console.warn(`Could not list ${directory.uri}:`, error);
-          return;
+          return false;
         }
 
+        let complete = true;
         for (const item of items) {
-          if (isCancelled()) return;
+          if (isCancelled()) return false;
           if (item instanceof Directory) {
-            await visit(item, seen);
+            if (!(await visit(item, seen))) complete = false;
             continue;
           }
           if (!isAudioFile(item)) continue;
@@ -271,6 +277,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
           pending.push(item);
           if (pending.length >= INDEX_BATCH_SIZE) await flush();
         }
+        return complete;
       }
 
       if (isCancelled()) return [];
@@ -283,11 +290,18 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
           setScanningSongTitle(null);
 
           // Songs whose rows exist but whose files the walk did not find are gone.
-          // A failed walk leaves the location's rows untouched.
+          // A failed or partial walk leaves the location's rows untouched.
           const seen = new Set<string>();
           try {
-            await visit(new Directory(location.uri), seen);
+            const complete = await visit(new Directory(location.uri), seen);
             await flush();
+            if (isCancelled()) return [];
+            if (!complete) {
+              console.warn(
+                `Skipping missing-song cleanup for ${location.uri}: walk incomplete`,
+              );
+              continue;
+            }
             const prefix = location.uri.endsWith('/')
               ? location.uri
               : `${location.uri}/`;

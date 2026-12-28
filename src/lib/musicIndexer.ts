@@ -149,22 +149,16 @@ export async function indexAudioFile(
   const musicBrainzRecordingId = tags.musicBrainzRecordingId;
   const musicBrainzTrackId = tags.musicBrainzTrackId;
   const trackNumber = tags.trackNumber;
-  const byMusicBrainzId = musicBrainzRecordingId
-    ? await db
-        .select({ id: schema.songs.id })
-        .from(schema.songs)
-        .where(eq(schema.songs.musicBrainzRecordingId, musicBrainzRecordingId))
-        .limit(1)
-    : [];
-  const existingSong =
-    byMusicBrainzId[0] ??
-    (
-      await db
-        .select({ id: schema.songs.id })
-        .from(schema.songs)
-        .where(eq(schema.songs.uri, file.uri))
-        .limit(1)
-    )[0];
+  // A song row belongs to one file. The same recording can exist on several
+  // releases (album, compilation, duplicate copies), so matching by recording
+  // id moved the first album's row to whichever copy was scanned last.
+  const existingSong = (
+    await db
+      .select({ id: schema.songs.id })
+      .from(schema.songs)
+      .where(eq(schema.songs.uri, file.uri))
+      .limit(1)
+  )[0];
   const songValues = {
     title,
     uri: file.uri,
