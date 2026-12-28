@@ -47,6 +47,8 @@ import type { Song } from '@/types/songs';
 const PURGE_BATCH_SIZE = 200;
 const INDEX_BATCH_SIZE = 25;
 const SONG_REPORT_INTERVAL_MS = 250;
+/** A location is not walked again on foreground until this much time passes. */
+const FOREGROUND_RESCAN_INTERVAL_MS = 2 * 60 * 1000;
 
 type MusicLocationsContextValue = {
   locations: MusicLocation[];
@@ -79,6 +81,10 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
   const sqlite = useSQLiteContext();
   const db = useMemo(() => drizzle(sqlite), [sqlite]);
   const scanGeneration = useRef(0);
+  /** Generation id of the scan currently running, if any. */
+  const scanInFlight = useRef<number | null>(null);
+  /** Last complete walk time per saved location URI. */
+  const lastScannedAt = useRef(new Map<string, number>());
   const locationRevision = useRef(0);
   const locationsRef = useRef<MusicLocation[]>([]);
   const [locations, setLocations] = useState<MusicLocation[]>([]);
@@ -208,6 +214,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       source = 'scan',
     ): Promise<Song[]> => {
       const generation = ++scanGeneration.current;
+      scanInFlight.current = generation;
       const isCancelled = () => generation !== scanGeneration.current;
 
       clearStoredArtworkCache();
@@ -352,6 +359,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
             }
             if (missing.length > 0) await purgeOrphanedRows(db);
             if (missing.length > 0) didChange = true;
+            lastScannedAt.current.set(location.uri, Date.now());
           } catch (error) {
             console.warn(`Could not scan music folder ${location.uri}:`, error);
           }
@@ -363,6 +371,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
           setScanningSongTitle(null);
           setScanningAction('scan');
         }
+        if (scanInFlight.current === generation) scanInFlight.current = null;
       }
 
       if (isCancelled()) return [];
@@ -428,16 +437,27 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
   }, [refresh, scanLocations]);
 
   // A foreground scan picks up files added or removed while the app was away.
-  // The scan skips unchanged files, so this only walks the folders.
+  // Skip locations walked recently and never overlap a running scan.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       const loaded = locationsRef.current;
       if (state !== 'active' || loaded.length === 0) return;
+      if (scanInFlight.current !== null) return;
+
+      const now = Date.now();
+      const stale = loaded.filter(
+        location =>
+          now - (lastScannedAt.current.get(location.uri) ?? 0) >=
+          FOREGROUND_RESCAN_INTERVAL_MS,
+      );
+      if (stale.length === 0) return;
 
       setIsScanning(true);
-      scanLocations(loaded, 'foreground')
+      scanLocations(stale, 'foreground')
         .catch(error => console.warn('Unable to scan music folders:', error))
-        .finally(() => setIsScanning(false));
+        .finally(() => {
+          if (scanInFlight.current === null) setIsScanning(false);
+        });
     });
     return () => subscription.remove();
   }, [scanLocations]);
@@ -449,7 +469,9 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       try {
         const updated = await addMusicLocation(location);
         setLocations(updated);
-        await scanLocations(updated, 'folder-added');
+        const saved =
+          updated.find(item => item.uri === location.uri) ?? location;
+        await scanLocations([saved], 'folder-added');
         return updated;
       } finally {
         setIsScanning(false);
