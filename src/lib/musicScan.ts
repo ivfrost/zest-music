@@ -100,11 +100,28 @@ function coversDirectory(): Directory {
   return new Directory(Paths.document, 'covers');
 }
 
-/** Writes embedded cover art to the documents directory, keyed by its digest. */
+/** Release identity -> cover URI already written during this scan. */
+const artworkCache = new Map<string, string>();
+
+/** Clears the per-release cover cache so the next scan picks up changed tags. */
+export function clearStoredArtworkCache(): void {
+  artworkCache.clear();
+}
+
+/**
+ * Writes embedded cover art to the documents directory, keyed by its digest.
+ * A release only hashes and writes its cover once per scan; later tracks reuse
+ * the cached URI.
+ */
 export async function storeArtwork(
   picture: IPicture | undefined,
+  cacheKey?: string,
 ): Promise<string | null> {
   if (!picture) return null;
+  if (cacheKey) {
+    const cached = artworkCache.get(cacheKey);
+    if (cached) return cached;
+  }
 
   const directory = coversDirectory();
   if (!directory.exists) {
@@ -123,6 +140,7 @@ export async function storeArtwork(
     await file.write(pictureData);
   }
 
+  if (cacheKey) artworkCache.set(cacheKey, file.uri);
   return file.uri;
 }
 

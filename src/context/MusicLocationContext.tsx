@@ -29,12 +29,14 @@ import {
   removeMusicLocation,
 } from '@/lib/musicLocations';
 import {
+  clearStoredArtworkCache,
   collectAudioUris,
   createProgressFlusher,
   isAudioFile,
   pruneCoverFiles,
   supportedAudioExtensions,
 } from '@/lib/musicScan';
+import { clearAudioTagsArtworkCache } from '../../modules/audio-tags';
 import { scanAudioDirectory } from '../../modules/library-scan';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import type { Artist } from '@/types/artists';
@@ -207,6 +209,9 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
     ): Promise<Song[]> => {
       const generation = ++scanGeneration.current;
       const isCancelled = () => generation !== scanGeneration.current;
+
+      clearStoredArtworkCache();
+      clearAudioTagsArtworkCache();
 
       // Rows indexed before mtime was stored have a null marker and match on size
       // alone. An upgrade therefore does not rescan the whole library once.

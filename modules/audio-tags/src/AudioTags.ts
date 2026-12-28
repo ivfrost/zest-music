@@ -21,6 +21,7 @@ export type NativeAudioTags = {
 
 type AudioTagsModuleType = {
   read(uri: string): Promise<NativeAudioTags>;
+  clearArtworkCache(): void;
 };
 
 let nativeModule: AudioTagsModuleType | null = null;
@@ -51,5 +52,17 @@ export async function readAudioTags(
     return await module.read(uri);
   } catch {
     return null;
+  }
+}
+
+/** Clears the per-release cover cache so the next scan picks up changed tags. */
+export function clearAudioTagsArtworkCache(): void {
+  const module = getModule();
+  if (!module) return;
+
+  try {
+    module.clearArtworkCache();
+  } catch {
+    // Cache clearing is best effort; a stale entry is revalidated on use.
   }
 }

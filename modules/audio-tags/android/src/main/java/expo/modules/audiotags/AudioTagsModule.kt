@@ -13,6 +13,7 @@ import org.jaudiotagger.tag.TagTextField
 import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.logging.Level
 import java.util.logging.Logger
 import kotlinx.coroutines.Dispatchers
@@ -122,8 +123,15 @@ class AudioTagsResult : Record {
  * key the JS writer uses. Covers therefore keep one file per image.
  */
 class AudioTagsModule : Module() {
+    /** Release identity -> cover URI already written during this scan. */
+    private val artworkCache = ConcurrentHashMap<String, String>()
+
     override fun definition() = ModuleDefinition {
         Name("AudioTags")
+
+        Function("clearArtworkCache") {
+            artworkCache.clear()
+        }
 
         // jaudiotagger logs every metadata block at INFO, which is noise for each file.
         OnCreate {
@@ -168,7 +176,11 @@ class AudioTagsModule : Module() {
                         musicBrainzTrackId = firstMatching(tag, RELEASE_TRACK_ID_KEYS)
                         musicBrainzArtistIds = allMatching(tag, ARTIST_ID_KEYS)
                         musicBrainzAlbumArtistIds = allMatching(tag, ALBUM_ARTIST_ID_KEYS)
-                        artworkUri = storeArtwork(tag, context.filesDir)
+                        val artworkKey = releaseArtworkKey(tag)
+                        artworkUri = cachedArtwork(artworkKey)
+                            ?: storeArtwork(tag, context.filesDir).also { uri ->
+                                if (uri.isNotEmpty()) artworkCache[artworkKey] = uri
+                            }
                     }
                 } finally {
                     descriptor.close()
@@ -209,6 +221,32 @@ class AudioTagsModule : Module() {
     private fun trackNumber(tag: Tag?): Int {
         val raw = first(tag, FieldKey.TRACK) ?: return 0
         return raw.substringBefore('/').trim().toIntOrNull() ?: 0
+    }
+
+    private fun cachedArtwork(key: String): String? {
+        val uri = artworkCache[key] ?: return null
+        val path = runCatching { Uri.parse(uri).path }.getOrNull()
+        if (path != null && File(path).exists()) return uri
+        artworkCache.remove(key, uri)
+        return null
+    }
+
+    /** Mirrors the release identity used by the JS indexer. */
+    private fun releaseArtworkKey(tag: Tag?): String {
+        val albumId = firstMatching(tag, ALBUM_ID_KEYS)
+        if (albumId.isNotEmpty()) return "mb:$albumId"
+
+        val album = first(tag, FieldKey.ALBUM).orEmpty()
+        val types = allMatching(tag, RELEASE_TYPE_KEYS)
+            .joinToString(" ")
+            .lowercase(Locale.US)
+        val type = when {
+            types.contains("single") -> "single"
+            types.contains("ep") -> "ep"
+            types.contains("album") -> "album"
+            else -> "unknown"
+        }
+        return "title:$album\u0000$type"
     }
 
     private fun storeArtwork(tag: Tag?, filesDir: File?): String {

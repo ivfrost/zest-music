@@ -12,6 +12,7 @@ import * as schema from '@/db/schema';
 import { readAudioTags as readNativeAudioTags } from '../../modules/audio-tags';
 import { AudioFileBlob } from './audioFileBlob';
 import {
+  artworkReleaseKey,
   firstTagValue,
   releaseTypeFromTags,
   tagValues,
@@ -93,6 +94,13 @@ async function readTagsWithMusicMetadata(
 
   const tags = metadata.common;
   const rawDuration = metadata.format.duration;
+  const releaseTypes = tagValues(tags.releasetype);
+  const musicBrainzAlbumId = firstTagValue(tags.musicbrainz_albumid);
+  const artworkKey = artworkReleaseKey({
+    albumId: musicBrainzAlbumId,
+    title: tags.album?.trim() || 'Unknown Album',
+    type: releaseTypeFromTags(releaseTypes),
+  });
 
   return {
     title: tags.title?.trim() || null,
@@ -104,14 +112,14 @@ async function readTagsWithMusicMetadata(
       typeof rawDuration === 'number' && Number.isFinite(rawDuration)
         ? Math.round(rawDuration)
         : null,
-    releaseTypes: tagValues(tags.releasetype),
-    musicBrainzAlbumId: firstTagValue(tags.musicbrainz_albumid),
+    releaseTypes,
+    musicBrainzAlbumId,
     musicBrainzReleaseGroupId: firstTagValue(tags.musicbrainz_releasegroupid),
     musicBrainzRecordingId: firstTagValue(tags.musicbrainz_recordingid),
     musicBrainzTrackId: firstTagValue(tags.musicbrainz_trackid),
     musicBrainzArtistIds: tagValues(tags.musicbrainz_artistid),
     musicBrainzAlbumArtistIds: tagValues(tags.musicbrainz_albumartistid),
-    artworkUri: await storeArtwork(tags.picture?.[0]),
+    artworkUri: await storeArtwork(tags.picture?.[0], artworkKey),
   };
 }
 
