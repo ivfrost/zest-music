@@ -48,8 +48,11 @@ export class AudioFileBlob {
   readonly size: number;
   readonly type = '';
 
-  constructor(private readonly file: File) {
-    this.size = file.size;
+  constructor(
+    private readonly file: File,
+    size?: number,
+  ) {
+    this.size = size ?? file.size;
   }
 
   slice(start = 0, end = this.size): Blob {

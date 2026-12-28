@@ -1,6 +1,7 @@
 package expo.modules.audiotags
 
 import android.net.Uri
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -14,6 +15,8 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.logging.Level
 import java.util.logging.Logger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Tag keys MusicBrainz Picard writes, per container: Vorbis comments (FLAC, Ogg),
@@ -127,7 +130,7 @@ class AudioTagsModule : Module() {
             Logger.getLogger("org.jaudiotagger").level = Level.OFF
         }
 
-        AsyncFunction("read") { uriString: String ->
+        AsyncFunction("read") Coroutine { uriString: String ->
             val context = appContext.reactContext
                 ?: throw IllegalStateException("React context is not available")
 
@@ -137,35 +140,39 @@ class AudioTagsModule : Module() {
                 ?.lowercase(Locale.US)
                 .orEmpty()
 
-            val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-                ?: throw IllegalStateException("Provider returned no descriptor")
+            // Parsing tags and writing embedded covers is blocking disk IO.
+            // Keep it off the JavaScript thread so the UI stays responsive.
+            withContext(Dispatchers.IO) {
+                val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+                    ?: throw IllegalStateException("Provider returned no descriptor")
 
-            try {
-                val audioFile = AudioFileIO.readAs(
-                    File("/proc/self/fd/${descriptor.fd}"),
-                    extension,
-                )
-                val tag = audioFile.tag
-                val header = audioFile.audioHeader
+                try {
+                    val audioFile = AudioFileIO.readAs(
+                        File("/proc/self/fd/${descriptor.fd}"),
+                        extension,
+                    )
+                    val tag = audioFile.tag
+                    val header = audioFile.audioHeader
 
-                AudioTagsResult().apply {
-                    title = first(tag, FieldKey.TITLE).orEmpty()
-                    album = first(tag, FieldKey.ALBUM).orEmpty()
-                    artists = all(tag, FieldKey.ARTIST)
-                    albumArtists = all(tag, FieldKey.ALBUM_ARTIST)
-                    trackNumber = trackNumber(tag)
-                    durationSeconds = header?.preciseTrackLength ?: 0.0
-                    releaseType = allMatching(tag, RELEASE_TYPE_KEYS)
-                    musicBrainzAlbumId = firstMatching(tag, ALBUM_ID_KEYS)
-                    musicBrainzReleaseGroupId = firstMatching(tag, RELEASE_GROUP_ID_KEYS)
-                    musicBrainzRecordingId = firstMatching(tag, RECORDING_ID_KEYS)
-                    musicBrainzTrackId = firstMatching(tag, RELEASE_TRACK_ID_KEYS)
-                    musicBrainzArtistIds = allMatching(tag, ARTIST_ID_KEYS)
-                    musicBrainzAlbumArtistIds = allMatching(tag, ALBUM_ARTIST_ID_KEYS)
-                    artworkUri = storeArtwork(tag, context.filesDir)
+                    AudioTagsResult().apply {
+                        title = first(tag, FieldKey.TITLE).orEmpty()
+                        album = first(tag, FieldKey.ALBUM).orEmpty()
+                        artists = all(tag, FieldKey.ARTIST)
+                        albumArtists = all(tag, FieldKey.ALBUM_ARTIST)
+                        trackNumber = trackNumber(tag)
+                        durationSeconds = header?.preciseTrackLength ?: 0.0
+                        releaseType = allMatching(tag, RELEASE_TYPE_KEYS)
+                        musicBrainzAlbumId = firstMatching(tag, ALBUM_ID_KEYS)
+                        musicBrainzReleaseGroupId = firstMatching(tag, RELEASE_GROUP_ID_KEYS)
+                        musicBrainzRecordingId = firstMatching(tag, RECORDING_ID_KEYS)
+                        musicBrainzTrackId = firstMatching(tag, RELEASE_TRACK_ID_KEYS)
+                        musicBrainzArtistIds = allMatching(tag, ARTIST_ID_KEYS)
+                        musicBrainzAlbumArtistIds = allMatching(tag, ALBUM_ARTIST_ID_KEYS)
+                        artworkUri = storeArtwork(tag, context.filesDir)
+                    }
+                } finally {
+                    descriptor.close()
                 }
-            } finally {
-                descriptor.close()
             }
         }
     }

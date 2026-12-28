@@ -22,7 +22,7 @@ import {
   readLibrary,
   readReferencedArtworkUris,
 } from '@/db/library';
-import { indexAudioFiles } from '@/lib/musicIndexer';
+import { indexAudioFiles, type LibraryAudioFile } from '@/lib/musicIndexer';
 import {
   addMusicLocation,
   loadMusicLocations,
@@ -33,7 +33,9 @@ import {
   createProgressFlusher,
   isAudioFile,
   pruneCoverFiles,
+  supportedAudioExtensions,
 } from '@/lib/musicScan';
+import { scanAudioDirectory } from '../../modules/library-scan';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import type { Artist } from '@/types/artists';
 import type { MusicLocation } from '@/types/musicLocation';
@@ -213,9 +215,9 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
         loadLibraryFromDatabase(source, () => !isCancelled()),
       );
 
-      const pending: File[] = [];
+      const pending: LibraryAudioFile[] = [];
       let didChange = false;
-      const changed = (file: File) => {
+      const changed = (file: LibraryAudioFile) => {
         const entry = indexed.get(file.uri);
         return (
           entry?.size !== file.size ||
@@ -267,19 +269,27 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
             continue;
           }
           if (!isAudioFile(item)) continue;
-          seen.add(item.uri);
+          const file: LibraryAudioFile = {
+            uri: item.uri,
+            name: item.name,
+            size: item.size,
+            lastModified: item.lastModified,
+          };
+          seen.add(file.uri);
 
           // A large SAF folder would otherwise hold the JS thread for the whole walk.
           if (seen.size % 100 === 0) {
             await new Promise(resolve => setTimeout(resolve, 0));
           }
 
-          if (!changed(item)) continue;
-          pending.push(item);
+          if (!changed(file)) continue;
+          pending.push(file);
           if (pending.length >= INDEX_BATCH_SIZE) await flush();
         }
         return complete;
       }
+
+      const audioExtensions = [...supportedAudioExtensions];
 
       if (isCancelled()) return [];
 
@@ -294,7 +304,23 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
           // A failed or partial walk leaves the location's rows untouched.
           const seen = new Set<string>();
           try {
-            const complete = await visit(new Directory(location.uri), seen);
+            const nativeResult = await scanAudioDirectory(
+              location.uri,
+              audioExtensions,
+            );
+            let complete: boolean;
+            if (nativeResult) {
+              complete = nativeResult.complete;
+              for (const file of nativeResult.files) {
+                if (isCancelled()) return [];
+                seen.add(file.uri);
+                if (!changed(file)) continue;
+                pending.push(file);
+                if (pending.length >= INDEX_BATCH_SIZE) await flush();
+              }
+            } else {
+              complete = await visit(new Directory(location.uri), seen);
+            }
             await flush();
             if (isCancelled()) return [];
             if (!complete) {

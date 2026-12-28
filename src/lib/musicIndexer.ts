@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
-import type { File } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { parseFromTokenizer } from 'music-metadata';
 import { fromBlob } from 'strtok3';
 import {
@@ -37,8 +37,19 @@ type AudioTags = {
   artworkUri: string | null;
 };
 
+/**
+ * Metadata for one audio file. Produced by the native SAF walker or the JS
+ * fallback; only the fallback tag parser needs to open a `File`.
+ */
+export type LibraryAudioFile = {
+  uri: string;
+  name: string;
+  size: number;
+  lastModified: number | null;
+};
+
 /** Runs the native reader first. Formats it does not cover use `music-metadata`. */
-async function readTags(file: File): Promise<AudioTags> {
+async function readTags(file: LibraryAudioFile): Promise<AudioTags> {
   const native = await readNativeAudioTags(file.uri);
   if (native) {
     return {
@@ -64,10 +75,15 @@ async function readTags(file: File): Promise<AudioTags> {
 }
 
 /** The original JS parser, used where the native reader has no format support. */
-async function readTagsWithMusicMetadata(file: File): Promise<AudioTags> {
-  const tokenizer = fromBlob(new AudioFileBlob(file) as unknown as Blob, {
-    fileInfo: { path: file.name, size: file.size },
-  });
+async function readTagsWithMusicMetadata(
+  file: LibraryAudioFile,
+): Promise<AudioTags> {
+  const tokenizer = fromBlob(
+    new AudioFileBlob(new File(file.uri), file.size) as unknown as Blob,
+    {
+      fileInfo: { path: file.name, size: file.size },
+    },
+  );
   let metadata;
   try {
     metadata = await parseFromTokenizer(tokenizer);
@@ -106,7 +122,7 @@ async function readTagsWithMusicMetadata(file: File): Promise<AudioTags> {
  */
 export async function indexAudioFile(
   db: LibraryDatabase,
-  file: File,
+  file: LibraryAudioFile,
 ): Promise<string> {
   const tags = await readTags(file);
   const title = tags.title || titleFromFilename(file.name);
@@ -198,7 +214,7 @@ export async function indexAudioFile(
  */
 export async function indexAudioFiles(
   db: LibraryDatabase,
-  files: readonly File[],
+  files: readonly LibraryAudioFile[],
   report: (title: string) => void,
 ): Promise<void> {
   // Drizzle queries share the expo-sqlite connection, so they run inside this
@@ -206,6 +222,7 @@ export async function indexAudioFiles(
   await db.$client.withTransactionAsync(async () => {
     for (const file of files) {
       try {
+        report(titleFromFilename(file.name));
         report(await indexAudioFile(db, file));
       } catch (error) {
         console.warn(`Could not index music file ${file.uri}:`, error);
