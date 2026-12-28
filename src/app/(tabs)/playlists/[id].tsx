@@ -22,7 +22,9 @@ import {
   usePlaylistSongIds,
   usePlaylists,
 } from '@/hooks/usePlaylists';
+import { SEPARATOR_HEIGHT } from '@/hooks/useWholeRowList';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
+import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 
 const BACK_ICON = {
@@ -64,6 +66,22 @@ export default function PlaylistDetailScreen() {
     [songIds, songsById],
   );
 
+  const hasSongs = playlistSongs.length > 0;
+
+  const playFirst = (shuffle: boolean) => {
+    const firstSong = playlistSongs[0];
+    if (!firstSong) return;
+    void playTrack(
+      firstSong.uri,
+      {
+        currentRoute,
+        label: playlist ? `Playlist: ${playlist.title}` : 'Playlist',
+        queue: createQueueFromSongList(playlistSongs, firstSong.uri),
+      },
+      shuffle ? { shuffle: true } : undefined,
+    );
+  };
+
   const removeFromPlaylist = async (song: Song) => {
     try {
       const removed = await removeSongFromPlaylist(db, song.id, playlistId);
@@ -81,10 +99,17 @@ export default function PlaylistDetailScreen() {
   };
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top }} className="bg-background">
+    <View
+      style={{
+        flex: 1,
+        paddingTop: insets.top,
+        paddingBottom: MINI_PLAYER_CLEARANCE,
+      }}
+      className="bg-background"
+    >
       <StatusBar style="auto" />
 
-      <View className="flex-row items-center gap-3 pb-2 pr-4">
+      <View className="h-12 flex-row items-center gap-3 pr-4">
         <View className="h-12 w-12 overflow-hidden rounded-md3-full">
           <Pressable
             accessibilityRole="button"
@@ -102,66 +127,121 @@ export default function PlaylistDetailScreen() {
           </Pressable>
         </View>
 
-        <View className="flex-1">
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            className="text-title-large font-medium text-on-surface"
-          >
-            {playlist?.title ?? 'Playlist'}
-          </Text>
-          <Text className="text-body-medium text-on-surface-variant">
-            {songLabel(playlistSongs.length)}
-          </Text>
-        </View>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          className="flex-1 text-title-large font-medium text-on-surface"
+        >
+          {playlist?.title ?? 'Playlist'}
+        </Text>
       </View>
 
-      <FlatList
-        className="flex-1 px-4"
-        data={playlistSongs}
-        keyExtractor={song => song.id}
-        ItemSeparatorComponent={renderSeparator}
-        contentContainerStyle={{ paddingBottom: MINI_PLAYER_CLEARANCE }}
-        ListEmptyComponent={
-          <EmptyState
-            title="No songs in this playlist"
-            description="Long-press a song and choose Add to playlist"
-            icon={{
-              ios: 'music.note.list',
-              android: 'queue_music',
-              web: 'queue_music',
-            }}
-          />
-        }
-        renderItem={({ item: song }) => {
-          const release = releaseById.get(song.releaseId);
-          const { title, artist } = getSongDisplayInfo(song, artistNameById);
-          const albumTitle =
-            release && release.title !== song.title ? release.title : null;
-          const subtitle = [artist || 'Unknown Artist', albumTitle]
-            .filter(Boolean)
-            .join(' · ');
+      <View className="mx-4 mt-3 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
+        <View className="flex-row items-center py-1 pl-5 pr-3">
+          <Text className="flex-1 text-body-medium text-on-surface-variant">
+            {songLabel(playlistSongs.length)}
+          </Text>
+          <View className="overflow-hidden rounded-md3-full">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Shuffle playlist, ${playlistSongs.length} songs`}
+              accessibilityState={{ disabled: !hasSongs }}
+              disabled={!hasSongs}
+              onPress={() => playFirst(true)}
+              android_ripple={{ color: rippleColor, borderless: true }}
+              style={({ pressed }) => ({
+                opacity: !hasSongs ? 0.24 : pressed ? 0.7 : 1,
+              })}
+              className="h-12 w-12 items-center justify-center"
+            >
+              <SymbolView
+                name={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
+                size={20}
+                tintColor={colors.onSurfaceVariant}
+              />
+            </Pressable>
+          </View>
+          <View className="overflow-hidden rounded-md3-full">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Play playlist, ${playlistSongs.length} songs`}
+              accessibilityState={{ disabled: !hasSongs }}
+              disabled={!hasSongs}
+              onPress={() => playFirst(false)}
+              android_ripple={{ color: rippleColor, borderless: true }}
+              style={({ pressed }) => ({
+                opacity: !hasSongs ? 0.24 : pressed ? 0.7 : 1,
+              })}
+              className="h-12 w-12 items-center justify-center"
+            >
+              <SymbolView
+                name={{
+                  ios: 'play.fill',
+                  android: 'play_arrow',
+                  web: 'play_arrow',
+                }}
+                size={24}
+                tintColor={colors.onSurfaceVariant}
+              />
+            </Pressable>
+          </View>
+        </View>
 
-          return (
-            <SongRow
-              title={title}
-              subtitle={subtitle}
-              artworkUri={release?.artworkUri ?? null}
-              durationSeconds={song.duration}
-              iconColor={colors.onSurfaceVariant}
-              rippleColor={rippleColor}
-              onPress={() =>
-                void playTrack(song.uri, {
-                  currentRoute,
-                  label: playlist ? `Playlist: ${playlist.title}` : 'Playlist',
-                  queue: createQueueFromSongList(playlistSongs, song.uri),
-                })
-              }
-              onLongPress={() => setActionSong(song)}
+        <FlatList
+          className="flex-1"
+          data={playlistSongs}
+          keyExtractor={song => song.id}
+          ItemSeparatorComponent={renderSeparator}
+          contentContainerStyle={{ paddingBottom: spacing.sm }}
+          ListEmptyComponent={
+            <EmptyState
+              title="No songs in this playlist"
+              description="Long-press a song and choose Add to playlist"
+              icon={{
+                ios: 'music.note.list',
+                android: 'queue_music',
+                web: 'queue_music',
+              }}
             />
-          );
-        }}
-      />
+          }
+          renderItem={({ item: song }) => {
+            const release = releaseById.get(song.releaseId);
+            const { title, artist } = getSongDisplayInfo(song, artistNameById);
+            const albumTitle =
+              release && release.title !== song.title ? release.title : null;
+            const subtitle = [artist || 'Unknown Artist', albumTitle]
+              .filter(Boolean)
+              .join(' · ');
+
+            return (
+              <SongRow
+                title={title}
+                subtitle={subtitle}
+                artworkUri={release?.artworkUri ?? null}
+                durationSeconds={song.duration}
+                iconColor={colors.onSurfaceVariant}
+                rippleColor={rippleColor}
+                onPress={() =>
+                  void playTrack(song.uri, {
+                    currentRoute,
+                    label: playlist
+                      ? `Playlist: ${playlist.title}`
+                      : 'Playlist',
+                    queue: createQueueFromSongList(playlistSongs, song.uri),
+                  })
+                }
+                onLongPress={() => setActionSong(song)}
+              />
+            );
+          }}
+        />
+        {/* Covers the separator at the viewport edge; sits over row padding only. */}
+        <View
+          pointerEvents="none"
+          className="absolute inset-x-0 bottom-0 bg-surface-container-low"
+          style={{ height: SEPARATOR_HEIGHT + 1 }}
+        />
+      </View>
 
       <ActionSheet
         visible={actionSong !== null}
