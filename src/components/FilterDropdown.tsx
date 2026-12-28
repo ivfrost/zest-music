@@ -57,9 +57,8 @@ export function FilterDropdown({
   const { colors, rippleColor } = useMaterialTheme();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const triggerStyle = ({ pressed }: { pressed: boolean }) => ({
-    opacity: disabled ? 0.24 : pressed ? 0.7 : 1,
-  });
+  const triggerStyle = ({ pressed }: { pressed: boolean }) =>
+    pressed ? { opacity: 0.7 } : undefined;
 
   const triggerClass = icon
     ? 'h-12 w-12 items-center justify-center'
@@ -87,17 +86,30 @@ export function FilterDropdown({
     </>
   );
 
+  if (disabled) {
+    return (
+      <View
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ disabled: true }}
+        style={{ opacity: 0.24 }}
+        className={
+          icon ? 'h-12 w-12 items-center justify-center' : triggerClass
+        }
+      >
+        {content}
+      </View>
+    );
+  }
+
   if (Platform.OS !== 'android') {
     return (
       <>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          onPress={() => {
-            if (!disabled) setIsSheetOpen(true);
-          }}
+          onPress={() => setIsSheetOpen(true)}
           style={triggerStyle}
           android_ripple={{ color: rippleColor, borderless: true }}
           className={triggerClass}
@@ -123,7 +135,7 @@ export function FilterDropdown({
     <View className={icon ? 'h-12 w-12' : 'h-9'}>
       <Host matchContents>
         <DropdownMenu
-          expanded={isExpanded && !disabled}
+          expanded={isExpanded}
           onDismissRequest={() => setIsExpanded(false)}
         >
           <DropdownMenu.Trigger>
@@ -131,11 +143,7 @@ export function FilterDropdown({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
-                accessibilityState={{ disabled }}
-                disabled={disabled}
-                onPress={() => {
-                  if (!disabled) setIsExpanded(true);
-                }}
+                onPress={() => setIsExpanded(true)}
                 style={triggerStyle}
                 android_ripple={{ color: rippleColor, borderless: true }}
                 className={triggerClass}
