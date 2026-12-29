@@ -659,6 +659,19 @@ export function FullPlayer({
   const youtubeQuery = [title, artist]
     .filter(value => value && value !== 'Unknown Artist')
     .join(' ');
+  const playerActions = [
+    ...(onAddToPlaylist
+      ? [{ label: 'Add to playlist', onPress: onAddToPlaylist }]
+      : []),
+    ...(youtubeQuery
+      ? [
+          {
+            label: 'Search on YouTube',
+            onPress: () => void openExternalSearch(youtubeQuery),
+          },
+        ]
+      : []),
+  ];
   const [queueSheetLevel, setQueueSheetLevel] = useState<QueueLevel>('closed');
   const [isQueueDragging, setIsQueueDragging] = useState(false);
   // The list only mounts while the sheet is open, so a collapsed sheet can
@@ -1109,12 +1122,12 @@ export function FullPlayer({
           style={{ width: 48, height: 48 }}
           className="items-center justify-center"
         >
-          {onAddToPlaylist ? (
+          {playerActions.length > 0 ? (
             <FilterDropdown
               label="More"
-              options={['Add to playlist']}
+              options={playerActions.map(action => action.label)}
               selectedIndex={-1}
-              onSelect={onAddToPlaylist}
+              onSelect={index => playerActions[index]?.onPress()}
               accessibilityLabel="Player actions"
               icon={{ ios: 'ellipsis', android: 'more_vert', web: 'more_vert' }}
               iconColor={colors.onSurface}
@@ -1170,18 +1183,6 @@ export function FullPlayer({
                 {title}
               </MarqueeText>
             </View>
-            <IconButton
-              icon={{
-                ios: 'play.rectangle',
-                android: 'smart_display',
-                web: 'smart_display',
-              }}
-              variant="standard"
-              tintColor={colors.onSurfaceVariant}
-              accessibilityLabel="Search on YouTube"
-              accessibilityHint="Opens a YouTube search for the current song"
-              onPress={() => void openExternalSearch(youtubeQuery)}
-            />
             {onToggleFavorite ? (
               <IconButton
                 icon={{

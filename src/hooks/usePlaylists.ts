@@ -17,6 +17,7 @@ export interface PlaylistSummary {
   coverIcon: string | null;
   coverColor: string | null;
   isFavorites: boolean;
+  pinned: boolean;
 }
 
 /** The provider's connection, wrapped once per connection for Drizzle. */
@@ -42,6 +43,7 @@ export function usePlaylists(): PlaylistSummary[] {
         coverColor: schema.playlists.coverColor,
         coverSongId: schema.playlists.coverSongId,
         isFavorites: schema.playlists.isFavorites,
+        pinned: schema.playlists.pinned,
       })
       .from(schema.playlists)
       .orderBy(desc(schema.playlists.isFavorites), schema.playlists.title),
@@ -90,6 +92,7 @@ export function usePlaylists(): PlaylistSummary[] {
       return {
         ...playlist,
         isFavorites: playlist.isFavorites === 1,
+        pinned: playlist.pinned === 1,
         songCount: counts.get(playlist.id) ?? 0,
         firstSongId,
         coverSongId,

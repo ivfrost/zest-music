@@ -440,6 +440,19 @@ export async function reorderPlaylistSongs(
   }
 }
 
+export async function setPlaylistPinned(
+  db: LibraryDatabase,
+  playlistId: string,
+  pinned: boolean,
+): Promise<boolean> {
+  const updated = await db
+    .update(schema.playlists)
+    .set({ pinned: pinned ? 1 : 0 })
+    .where(eq(schema.playlists.id, playlistId))
+    .returning({ id: schema.playlists.id });
+  return updated.length > 0;
+}
+
 /**
  * Renames a playlist. Titles are the playlist's identity in the UI, so another
  * playlist using the title blocks the rename.

@@ -11,7 +11,7 @@ import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
-import { deletePlaylist } from '@/db/library';
+import { deletePlaylist, setPlaylistPinned } from '@/db/library';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
@@ -22,11 +22,15 @@ import {
   usePlaylists,
 } from '@/hooks/usePlaylists';
 import { nameCollator } from '@/lib/collator';
-import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
+import {
+  DENSE_ROW_HEIGHT,
+  LIBRARY_LIST_PROPS,
+  fixedItemLayout,
+} from '@/lib/listVirtualization';
 import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { spacing } from '@/theme';
 import { router, usePathname } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type ComponentProps, Fragment, useMemo, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
 
 const PLUS_ICON = {
@@ -53,7 +57,14 @@ function playlistActions(playlist: PlaylistSummary | null): string[] {
   const actions: string[] = [];
   if (playlist.songCount > 0) actions.push(...QUEUE_ACTIONS);
   if (playlist.isFavorites) actions.push('Change cover');
-  else actions.push('Rename playlist', 'Change cover', 'Delete playlist');
+  else {
+    actions.push(
+      playlist.pinned ? 'Unpin playlist' : 'Pin playlist',
+      'Rename playlist',
+      'Change cover',
+      'Delete playlist',
+    );
+  }
   return actions;
 }
 
@@ -90,22 +101,60 @@ export default function PlaylistTab() {
     null,
   );
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
+  const [pinnedHeight, setPinnedHeight] = useState(DENSE_ROW_HEIGHT + 64);
+  const songsById = useMemo(
+    () => new Map(songs.map(song => [song.id, song])),
+    [songs],
+  );
   const actionSongIds = usePlaylistSongIds(actionPlaylist?.id ?? '');
-  const actionSongs = useMemo(() => {
-    const songsById = new Map(songs.map(song => [song.id, song]));
-    return actionSongIds.flatMap(songId => {
-      const song = songsById.get(songId);
-      return song ? [song] : [];
-    });
-  }, [actionSongIds, songs]);
+  const actionSongs = useMemo(
+    () =>
+      actionSongIds.flatMap(songId => {
+        const song = songsById.get(songId);
+        return song ? [song] : [];
+      }),
+    [actionSongIds, songsById],
+  );
+  const coverPlaylistSongIds = usePlaylistSongIds(coverPlaylist?.id ?? '');
+  const coverPlaylistSongs = useMemo(
+    () =>
+      coverPlaylistSongIds.flatMap(songId => {
+        const song = songsById.get(songId);
+        if (!song) return [];
+        return [
+          {
+            id: song.id,
+            title: song.title,
+            artworkUri: releaseById.get(song.releaseId)?.artworkUri ?? null,
+          },
+        ];
+      }),
+    [coverPlaylistSongIds, songsById, releaseById],
+  );
+  const pinnedPlaylists = useMemo(
+    () =>
+      [...playlists]
+        .filter(playlist => playlist.isFavorites || playlist.pinned)
+        .sort(
+          (a, b) =>
+            Number(b.isFavorites) - Number(a.isFavorites) ||
+            nameCollator.compare(a.title, b.title),
+        ),
+    [playlists],
+  );
   const sortedPlaylists = useMemo(
     () =>
-      [...playlists].sort(
-        (a, b) =>
-          Number(b.isFavorites) - Number(a.isFavorites) ||
-          (isDescending ? -1 : 1) * nameCollator.compare(a.title, b.title),
-      ),
+      [...playlists]
+        .filter(playlist => !playlist.isFavorites && !playlist.pinned)
+        .sort(
+          (a, b) =>
+            (isDescending ? -1 : 1) * nameCollator.compare(a.title, b.title),
+        ),
     [playlists, isDescending],
+  );
+  const userPlaylistCount = useMemo(
+    () => playlists.filter(playlist => !playlist.isFavorites).length,
+    [playlists],
   );
 
   const openPlaylist = (playlistId: string) => {
@@ -150,6 +199,31 @@ export default function PlaylistTab() {
     );
   };
 
+  const renderPlaylistRow = (
+    playlist: PlaylistSummary,
+    onLayout?: ComponentProps<typeof Row>['onLayout'],
+  ) => (
+    <Row
+      dense
+      title={playlist.title}
+      subtitle={songLabel(playlist.songCount)}
+      artworkUri={
+        playlist.coverArtworkSongId
+          ? (artworkBySongId.get(playlist.coverArtworkSongId) ?? null)
+          : null
+      }
+      coverIcon={playlist.coverIcon}
+      coverColor={playlist.coverColor}
+      icon={QUEUE_ICON}
+      iconColor={colors.onSurfaceVariant}
+      rippleColor={rippleColor}
+      onPress={() => openPlaylist(playlist.id)}
+      onLongPress={() => setActionPlaylist(playlist)}
+      showChevron
+      onLayout={onLayout}
+    />
+  );
+
   return (
     <TabScreen>
       <ListCard
@@ -188,55 +262,82 @@ export default function PlaylistTab() {
           </>
         }
       >
-        {({ listMaxHeight, rowPitch, onRowLayout }) => (
-          <FlatList
-            {...LIBRARY_LIST_PROPS}
-            getItemLayout={fixedItemLayout(rowPitch)}
-            data={sortedPlaylists}
-            keyExtractor={playlist => playlist.id}
-            ItemSeparatorComponent={renderSeparator}
-            style={{ maxHeight: listMaxHeight }}
-            contentContainerStyle={{ paddingBottom: spacing.sm }}
-            ListEmptyComponent={
-              <View className="px-4 pt-2">
-                <Text className="text-body-large font-medium text-on-surface">
-                  No playlists yet
-                </Text>
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel="Create playlist"
-                  onPress={() => setIsCreating(true)}
-                  className="mt-3 h-12 flex-row items-center self-start rounded-md3-full bg-primary px-5"
+        {({ listMaxHeight, rowPitch, onRowLayout }) => {
+          const hasPinned = pinnedPlaylists.length > 0;
+          const listHeight =
+            listMaxHeight !== undefined
+              ? Math.max(0, listMaxHeight - (hasPinned ? pinnedHeight : 0))
+              : undefined;
+          return (
+            <>
+              {hasPinned ? (
+                <View
+                  onLayout={event =>
+                    setPinnedHeight(event.nativeEvent.layout.height)
+                  }
                 >
-                  <Text className="text-label-large font-semibold text-on-primary">
-                    Create playlist
-                  </Text>
-                </PressableScale>
-              </View>
-            }
-            renderItem={({ item: playlist, index }) => (
-              <Row
-                dense
-                title={playlist.title}
-                subtitle={songLabel(playlist.songCount)}
-                artworkUri={
-                  playlist.coverArtworkSongId
-                    ? (artworkBySongId.get(playlist.coverArtworkSongId) ?? null)
-                    : null
+                  <View className="h-8 justify-center px-4">
+                    <Text className="text-label-medium font-medium text-on-surface-variant">
+                      Pinned
+                    </Text>
+                  </View>
+                  {pinnedPlaylists.map((playlist, index) => (
+                    <Fragment key={playlist.id}>
+                      {index > 0 ? renderSeparator() : null}
+                      {renderPlaylistRow(
+                        playlist,
+                        index === 0 ? onRowLayout : undefined,
+                      )}
+                    </Fragment>
+                  ))}
+                  <View className="h-8 justify-center px-4">
+                    <Text className="text-label-medium font-medium text-on-surface-variant">
+                      Your playlists
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+              <FlatList
+                {...LIBRARY_LIST_PROPS}
+                getItemLayout={fixedItemLayout(rowPitch)}
+                data={sortedPlaylists}
+                keyExtractor={playlist => playlist.id}
+                ItemSeparatorComponent={renderSeparator}
+                style={
+                  listHeight !== undefined
+                    ? { maxHeight: listHeight }
+                    : undefined
                 }
-                coverIcon={playlist.coverIcon}
-                coverColor={playlist.coverColor}
-                icon={QUEUE_ICON}
-                iconColor={colors.onSurfaceVariant}
-                rippleColor={rippleColor}
-                onPress={() => openPlaylist(playlist.id)}
-                onLongPress={() => setActionPlaylist(playlist)}
-                showChevron
-                onLayout={index === 0 ? onRowLayout : undefined}
+                contentContainerStyle={{ paddingBottom: spacing.sm }}
+                ListEmptyComponent={
+                  <View className="px-4 pt-2">
+                    <Text className="text-body-large font-medium text-on-surface">
+                      {userPlaylistCount === 0
+                        ? 'No playlists yet'
+                        : 'All playlists are pinned'}
+                    </Text>
+                    <PressableScale
+                      accessibilityRole="button"
+                      accessibilityLabel="Create playlist"
+                      onPress={() => setIsCreating(true)}
+                      className="mt-3 h-12 flex-row items-center self-start rounded-md3-full bg-primary px-5"
+                    >
+                      <Text className="text-label-large font-semibold text-on-primary">
+                        Create playlist
+                      </Text>
+                    </PressableScale>
+                  </View>
+                }
+                renderItem={({ item: playlist, index }) =>
+                  renderPlaylistRow(
+                    playlist,
+                    !hasPinned && index === 0 ? onRowLayout : undefined,
+                  )
+                }
               />
-            )}
-          />
-        )}
+            </>
+          );
+        }}
       </ListCard>
 
       <ActionSheet
@@ -272,6 +373,33 @@ export default function PlaylistTab() {
             setPickerSongIds(actionSongIds);
             return;
           }
+          if (action === 'Pin playlist' || action === 'Unpin playlist') {
+            const pinned = action === 'Pin playlist';
+            void (async () => {
+              try {
+                const updated = await setPlaylistPinned(
+                  db,
+                  playlist.id,
+                  pinned,
+                );
+                setSnackbar({
+                  id: Date.now(),
+                  text: updated
+                    ? `${pinned ? 'Pinned' : 'Unpinned'} ${playlist.title}`
+                    : 'Playlist not found',
+                });
+              } catch (error) {
+                console.warn('[Playlists] Could not update pin', error);
+                setSnackbar({
+                  id: Date.now(),
+                  text: pinned
+                    ? 'Could not pin playlist'
+                    : 'Could not unpin playlist',
+                });
+              }
+            })();
+            return;
+          }
           if (action === 'Rename playlist') setRenamingPlaylist(playlist);
           else if (action === 'Change cover') setCoverPlaylist(playlist);
           else if (action === 'Delete playlist') confirmDelete(playlist);
@@ -294,6 +422,7 @@ export default function PlaylistTab() {
             ? (artworkBySongId.get(coverPlaylist.coverArtworkSongId) ?? null)
             : null
         }
+        coverSongs={coverPlaylistSongs}
         onClose={() => setCoverPlaylist(null)}
         onResult={text => setSnackbar({ id: Date.now(), text })}
       />

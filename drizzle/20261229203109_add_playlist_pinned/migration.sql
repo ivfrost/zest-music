@@ -1,0 +1,1 @@
+ALTER TABLE `playlists` ADD `pinned` integer DEFAULT 0 NOT NULL;

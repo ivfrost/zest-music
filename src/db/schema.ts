@@ -46,6 +46,7 @@ export const playlists = sqliteTable('playlists', {
   // Null means the first song supplies the automatic artwork.
   coverSongId: text('cover_song_id'),
   isFavorites: integer('is_favorites').notNull().default(0),
+  pinned: integer('pinned').notNull().default(0),
 });
 
 export const releaseArtists = sqliteTable(

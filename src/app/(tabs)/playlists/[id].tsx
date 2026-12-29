@@ -125,6 +125,15 @@ export default function PlaylistDetailScreen() {
   const coverArtworkUri = coverSong
     ? (releaseById.get(coverSong.releaseId)?.artworkUri ?? null)
     : null;
+  const coverSongOptions = useMemo(
+    () =>
+      playlistSongs.map(song => ({
+        id: song.id,
+        title: getSongDisplayInfo(song, artistNameById).title,
+        artworkUri: releaseById.get(song.releaseId)?.artworkUri ?? null,
+      })),
+    [playlistSongs, releaseById, artistNameById],
+  );
   const rowPitch = DENSE_ROW_HEIGHT + SEPARATOR_HEIGHT;
   const dragFrom = useSharedValue(-1);
   const dragTo = useSharedValue(-1);
@@ -546,6 +555,7 @@ export default function PlaylistDetailScreen() {
         visible={coverEditorOpen && playlist !== null}
         playlist={playlist}
         artworkUri={coverArtworkUri}
+        coverSongs={coverSongOptions}
         onClose={() => setCoverEditorOpen(false)}
         onResult={text => setSnackbar({ id: Date.now(), text })}
       />

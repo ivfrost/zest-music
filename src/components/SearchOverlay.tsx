@@ -414,6 +414,19 @@ export function SearchOverlay({
       </View>
     ) : undefined;
 
+  const activeResultCount =
+    scope === 'songs'
+      ? songResults.length
+      : scope === 'artists'
+        ? artistResults.length
+        : scope === 'albums'
+          ? albumResults.length
+          : playlistResults.length;
+  const youtubeFooter =
+    normalized && activeResultCount > 0 && youtubeAction ? (
+      <View className="items-center px-4 pb-6 pt-4">{youtubeAction}</View>
+    ) : undefined;
+
   return (
     <>
       <Modal
@@ -564,6 +577,7 @@ export function SearchOverlay({
                       </View>
                     ) : undefined
                   }
+                  ListFooterComponent={youtubeFooter}
                   ListEmptyComponent={
                     <EmptyState
                       title={emptyTitle}
@@ -638,6 +652,7 @@ export function SearchOverlay({
                   ItemSeparatorComponent={renderSeparator}
                   onViewableItemsChanged={onViewableItemsChanged}
                   viewabilityConfig={viewabilityConfig}
+                  ListFooterComponent={youtubeFooter}
                   ListEmptyComponent={
                     <EmptyState
                       title={emptyTitle}
@@ -680,6 +695,7 @@ export function SearchOverlay({
                   keyboardShouldPersistTaps="handled"
                   contentContainerClassName="py-2"
                   ItemSeparatorComponent={renderSeparator}
+                  ListFooterComponent={youtubeFooter}
                   ListEmptyComponent={
                     <EmptyState
                       title={emptyTitle}
@@ -720,6 +736,7 @@ export function SearchOverlay({
                   keyboardShouldPersistTaps="handled"
                   contentContainerClassName="py-2"
                   ItemSeparatorComponent={renderSeparator}
+                  ListFooterComponent={youtubeFooter}
                   ListEmptyComponent={
                     <EmptyState
                       title={emptyTitle}

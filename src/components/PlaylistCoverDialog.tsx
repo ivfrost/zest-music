@@ -14,15 +14,22 @@ import {
 import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { ScrollView, Switch, Text, View } from 'react-native';
 import { CenteredDialog } from './CenteredDialog';
 import { PlaylistCover } from './PlaylistCover';
 import { PressableScale } from './PressableScale';
+
+export type PlaylistCoverSongOption = {
+  id: string;
+  title: string;
+  artworkUri: string | null;
+};
 
 type PlaylistCoverDialogProps = {
   visible: boolean;
   playlist: PlaylistSummary | null;
   artworkUri?: string | null;
+  coverSongs?: readonly PlaylistCoverSongOption[];
   onClose: () => void;
   onResult: (message: string) => void;
 };
@@ -42,6 +49,7 @@ export function PlaylistCoverDialog({
   visible,
   playlist,
   artworkUri,
+  coverSongs = [],
   onClose,
   onResult,
 }: PlaylistCoverDialogProps) {
@@ -54,15 +62,30 @@ export function PlaylistCoverDialog({
   const [colorKey, setColorKey] = useState<PlaylistCoverColorKey>(
     DEFAULT_PLAYLIST_COVER.color,
   );
+  const [coverSongId, setCoverSongId] = useState<string | null>(
+    playlist?.coverSongId ?? null,
+  );
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isFavorites = Boolean(playlist?.isFavorites);
-  const hasChosenCoverSong = Boolean(playlist?.coverSongId);
+  const hasChosenCoverSong = Boolean(coverSongId);
+  const selectedSong =
+    coverSongs.find(song => song.id === coverSongId) ?? coverSongs[0] ?? null;
+  const previewArtworkUri = isAutomatic
+    ? selectedSong
+      ? selectedSong.artworkUri
+      : artworkUri
+    : artworkUri;
 
   useEffect(() => {
     if (!visible) return;
 
+    setCoverSongId(
+      playlist?.coverSongId && playlist.coverSongId !== playlist.firstSongId
+        ? playlist.coverSongId
+        : null,
+    );
     const storedIcon = playlist?.coverIcon;
     const storedColor = playlist?.coverColor;
     if (playlist?.isFavorites) {
@@ -97,7 +120,12 @@ export function PlaylistCoverDialog({
 
     setIsBusy(true);
     try {
-      await updatePlaylistCover(db, playlist.id, cover);
+      await updatePlaylistCover(
+        db,
+        playlist.id,
+        cover,
+        coverSongs.length > 0 ? coverSongId : undefined,
+      );
       onResult(cover ? 'Cover updated' : 'Cover set to song artwork');
       onClose();
     } catch (cause) {
@@ -120,7 +148,7 @@ export function PlaylistCoverDialog({
           <PlaylistCover
             iconKey={isAutomatic ? null : iconKey}
             colorKey={isAutomatic ? null : colorKey}
-            artworkUri={artworkUri}
+            artworkUri={previewArtworkUri}
             size={88}
           />
           <View className="flex-1">
@@ -130,10 +158,13 @@ export function PlaylistCoverDialog({
             >
               {playlist?.title ?? ''}
             </Text>
-            <Text className="mt-1 text-body-medium text-on-surface-variant">
+            <Text
+              numberOfLines={1}
+              className="mt-1 text-body-medium text-on-surface-variant"
+            >
               {isAutomatic
-                ? hasChosenCoverSong
-                  ? 'Song artwork (chosen song)'
+                ? hasChosenCoverSong && selectedSong
+                  ? `Song artwork (${selectedSong.title})`
                   : 'Song artwork (first song)'
                 : `${activeIcon?.label} · ${activeColor?.label}`}
             </Text>
@@ -164,6 +195,43 @@ export function PlaylistCoverDialog({
             ios_backgroundColor={colors.outlineVariant}
           />
         </View>
+
+        {isAutomatic && coverSongs.length > 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginBottom: 20 }}
+            contentContainerStyle={{ columnGap: 8, paddingRight: 4 }}
+          >
+            {coverSongs.map((song, index) => {
+              const selected = (coverSongId ?? coverSongs[0]?.id) === song.id;
+              return (
+                <PressableScale
+                  key={song.id}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Use artwork from ${song.title}`}
+                  accessibilityState={{ checked: selected }}
+                  disabled={isBusy}
+                  onPress={() => setCoverSongId(index === 0 ? null : song.id)}
+                  style={{
+                    borderRadius: 14,
+                    borderWidth: 2,
+                    borderColor: selected ? colors.primary : 'transparent',
+                    padding: 2,
+                  }}
+                >
+                  <PlaylistCover
+                    iconKey={null}
+                    colorKey={null}
+                    artworkUri={song.artworkUri}
+                    size={48}
+                    radius={10}
+                  />
+                </PressableScale>
+              );
+            })}
+          </ScrollView>
+        ) : null}
 
         {!isAutomatic && !isFavorites ? (
           <>
