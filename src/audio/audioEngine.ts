@@ -139,7 +139,7 @@ class AudioEngine {
         if (Platform.OS === 'ios') {
           // AVAudioSession reports losing the active route as this reason.
           if (reason === 'OldDeviceUnavailable' && this.state.isPlaying) {
-            console.info('[Audio] Output route lost, pausing');
+            if (__DEV__) console.info('[Audio] Output route lost, pausing');
             this.releaseOutputFocus();
             this.pause();
           }
@@ -156,7 +156,9 @@ class AudioEngine {
         this.externalOutputs = external;
 
         if (lostLastExternal && this.state.isPlaying) {
-          console.info('[Audio] External output disconnected, pausing');
+          if (__DEV__) {
+            console.info('[Audio] External output disconnected, pausing');
+          }
           this.releaseOutputFocus();
           this.pause();
         }
