@@ -5,6 +5,7 @@ import {
 import { ActionSheet } from '@/components/ActionSheet';
 import { ArtistRow } from '@/components/ArtistRow';
 import { EmptyState } from '@/components/EmptyState';
+import { IconButton } from '@/components/IconButton';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { SongRow } from '@/components/SongRow';
@@ -237,6 +238,16 @@ export function SearchOverlay({
               className="flex-1"
             >
               <View className="flex-row items-center gap-2 px-4 py-3">
+                <IconButton
+                  icon={{
+                    ios: 'chevron.down',
+                    android: 'keyboard_arrow_down',
+                    web: 'keyboard_arrow_down',
+                  }}
+                  accessibilityLabel="Close search"
+                  accessibilityHint="Closing search returns to your library"
+                  onPress={onClose}
+                />
                 <View className="min-h-12 flex-1 flex-row items-center gap-2 rounded-md3-full bg-surface-container px-4">
                   <SymbolView
                     name={SEARCH_ICON}
@@ -269,32 +280,14 @@ export function SearchOverlay({
                       <SymbolView
                         name={{
                           ios: 'xmark.circle.fill',
-                          android: 'close',
-                          web: 'close',
+                          android: 'cancel',
+                          web: 'cancel',
                         }}
                         size={20}
                         tintColor={colors.onSurfaceVariant}
                       />
                     </Pressable>
                   ) : null}
-                </View>
-                <View className="h-12 w-12 overflow-hidden rounded-md3-full">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Close search"
-                    onPress={onClose}
-                    android_ripple={{ color: rippleColor, borderless: true }}
-                    style={({ pressed }) =>
-                      pressed ? { opacity: 0.7 } : undefined
-                    }
-                    className="h-full w-full items-center justify-center"
-                  >
-                    <SymbolView
-                      name={{ ios: 'xmark', android: 'close', web: 'close' }}
-                      size={24}
-                      tintColor={colors.onSurface}
-                    />
-                  </Pressable>
                 </View>
               </View>
 
