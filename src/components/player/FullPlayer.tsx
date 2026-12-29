@@ -23,6 +23,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   Easing,
+  type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -580,6 +581,31 @@ function CoverArtwork({
   );
 }
 
+function CoverLayer({
+  uri,
+  size,
+  colors,
+  slot,
+  offset,
+}: {
+  uri: string | null;
+  size: number;
+  colors: MaterialColors;
+  slot: number;
+  offset: SharedValue<number>;
+}) {
+  const layerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: offset.value + slot * size }],
+  }));
+  return (
+    <Animated.View
+      style={[{ position: 'absolute', top: 0, left: 0 }, layerStyle]}
+    >
+      <CoverArtwork uri={uri} size={size} colors={colors} />
+    </Animated.View>
+  );
+}
+
 export function FullPlayer({
   isExpanded,
   title,
@@ -668,26 +694,81 @@ export function FullPlayer({
   const coverGestureStart = useSharedValue(0);
   const reducedMotion = useReducedMotion();
   const artworkSizeRef = useRef(artworkSize);
+  const previousArtworkSizeRef = useRef(artworkSize);
   const trackKeyRef = useRef(trackKey);
+  const currentSlotRef = useRef(0);
   const onPreviousRef = useRef(onPrevious);
   const onNextRef = useRef(onNext);
 
   const pendingCoverTransition = useRef<{
     fromTrackKey: string | null;
+    slotDelta: number;
     timeout: ReturnType<typeof setTimeout> | null;
   } | null>(null);
+
+  // Each visible cover keeps a stable strip slot across swipes. The
+  // offset and slot shift cancel for surviving covers, so recentering needs no
+  // separate animation update and cannot flash between frames.
+  const currentCoverKey = trackKey ?? 'current-empty';
+  const previousCoverKey = previousCover?.trackKey ?? null;
+  const nextCoverKey = nextCover?.trackKey ?? null;
+  const [slotsTrackKey, setSlotsTrackKey] = useState<string | null>(trackKey);
+  const [coverSlots, setCoverSlots] = useState<Map<string, number>>(() => {
+    const initial = new Map<string, number>();
+    if (previousCoverKey) initial.set(previousCoverKey, -1);
+    initial.set(currentCoverKey, 0);
+    if (nextCoverKey) initial.set(nextCoverKey, 1);
+    return initial;
+  });
+
+  if (slotsTrackKey !== trackKey) {
+    const pending = pendingCoverTransition.current;
+    const isSwipeChange =
+      pending !== null && pending.fromTrackKey === slotsTrackKey;
+    const oldCenter = coverSlots.get(slotsTrackKey ?? 'current-empty') ?? 0;
+    const center = isSwipeChange
+      ? (coverSlots.get(currentCoverKey) ?? oldCenter + pending.slotDelta)
+      : oldCenter;
+    const nextSlots = new Map<string, number>();
+    if (previousCoverKey) {
+      nextSlots.set(
+        previousCoverKey,
+        isSwipeChange
+          ? (coverSlots.get(previousCoverKey) ?? center - 1)
+          : center - 1,
+      );
+    }
+    nextSlots.set(currentCoverKey, center);
+    if (nextCoverKey) {
+      nextSlots.set(
+        nextCoverKey,
+        isSwipeChange
+          ? (coverSlots.get(nextCoverKey) ?? center + 1)
+          : center + 1,
+      );
+    }
+    setSlotsTrackKey(trackKey);
+    setCoverSlots(nextSlots);
+  }
+
+  const currentSlot = coverSlots.get(currentCoverKey) ?? 0;
+  const restOffset = -currentSlot * artworkSize;
   artworkSizeRef.current = artworkSize;
   trackKeyRef.current = trackKey;
+  currentSlotRef.current = currentSlot;
   onPreviousRef.current = onPrevious;
   onNextRef.current = onNext;
 
-  const stripAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: coverOffset.value - artworkSize }],
-  }));
+  useLayoutEffect(() => {
+    if (previousArtworkSizeRef.current === artworkSize) return;
+    previousArtworkSizeRef.current = artworkSize;
+    coverOffset.value = -currentSlotRef.current * artworkSize;
+  }, [artworkSize, coverOffset]);
 
   const completeCoverSwipe = (swipeLeft: boolean) => {
     const pending = {
       fromTrackKey: trackKeyRef.current,
+      slotDelta: swipeLeft ? 1 : -1,
       timeout: null as ReturnType<typeof setTimeout> | null,
     };
     pendingCoverTransition.current = pending;
@@ -702,15 +783,16 @@ export function FullPlayer({
 
       if (pending.timeout) clearTimeout(pending.timeout);
       pendingCoverTransition.current = null;
+      const target = -currentSlotRef.current * artworkSizeRef.current;
       if (reducedMotion) {
-        coverOffset.value = 0;
+        coverOffset.value = target;
         coverSwipeInProgress.set(false);
         setIsCoverTransitioning(false);
         return;
       }
 
       coverOffset.value = withSpring(
-        0,
+        target,
         { duration: 300, dampingRatio: 1 },
         finished => {
           if (finished) {
@@ -726,21 +808,18 @@ export function FullPlayer({
       void onPreviousRef.current();
     }
 
-    pending.timeout = setTimeout(restoreIfTrackDidNotChange, 800);
+    pending.timeout = setTimeout(restoreIfTrackDidNotChange, 1200);
   };
 
   useLayoutEffect(() => {
     const pending = pendingCoverTransition.current;
-    if (pending && pending.fromTrackKey === trackKey) return;
+    if (!pending || pending.fromTrackKey === trackKey) return;
 
-    if (pending?.timeout) clearTimeout(pending.timeout);
+    if (pending.timeout) clearTimeout(pending.timeout);
     pendingCoverTransition.current = null;
-    // The incoming track now occupies the center slot exactly where the
-    // neighboring cover stopped, so recentering the strip is seamless.
-    coverOffset.value = 0;
     coverSwipeInProgress.set(false);
     setIsCoverTransitioning(false);
-  }, [coverOffset, coverSwipeInProgress, trackKey]);
+  }, [coverSwipeInProgress, trackKey]);
 
   useEffect(() => {
     const uris = [
@@ -774,8 +853,10 @@ export function FullPlayer({
         return;
       }
       const nextOffset = coverGestureStart.get() + event.translationX;
-      const minOffset = canSwipeNext ? -artworkSize : 0;
-      const maxOffset = canSwipePrevious ? artworkSize : 0;
+      const minOffset = canSwipeNext ? restOffset - artworkSize : restOffset;
+      const maxOffset = canSwipePrevious
+        ? restOffset + artworkSize
+        : restOffset;
       coverOffset.set(Math.max(minOffset, Math.min(maxOffset, nextOffset)));
     },
     onDeactivate: event => {
@@ -784,7 +865,7 @@ export function FullPlayer({
       }
       if (event.canceled || isLoading) {
         coverOffset.set(
-          withSpring(0, {
+          withSpring(restOffset, {
             duration: 300,
             dampingRatio: 0.8,
             velocity: event.velocityX,
@@ -806,7 +887,7 @@ export function FullPlayer({
 
       if (!swipeLeft && !swipeRight) {
         coverOffset.set(
-          withSpring(0, {
+          withSpring(restOffset, {
             duration: 300,
             dampingRatio: 0.8,
             velocity: event.velocityX,
@@ -818,29 +899,26 @@ export function FullPlayer({
 
       coverSwipeInProgress.set(true);
       scheduleOnRN(setIsCoverTransitioning, true);
+      // Start loading the neighboring track as soon as the swipe commits, so
+      // playback can begin while the cover animation finishes.
+      scheduleOnRN(completeCoverSwipe, swipeLeft);
+      const destination =
+        restOffset + (swipeLeft ? -1 : 1) * Math.max(artworkSize, 1);
       if (reducedMotion) {
-        coverOffset.set(0);
-        scheduleOnRN(completeCoverSwipe, swipeLeft);
+        coverOffset.set(destination);
         return;
       }
 
-      const destination = (swipeLeft ? -1 : 1) * Math.max(artworkSize, 1);
       const velocity = swipeLeft
         ? Math.min(0, event.velocityX)
         : Math.max(0, event.velocityX);
       coverOffset.set(
-        withSpring(
-          destination,
-          {
-            duration: 250,
-            dampingRatio: 1,
-            velocity,
-            overshootClamping: true,
-          },
-          finished => {
-            if (finished) scheduleOnRN(completeCoverSwipe, swipeLeft);
-          },
-        ),
+        withSpring(destination, {
+          duration: 250,
+          dampingRatio: 1,
+          velocity,
+          overshootClamping: true,
+        }),
       );
     },
   });
@@ -1005,32 +1083,34 @@ export function FullPlayer({
             className="overflow-hidden rounded-md3-lg bg-surface-container-high"
             style={{ width: artworkSize, height: artworkSize }}
           >
-            <Animated.View
-              className="flex-row"
-              style={[
-                { width: artworkSize * 3, height: artworkSize },
-                stripAnimatedStyle,
-              ]}
-            >
-              <CoverArtwork
-                key={previousCover?.trackKey ?? 'previous'}
-                uri={previousCover?.artworkUri ?? null}
+            {previousCover && previousCoverKey ? (
+              <CoverLayer
+                key={previousCoverKey}
+                uri={previousCover.artworkUri}
                 size={artworkSize}
                 colors={colors}
+                slot={coverSlots.get(previousCoverKey) ?? currentSlot - 1}
+                offset={coverOffset}
               />
-              <CoverArtwork
-                key={trackKey ?? `current-${artworkUri ?? 'empty'}`}
-                uri={artworkUri}
+            ) : null}
+            <CoverLayer
+              key={currentCoverKey}
+              uri={artworkUri}
+              size={artworkSize}
+              colors={colors}
+              slot={currentSlot}
+              offset={coverOffset}
+            />
+            {nextCover && nextCoverKey ? (
+              <CoverLayer
+                key={nextCoverKey}
+                uri={nextCover.artworkUri}
                 size={artworkSize}
                 colors={colors}
+                slot={coverSlots.get(nextCoverKey) ?? currentSlot + 1}
+                offset={coverOffset}
               />
-              <CoverArtwork
-                key={nextCover?.trackKey ?? 'next'}
-                uri={nextCover?.artworkUri ?? null}
-                size={artworkSize}
-                colors={colors}
-              />
-            </Animated.View>
+            ) : null}
           </View>
         </GestureDetector>
 
