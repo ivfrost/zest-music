@@ -32,6 +32,7 @@ import { TabScreen } from '@/components/TabScreen';
 import { useAudioActions } from '@/hooks/useAudio';
 import { useFocusHighlight } from '@/hooks/useFocusHighlight';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { usePreferences } from '@/hooks/usePreferences';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
@@ -86,7 +87,10 @@ export default function SongsTab() {
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [mode, setMode] = useState<Mode>('all');
   const [sort, setSort] = useState<Sort>('artistAsc');
+  const { preferences } = usePreferences();
   const albumId = useAlbumFilter();
+  const showLastPlayed =
+    preferences.showLastPlayedTime && albumId === null && mode === 'recent';
   // Session plays layered over the persisted counters. A–Z lists do not show
   // counts, so they skip re-rendering when a track starts playing.
   const played = usePlayStats(albumId === null && mode !== 'all');
@@ -454,7 +458,7 @@ export default function SongsTab() {
             scrollEventThrottle={16}
             onContentSizeChange={restoreOffset}
             onScrollToIndexFailed={handleScrollToIndexFailed}
-            extraData={`${mode}|${sort}|${albumId ?? ''}|${highlightedUri ?? ''}`}
+            extraData={`${mode}|${sort}|${albumId ?? ''}|${showLastPlayed}|${highlightedUri ?? ''}`}
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
@@ -473,6 +477,9 @@ export default function SongsTab() {
               const subtitle = [artistNames || 'Unknown Artist', albumTitle]
                 .filter(Boolean)
                 .join(' · ');
+              const lastPlayedAt = showLastPlayed
+                ? (played.lastPlayedAt[song.uri] ?? song.lastPlayedAt ?? null)
+                : null;
 
               return (
                 <SongRow
@@ -480,6 +487,7 @@ export default function SongsTab() {
                   subtitle={subtitle}
                   artworkUri={release?.artworkUri ?? null}
                   durationSeconds={song.duration}
+                  lastPlayedAt={lastPlayedAt}
                   highlighted={highlightedUri === song.uri}
                   iconColor={colors.onSurfaceVariant}
                   rippleColor={rippleColor}

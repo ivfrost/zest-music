@@ -7,6 +7,7 @@ import {
   FILTER_ICON,
   SORT_ICON,
 } from '@/components/FilterDropdown';
+import { LastPlayedLabel } from '@/components/LastPlayedLabel';
 import { ListCard } from '@/components/ListCard';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
@@ -108,6 +109,7 @@ export default function ArtistTab() {
       : 'Nothing played yet';
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const { preferences } = usePreferences();
+  const showLastPlayed = preferences.showLastPlayedTime && mode === 'recent';
   const [visibleIds, setVisibleIds] = useState<ReadonlySet<string>>(new Set());
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 0 }).current;
   const onViewableItemsChanged = useRef(
@@ -179,7 +181,7 @@ export default function ArtistTab() {
             {...LIBRARY_LIST_PROPS}
             data={visibleArtists}
             keyExtractor={artist => artist.id}
-            extraData={mode}
+            extraData={`${mode}|${showLastPlayed}`}
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
@@ -198,6 +200,9 @@ export default function ArtistTab() {
               const subtitle = `${albumCount} ${
                 albumCount === 1 ? 'album' : 'albums'
               } · ${songCount} ${songCount === 1 ? 'song' : 'songs'}`;
+              const lastPlayedAt = showLastPlayed
+                ? (artistPlaybackById.get(artist.id)?.lastPlayedAt ?? 0)
+                : 0;
 
               return (
                 <ArtistRow
@@ -208,6 +213,11 @@ export default function ArtistTab() {
                   }
                   iconColor={colors.onSurfaceVariant}
                   rippleColor={rippleColor}
+                  trailing={
+                    lastPlayedAt > 0 ? (
+                      <LastPlayedLabel timestamp={lastPlayedAt} />
+                    ) : undefined
+                  }
                   onPress={() =>
                     router.push({
                       pathname: '/artists/[id]',
