@@ -125,9 +125,60 @@ export function PlayerLayer({
     hasTrack &&
     queueIndex >= 0 &&
     (queueIndex < queueUris.length - 1 || repeatMode === 'all');
+  const songByUri = useMemo(
+    () => new Map(songs.map(song => [song.uri, song])),
+    [songs],
+  );
+  const coverArtworkAt = useCallback(
+    (index: number): string | null => {
+      const uri = queueUris[index];
+      if (!uri) return null;
+      const song = songByUri.get(uri);
+      return song
+        ? (releaseById.get(song.releaseId)?.artworkUri ?? null)
+        : null;
+    },
+    [queueUris, songByUri, releaseById],
+  );
+  const previousCover = useMemo(() => {
+    if (!hasTrack) return null;
+    if (queueIndex > 0) {
+      return {
+        artworkUri: coverArtworkAt(queueIndex - 1),
+        trackKey: queueUris[queueIndex - 1] ?? `prev-${queueIndex - 1}`,
+      };
+    }
+    // playPrevious restarts the current track at the start of the queue.
+    return {
+      artworkUri: playingArtworkUri ?? null,
+      trackKey: `${currentUri ?? 'current'}#restart`,
+    };
+  }, [
+    hasTrack,
+    queueIndex,
+    coverArtworkAt,
+    queueUris,
+    currentUri,
+    playingArtworkUri,
+  ]);
+  const nextCover = useMemo(() => {
+    if (!hasTrack || queueIndex < 0 || queueUris.length === 0) return null;
+    const nextIndex =
+      queueIndex + 1 < queueUris.length
+        ? queueIndex + 1
+        : repeatMode === 'all'
+          ? 0
+          : -1;
+    if (nextIndex < 0) return null;
+    const currentKey = queueUris[queueIndex] ?? currentUri ?? 'current';
+    const nextKey = queueUris[nextIndex] ?? `next-${nextIndex}`;
+    return {
+      artworkUri: coverArtworkAt(nextIndex),
+      trackKey: nextKey === currentKey ? `${nextKey}#repeat` : nextKey,
+    };
+  }, [hasTrack, queueIndex, queueUris, repeatMode, coverArtworkAt, currentUri]);
   const queueTracks = useMemo(() => {
     if (queueUris.length === 0) return [];
-    const songByUri = new Map(songs.map(song => [song.uri, song]));
     return queueUris.slice(queueIndex + 1).flatMap((uri, index) => {
       const song = songByUri.get(uri);
       if (!song) return [];
@@ -143,7 +194,7 @@ export function PlayerLayer({
         },
       ];
     });
-  }, [queueUris, queueIndex, songs, artistNameById, releaseById]);
+  }, [queueUris, queueIndex, songByUri, artistNameById, releaseById]);
 
   const expandedProgress = useSharedValue(0);
 
@@ -358,6 +409,8 @@ export function PlayerLayer({
           artistLinks={playingArtistLinks}
           album={playingAlbum}
           artworkUri={playingArtworkUri}
+          previousCover={previousCover}
+          nextCover={nextCover}
           queueLabel={queueLabel}
           trackKey={currentUri}
           artworkSize={Math.min(windowWidth - 64, layoutHeight * 0.44)}

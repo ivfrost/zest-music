@@ -79,6 +79,8 @@ type FullPlayerProps = {
   /** `id` is null when the playing file is no longer in the library. */
   album: { id: string | null; title: string } | null;
   artworkUri: string | null;
+  previousCover: { artworkUri: string | null; trackKey: string } | null;
+  nextCover: { artworkUri: string | null; trackKey: string } | null;
   queueLabel: string;
   trackKey: string | null;
   artworkSize: number;
@@ -542,6 +544,42 @@ function SeekBarWithProgress({
   );
 }
 
+function CoverArtwork({
+  uri,
+  size,
+  colors,
+}: {
+  uri: string | null;
+  size: number;
+  colors: MaterialColors;
+}) {
+  return (
+    <View
+      className="items-center justify-center bg-surface-container-high"
+      style={{ width: size, height: size }}
+    >
+      {uri ? (
+        <Image
+          source={{ uri }}
+          style={{ width: '100%', height: '100%' }}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+        />
+      ) : (
+        <SymbolView
+          name={{
+            ios: 'music.note',
+            android: 'music_note',
+            web: 'music_note',
+          }}
+          size={ICON_SIZES.display}
+          tintColor={colors.onSurfaceVariant}
+        />
+      )}
+    </View>
+  );
+}
+
 export function FullPlayer({
   isExpanded,
   title,
@@ -549,6 +587,8 @@ export function FullPlayer({
   artistLinks,
   album,
   artworkUri,
+  previousCover,
+  nextCover,
   queueLabel,
   trackKey,
   artworkSize,
@@ -634,7 +674,6 @@ export function FullPlayer({
 
   const pendingCoverTransition = useRef<{
     fromTrackKey: string | null;
-    incomingOffset: number;
     timeout: ReturnType<typeof setTimeout> | null;
   } | null>(null);
   artworkSizeRef.current = artworkSize;
@@ -642,16 +681,13 @@ export function FullPlayer({
   onPreviousRef.current = onPrevious;
   onNextRef.current = onNext;
 
-  const coverAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: coverOffset.value }],
+  const stripAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: coverOffset.value - artworkSize }],
   }));
 
   const completeCoverSwipe = (swipeLeft: boolean) => {
     const pending = {
       fromTrackKey: trackKeyRef.current,
-      incomingOffset: swipeLeft
-        ? artworkSizeRef.current
-        : -artworkSizeRef.current,
       timeout: null as ReturnType<typeof setTimeout> | null,
     };
     pendingCoverTransition.current = pending;
@@ -684,42 +720,37 @@ export function FullPlayer({
         },
       );
     };
-    const playbackChange = swipeLeft
-      ? onNextRef.current()
-      : onPreviousRef.current();
+    if (swipeLeft) {
+      void onNextRef.current();
+    } else {
+      void onPreviousRef.current();
+    }
 
-    pending.timeout = setTimeout(restoreIfTrackDidNotChange, 700);
-    void Promise.resolve(playbackChange).then(
-      () => requestAnimationFrame(restoreIfTrackDidNotChange),
-      () => requestAnimationFrame(restoreIfTrackDidNotChange),
-    );
+    pending.timeout = setTimeout(restoreIfTrackDidNotChange, 800);
   };
 
   useLayoutEffect(() => {
     const pending = pendingCoverTransition.current;
-    if (!pending || pending.fromTrackKey === trackKey) return;
+    if (pending && pending.fromTrackKey === trackKey) return;
 
-    if (pending.timeout) clearTimeout(pending.timeout);
+    if (pending?.timeout) clearTimeout(pending.timeout);
     pendingCoverTransition.current = null;
-    if (reducedMotion) {
-      coverOffset.value = 0;
-      coverSwipeInProgress.set(false);
-      setIsCoverTransitioning(false);
-      return;
-    }
+    // The incoming track now occupies the center slot exactly where the
+    // neighboring cover stopped, so recentering the strip is seamless.
+    coverOffset.value = 0;
+    coverSwipeInProgress.set(false);
+    setIsCoverTransitioning(false);
+  }, [coverOffset, coverSwipeInProgress, trackKey]);
 
-    coverOffset.value = pending.incomingOffset;
-    coverOffset.value = withTiming(
-      0,
-      { duration: 180, easing: Easing.out(Easing.cubic) },
-      finished => {
-        if (finished) {
-          coverSwipeInProgress.set(false);
-          scheduleOnRN(setIsCoverTransitioning, false);
-        }
-      },
-    );
-  }, [coverOffset, coverSwipeInProgress, reducedMotion, trackKey]);
+  useEffect(() => {
+    const uris = [
+      previousCover?.artworkUri,
+      artworkUri,
+      nextCover?.artworkUri,
+    ].filter((uri): uri is string => Boolean(uri));
+    if (uris.length === 0) return;
+    void Image.prefetch(uris, { cachePolicy: 'memory-disk' }).catch(() => {});
+  }, [previousCover?.artworkUri, artworkUri, nextCover?.artworkUri]);
 
   useEffect(
     () => () => {
@@ -729,6 +760,8 @@ export function FullPlayer({
     [],
   );
 
+  const canSwipePrevious = previousCover !== null;
+  const canSwipeNext = nextCover !== null;
   const coverPanGesture = usePanGesture({
     enabled: !isLoading && !isCoverTransitioning,
     activeOffsetX: [-10, 10],
@@ -740,9 +773,10 @@ export function FullPlayer({
       if (isLoading || isCoverTransitioning || coverSwipeInProgress.get()) {
         return;
       }
-      const maxOffset = artworkSize * 0.55;
       const nextOffset = coverGestureStart.get() + event.translationX;
-      coverOffset.set(Math.max(-maxOffset, Math.min(maxOffset, nextOffset)));
+      const minOffset = canSwipeNext ? -artworkSize : 0;
+      const maxOffset = canSwipePrevious ? artworkSize : 0;
+      coverOffset.set(Math.max(minOffset, Math.min(maxOffset, nextOffset)));
     },
     onDeactivate: event => {
       if (isCoverTransitioning || coverSwipeInProgress.get()) {
@@ -762,11 +796,13 @@ export function FullPlayer({
 
       const threshold = Math.max(44, artworkSize * 0.18);
       const swipeLeft =
-        event.translationX < -threshold ||
-        (event.velocityX < -500 && event.translationX < -10);
+        canSwipeNext &&
+        (event.translationX < -threshold ||
+          (event.velocityX < -500 && event.translationX < -10));
       const swipeRight =
-        event.translationX > threshold ||
-        (event.velocityX > 500 && event.translationX > 10);
+        canSwipePrevious &&
+        (event.translationX > threshold ||
+          (event.velocityX > 500 && event.translationX > 10));
 
       if (!swipeLeft && !swipeRight) {
         coverOffset.set(
@@ -965,34 +1001,37 @@ export function FullPlayer({
         style={{ paddingBottom: PLAYER_HEADER_HEIGHT + spacing.lg }}
       >
         <GestureDetector gesture={coverPanGesture}>
-          <Animated.View
+          <View
             className="overflow-hidden rounded-md3-lg bg-surface-container-high"
-            style={[
-              { width: artworkSize, height: artworkSize },
-              coverAnimatedStyle,
-            ]}
+            style={{ width: artworkSize, height: artworkSize }}
           >
-            {artworkUri ? (
-              <Image
-                source={{ uri: artworkUri }}
-                style={{ width: '100%', height: '100%' }}
-                contentFit="cover"
-                cachePolicy="memory-disk"
+            <Animated.View
+              className="flex-row"
+              style={[
+                { width: artworkSize * 3, height: artworkSize },
+                stripAnimatedStyle,
+              ]}
+            >
+              <CoverArtwork
+                key={previousCover?.trackKey ?? 'previous'}
+                uri={previousCover?.artworkUri ?? null}
+                size={artworkSize}
+                colors={colors}
               />
-            ) : (
-              <View className="h-full w-full items-center justify-center">
-                <SymbolView
-                  name={{
-                    ios: 'music.note',
-                    android: 'music_note',
-                    web: 'music_note',
-                  }}
-                  size={ICON_SIZES.display}
-                  tintColor={colors.onSurfaceVariant}
-                />
-              </View>
-            )}
-          </Animated.View>
+              <CoverArtwork
+                key={trackKey ?? `current-${artworkUri ?? 'empty'}`}
+                uri={artworkUri}
+                size={artworkSize}
+                colors={colors}
+              />
+              <CoverArtwork
+                key={nextCover?.trackKey ?? 'next'}
+                uri={nextCover?.artworkUri ?? null}
+                size={artworkSize}
+                colors={colors}
+              />
+            </Animated.View>
+          </View>
         </GestureDetector>
 
         <View className="mt-8 w-full">
