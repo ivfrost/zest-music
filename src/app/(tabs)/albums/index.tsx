@@ -14,7 +14,7 @@ import {
   SORT_ICON,
 } from '@/components/FilterDropdown';
 import { ListCard } from '@/components/ListCard';
-import { Row } from '@/components/Row';
+import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
@@ -22,6 +22,7 @@ import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
+import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
 import type { ReleaseSummary } from '@/types/releases';
@@ -56,10 +57,10 @@ export default function AlbumsTab() {
     isScanning: isLibraryLoading,
   } = useMusicLocations();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(dividerColor, 88);
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [mode, setMode] = useState<Mode>('all');
   const [isDescending, setIsDescending] = useState(false);
-  const played = usePlayStats();
+  const played = usePlayStats(mode !== 'all');
 
   const lists = useMemo(() => {
     const songsByRelease = new Map<string, Song[]>();
@@ -200,6 +201,7 @@ export default function AlbumsTab() {
         {({ listMaxHeight, onRowLayout }) => (
           <FlatList
             ref={listRef}
+            {...LIBRARY_LIST_PROPS}
             data={visibleAlbums}
             keyExtractor={entry => entry.release.id}
             onScroll={handleScroll}
@@ -217,6 +219,7 @@ export default function AlbumsTab() {
             }
             renderItem={({ item, index }) => (
               <Row
+                dense
                 title={item.release.title}
                 subtitle={`${item.artist} · ${item.songCount} ${
                   item.songCount === 1 ? 'song' : 'songs'

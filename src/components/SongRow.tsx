@@ -3,8 +3,6 @@ import { Text } from 'react-native';
 import { formatDuration } from '@/lib/format';
 import { Row } from './Row';
 
-export const SONG_ROW_SEPARATOR_INSET = 80;
-
 type SongRowProps = {
   title: string;
   subtitle: string;

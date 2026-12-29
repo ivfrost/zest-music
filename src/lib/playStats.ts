@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { audioEngine } from '@/audio/audioEngine';
 
 export type PlayStats = {
@@ -36,6 +36,17 @@ function subscribeToPlayStats(listener: () => void): () => void {
   };
 }
 
-export function usePlayStats(): PlayStats {
-  return useSyncExternalStore(subscribeToPlayStats, getPlayStats);
+/**
+ * Pass `enabled: false` while playback updates cannot change what is on screen
+ * (for example an A–Z list that does not show play counts). The component then
+ * skips re-rendering on every track start and reads the latest snapshot when it
+ * renders for another reason.
+ */
+export function usePlayStats(enabled = true): PlayStats {
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      enabled ? subscribeToPlayStats(listener) : () => {},
+    [enabled],
+  );
+  return useSyncExternalStore(subscribe, getPlayStats);
 }

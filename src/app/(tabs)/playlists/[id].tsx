@@ -9,11 +9,12 @@ import {
 import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
+import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
-import { SONG_ROW_SEPARATOR_INSET, SongRow } from '@/components/SongRow';
+import { SongRow } from '@/components/SongRow';
 import { removeSongFromPlaylist } from '@/db/library';
-import { useAudio } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/hooks/usePlaylists';
 import { SEPARATOR_HEIGHT } from '@/hooks/useWholeRowList';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
+import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 
@@ -42,12 +44,10 @@ export default function PlaylistDetailScreen() {
   const playlistId = typeof id === 'string' ? id : '';
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(
-    dividerColor,
-    SONG_ROW_SEPARATOR_INSET,
-  );
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const { songs, releaseById, artistNameById } = useMusicLocations();
-  const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } = useAudio();
+  const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
+    useAudioActions();
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
   const songIds = usePlaylistSongIds(playlistId);
@@ -192,6 +192,7 @@ export default function PlaylistDetailScreen() {
 
         <FlatList
           className="flex-1"
+          {...LIBRARY_LIST_PROPS}
           data={playlistSongs}
           keyExtractor={song => song.id}
           ItemSeparatorComponent={renderSeparator}
