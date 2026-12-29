@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
 import { createPlaylist } from '@/db/library';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { useLibraryDatabase } from '@/hooks/usePlaylists';
+import { useEffect, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { CenteredDialog } from './CenteredDialog';
 
 type CreatePlaylistDialogProps = {

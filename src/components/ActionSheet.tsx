@@ -1,3 +1,6 @@
+import { TabBarContext } from '@/context/TabBarContext';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { spacing } from '@/theme';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
@@ -11,9 +14,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TabBarContext } from '@/context/TabBarContext';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import { spacing } from '@/theme';
 
 /** The native bar drops instantly, so the sheet waits a beat to read as a sequence. */
 const TAB_BAR_DELAY_MS = 120;

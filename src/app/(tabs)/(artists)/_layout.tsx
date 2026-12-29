@@ -1,5 +1,5 @@
-import { Stack } from 'expo-router';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { Stack } from 'expo-router';
 
 export default function ArtistsLayout() {
   const { colors } = useMaterialTheme();

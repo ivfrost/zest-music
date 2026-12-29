@@ -1,5 +1,5 @@
-import { useContext } from 'react';
 import { MusicLocationsContext } from '@/context/MusicLocationContext';
+import { useContext } from 'react';
 
 export default function useMusicLocations() {
   const context = useContext(MusicLocationsContext);

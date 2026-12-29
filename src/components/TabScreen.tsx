@@ -1,7 +1,7 @@
-import { type PropsWithChildren } from 'react';
+import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
+import type { PropsWithChildren } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import { SwipeableTab } from './SwipeableTab';
 
 export function TabScreen({ children }: PropsWithChildren) {

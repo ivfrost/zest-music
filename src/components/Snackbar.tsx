@@ -1,6 +1,6 @@
+import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 
 const SNACKBAR_DURATION_MS = 2500;
 

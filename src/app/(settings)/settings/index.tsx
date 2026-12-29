@@ -1,3 +1,10 @@
+import RowSeparator from '@/components/RowSeparator';
+import { ICON_SIZES } from '@/hooks/materialPalette';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import useMusicLocations from '@/hooks/useMusicLocation';
+import { usePreferences } from '@/hooks/usePreferences';
+import type { MusicLocation } from '@/types/musicLocation';
+import type { TapBehavior } from '@/types/preferences';
 import { pickDirectory } from '@react-native-documents/picker';
 import { SymbolView } from 'expo-symbols';
 import { type ReactNode, useState } from 'react';
@@ -11,13 +18,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import RowSeparator from '@/components/RowSeparator';
-import { ICON_SIZES } from '@/hooks/materialPalette';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import useMusicLocations from '@/hooks/useMusicLocation';
-import { usePreferences } from '@/hooks/usePreferences';
-import type { MusicLocation } from '@/types/musicLocation';
-import type { TapBehavior } from '@/types/preferences';
 
 const TAP_OPTIONS: { value: TapBehavior; label: string }[] = [
   { value: 'none', label: 'Nothing' },

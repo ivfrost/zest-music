@@ -18,6 +18,7 @@ import {
   usePlaylists,
 } from '@/hooks/usePlaylists';
 import { nameCollator } from '@/lib/collator';
+import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
 import { spacing } from '@/theme';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -153,6 +154,7 @@ export default function PlaylistTab() {
       >
         {({ listMaxHeight, onRowLayout }) => (
           <FlatList
+            {...LIBRARY_LIST_PROPS}
             data={sortedPlaylists}
             keyExtractor={playlist => playlist.id}
             ItemSeparatorComponent={renderSeparator}
@@ -177,6 +179,7 @@ export default function PlaylistTab() {
             }
             renderItem={({ item: playlist, index }) => (
               <Row
+                dense
                 title={playlist.title}
                 subtitle={songLabel(playlist.songCount)}
                 artworkUri={

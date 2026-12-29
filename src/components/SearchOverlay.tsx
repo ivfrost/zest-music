@@ -8,14 +8,16 @@ import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
+import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { useArtistImages } from '@/hooks/useArtistImages';
-import { useAudio } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { artistImageUrl } from '@/lib/artistImages';
+import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
 import { foldForSearch } from '@/lib/search';
@@ -57,20 +59,19 @@ const SONG_ACTIONS = ['Add to playlist', 'Enqueue', 'Play Next'];
 type SearchOverlayProps = {
   initialScope: SearchScope;
   onClose: () => void;
-  onResult: (text: string) => void;
   onAddToPlaylist: (songId: string) => void;
 };
 
 export function SearchOverlay({
   initialScope,
   onClose,
-  onResult,
   onAddToPlaylist,
 }: SearchOverlayProps) {
   const { songs, artists, releases, releaseById, artistNameById } =
     useMusicLocations();
-  const { playTrack, queueEnqueue, queuePlayNext } = useAudio();
+  const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
   const [actionSong, setActionSong] = useState<Song | null>(null);
+  const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const currentRoute = usePathname();
   const {
     colors,
@@ -199,16 +200,12 @@ export function SearchOverlay({
         closeAnd(() => onAddToPlaylist(song.id));
         break;
       case 'Enqueue':
-        closeAnd(() => {
-          queueEnqueue(song.uri, currentRoute);
-          onResult(`${title} queued`);
-        });
+        queueEnqueue(song.uri, currentRoute);
+        setSnackbar({ id: Date.now(), text: `${title} queued` });
         break;
       case 'Play Next':
-        closeAnd(() => {
-          queuePlayNext(song.uri, currentRoute);
-          onResult(`${title} will play next`);
-        });
+        queuePlayNext(song.uri, currentRoute);
+        setSnackbar({ id: Date.now(), text: `${title} will play next` });
         break;
     }
   };
@@ -335,6 +332,7 @@ export function SearchOverlay({
               {scope === 'songs' ? (
                 <FlatList<Song>
                   key="songs"
+                  {...LIBRARY_LIST_PROPS}
                   data={songResults}
                   keyExtractor={song => song.uri}
                   keyboardShouldPersistTaps="handled"
@@ -354,20 +352,18 @@ export function SearchOverlay({
                             onPress={() => {
                               const firstSong = songResults[0];
                               if (!firstSong) return;
-                              closeAnd(() => {
-                                void playTrack(
-                                  firstSong.uri,
-                                  {
-                                    currentRoute,
-                                    label: 'Search results',
-                                    queue: createQueueFromSongList(
-                                      songResults,
-                                      firstSong.uri,
-                                    ),
-                                  },
-                                  { shuffle: true },
-                                );
-                              });
+                              void playTrack(
+                                firstSong.uri,
+                                {
+                                  currentRoute,
+                                  label: 'Search results',
+                                  queue: createQueueFromSongList(
+                                    songResults,
+                                    firstSong.uri,
+                                  ),
+                                },
+                                { shuffle: true },
+                              );
                             }}
                             android_ripple={{
                               color: rippleColor,
@@ -396,15 +392,13 @@ export function SearchOverlay({
                             onPress={() => {
                               const firstSong = songResults[0];
                               if (!firstSong) return;
-                              closeAnd(() => {
-                                void playTrack(firstSong.uri, {
-                                  currentRoute,
-                                  label: 'Search results',
-                                  queue: createQueueFromSongList(
-                                    songResults,
-                                    firstSong.uri,
-                                  ),
-                                });
+                              void playTrack(firstSong.uri, {
+                                currentRoute,
+                                label: 'Search results',
+                                queue: createQueueFromSongList(
+                                  songResults,
+                                  firstSong.uri,
+                                ),
                               });
                             }}
                             android_ripple={{
@@ -460,15 +454,13 @@ export function SearchOverlay({
                         iconColor={colors.onSurfaceVariant}
                         rippleColor={rippleColor}
                         onPress={() =>
-                          closeAnd(() => {
-                            void playTrack(song.uri, {
-                              currentRoute,
-                              label: 'Search results',
-                              queue: createQueueFromSongList(
-                                songResults,
-                                song.uri,
-                              ),
-                            });
+                          void playTrack(song.uri, {
+                            currentRoute,
+                            label: 'Search results',
+                            queue: createQueueFromSongList(
+                              songResults,
+                              song.uri,
+                            ),
                           })
                         }
                         onLongPress={() => setActionSong(song)}
@@ -479,6 +471,7 @@ export function SearchOverlay({
               ) : scope === 'artists' ? (
                 <FlatList<Artist>
                   key="artists"
+                  {...LIBRARY_LIST_PROPS}
                   data={artistResults}
                   keyExtractor={artist => artist.id}
                   keyboardShouldPersistTaps="handled"
@@ -520,6 +513,7 @@ export function SearchOverlay({
               ) : (
                 <FlatList<ReleaseSummary>
                   key="albums"
+                  {...LIBRARY_LIST_PROPS}
                   data={albumResults}
                   keyExtractor={release => release.id}
                   keyboardShouldPersistTaps="handled"
@@ -534,6 +528,7 @@ export function SearchOverlay({
                   }
                   renderItem={({ item: release }) => (
                     <Row
+                      dense
                       title={release.title}
                       artworkUri={release.artworkUri}
                       icon={{
@@ -555,6 +550,7 @@ export function SearchOverlay({
                 />
               )}
             </KeyboardAvoidingView>
+            <Snackbar message={snackbar} onDismiss={() => setSnackbar(null)} />
           </SafeAreaView>
         </View>
       </Modal>

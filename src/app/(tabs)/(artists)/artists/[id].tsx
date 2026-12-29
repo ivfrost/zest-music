@@ -1,3 +1,14 @@
+import { AlbumRow } from '@/components/AlbumRow';
+import { EmptyState } from '@/components/EmptyState';
+import { useArtistImages } from '@/hooks/useArtistImages';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import useMusicLocations from '@/hooks/useMusicLocation';
+import { usePreferences } from '@/hooks/usePreferences';
+import { setAlbumFilter } from '@/lib/albumFilter';
+import { artistImageUrl } from '@/lib/artistImages';
+import { imageSource } from '@/lib/http';
+import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
+import { artistImageSource } from '@/lib/preferences';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -12,17 +23,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlbumRow } from '@/components/AlbumRow';
-import { EmptyState } from '@/components/EmptyState';
-import { useArtistImages } from '@/hooks/useArtistImages';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import useMusicLocations from '@/hooks/useMusicLocation';
-import { usePreferences } from '@/hooks/usePreferences';
-import { setAlbumFilter } from '@/lib/albumFilter';
-import { artistImageUrl } from '@/lib/artistImages';
-import { imageSource } from '@/lib/http';
-import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
-import { artistImageSource } from '@/lib/preferences';
 
 const HERO_HEIGHT = 280;
 

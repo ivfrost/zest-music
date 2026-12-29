@@ -22,6 +22,7 @@ export function ArtistRow({
 }: ArtistRowProps) {
   return (
     <Row
+      dense
       title={name}
       subtitle={subtitle}
       artworkUri={artworkUri}

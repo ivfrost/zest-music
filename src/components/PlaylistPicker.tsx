@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { addSongToPlaylist, createPlaylist } from '@/db/library';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import {
@@ -7,6 +5,8 @@ import {
   useLibraryDatabase,
   usePlaylists,
 } from '@/hooks/usePlaylists';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CenteredDialog } from './CenteredDialog';
 
 type PlaylistPickerProps = {

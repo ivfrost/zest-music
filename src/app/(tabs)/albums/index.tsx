@@ -13,6 +13,7 @@ import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
+import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
 import type { ReleaseSummary } from '@/types/releases';
@@ -59,7 +60,7 @@ export default function AlbumsTab() {
   const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [mode, setMode] = useState<Mode>('all');
   const [isDescending, setIsDescending] = useState(false);
-  const played = usePlayStats();
+  const played = usePlayStats(mode !== 'all');
 
   const lists = useMemo(() => {
     const songsByRelease = new Map<string, Song[]>();
@@ -196,6 +197,7 @@ export default function AlbumsTab() {
         {({ listMaxHeight, onRowLayout }) => (
           <FlatList
             ref={listRef}
+            {...LIBRARY_LIST_PROPS}
             data={visibleAlbums}
             keyExtractor={entry => entry.release.id}
             onScroll={handleScroll}
@@ -213,6 +215,7 @@ export default function AlbumsTab() {
             }
             renderItem={({ item, index }) => (
               <Row
+                dense
                 title={item.release.title}
                 subtitle={`${item.artist} · ${item.songCount} ${
                   item.songCount === 1 ? 'song' : 'songs'

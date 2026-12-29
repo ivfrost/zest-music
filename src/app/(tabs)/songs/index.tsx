@@ -29,11 +29,12 @@ import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
-import { useAudio } from '@/hooks/useAudio';
+import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
+import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
@@ -73,15 +74,9 @@ export default function SongsTab() {
     artistNameById,
     isScanning: isLibraryLoading,
   } = useMusicLocations();
-  const {
-    playTrack,
-    currentUri,
-    isPlaying,
-    isLoading,
-    queueEnqueue,
-    queuePlayNext,
-    queuePlayNow,
-  } = useAudio();
+  const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
+    useAudioActions();
+  const { currentUri } = useAudio();
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const [actionSong, setActionSong] = useState<Song | null>(null);
@@ -89,9 +84,10 @@ export default function SongsTab() {
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [mode, setMode] = useState<Mode>('all');
   const [sort, setSort] = useState<Sort>('artistAsc');
-  // Session plays layered over the persisted counters.
-  const played = usePlayStats();
   const albumId = useAlbumFilter();
+  // Session plays layered over the persisted counters. A–Z lists do not show
+  // counts, so they skip re-rendering when a track starts playing.
+  const played = usePlayStats(albumId === null && mode !== 'all');
   const albumTitle = albumId ? (releaseById.get(albumId)?.title ?? null) : null;
   const albumArtist = useMemo(() => {
     if (!albumId) return null;
@@ -333,12 +329,13 @@ export default function SongsTab() {
         {({ listMaxHeight, onRowLayout }) => (
           <FlatList
             ref={listRef}
+            {...LIBRARY_LIST_PROPS}
             data={visibleSongs}
             keyExtractor={song => song.uri}
             onScroll={handleScroll}
             scrollEventThrottle={16}
             onContentSizeChange={restoreOffset}
-            extraData={`${currentUri}|${isPlaying}|${isLoading}|${mode}|${sort}|${albumId ?? ''}`}
+            extraData={`${currentUri}|${mode}|${sort}|${albumId ?? ''}`}
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
