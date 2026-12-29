@@ -21,7 +21,7 @@ Audio files and the SQLite database stay on the device. An account is not requir
 - Artists, Albums and Songs tabs include an All / Recent / Most played dropdown driven by persisted play counts. Recent lists can show the last played time for each item.
 - Artist names that differ only by case, compatibility form or whitespace refer to one artist. Duplicate rows merge on refresh.
 - The song long-press menu adds to a playlist, enqueues, plays next or plays now.
-- The Playlists tab creates playlists and adds songs from the song long-press menu. Open a playlist to play it, long-press a song to remove it, and long-press a playlist to delete it.
+- The Playlists tab creates playlists and adds songs from the song long-press menu. Long-press a playlist to rename it, change its icon or cover color, or delete it. Open a playlist to play it, drag the handle to reorder songs, or long-press a song to remove it.
 - Tapping an album anywhere filters the Songs tab behind a dismissible chip.
 - The artist page shows an edge-to-edge hero image, an album carousel and library counts.
 - The search overlay opens from the mini player and has Artists, Songs, Albums and Playlists scopes. It folds accents and Cyrillic text and tolerates typos with a bounded edit distance.
@@ -65,7 +65,7 @@ The engine requests audio focus when a track starts and releases it when playbac
 ## Data
 
 - Tables: `artists`, `releases`, `songs`, `playlists` and the `song_playlists` join table. Songs carry duration, track number, play count and last played at.
-- Playlists use the `song_playlists` join table for their many-to-many relation. Adding a song is idempotent. The composite primary key drops the duplicate, and the UI reports “Already in …” instead of reordering. The app enables `PRAGMA foreign_keys = ON` on its connection, so deleting a song or playlist removes its associations. Because SQLite leaves foreign keys off by default, `purgeOrphanedRows` also deletes releases and artists by hand.
+- Playlists use the `song_playlists` join table for their many-to-many relation. Rows carry a `position` column that keeps the drag order. Adding a song is idempotent. The composite primary key drops the duplicate, and the UI reports “Already in …” instead of reordering. The app enables `PRAGMA foreign_keys = ON` on its connection, so deleting a song or playlist removes its associations. Because SQLite leaves foreign keys off by default, `purgeOrphanedRows` also deletes releases and artists by hand.
 - Inserts go through `src/db/library.ts`, which upserts artists and releases by MusicBrainz ID. Artist identity ignores case, compatibility forms and repeated whitespace. The `mergeDuplicateArtists` function folds existing duplicates on refresh, so releases stay attached to one artist row.
 - Scanning separates responsibilities. The folder walk (`musicScan`), metadata and row building (`musicIndexer`) and upserts (`db/library`) each have their own module. The `MusicLocationContext` module publishes only scan state.
 - The app writes play statistics once per actual playback. A small module store reads them, so ranking does not query the database.
@@ -106,15 +106,12 @@ npx expo start -c    # after adding routes or changing tailwind classes
 
 ## Known gaps
 
-- The UI cannot rename playlists yet.
-- Playlist order is insertion order, and reordering is not available yet.
 - The equalizer graph exists but has no effect yet.
 - The app stores album artwork per release without deduplication. List rows render full-size covers instead of thumbnails.
 - Cold start, idle CPU and rapid-skip notification updates still need follow-up. Profiling so far covers only debug builds.
 
 ## Roadmap
 
-- Playlist editing: rename playlists and drag to reorder their songs
 - Add a whole album or playlist to a playlist instead of adding songs one at a time
 - Insights: a top-right menu item that lists rarely played albums and songs
 - Show lyrics on the expanded player, with a poppable floating window
