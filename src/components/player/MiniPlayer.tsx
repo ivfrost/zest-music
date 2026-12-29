@@ -136,7 +136,10 @@ export function MiniPlayerContent({
   );
 
   return (
-    <View className="flex-1 flex-row items-center px-4">
+    <View
+      className="flex-1 flex-row items-center px-4"
+      style={{ paddingTop: 6.5 }}
+    >
       {hasTrack && (onExpand || onLocate) ? (
         <PressableScale
           accessibilityRole="button"

@@ -8,10 +8,10 @@ import type { ComponentProps, ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { PressableScale } from './PressableScale';
 
-/** Separator inset that lines up with row text (16 + 52 + 16). */
-export const ROW_SEPARATOR_INSET = 84;
+/** Separator inset that lines up with row text (14 + 48 + 14). */
+export const ROW_SEPARATOR_INSET = 76;
 
-export const ROW_ARTWORK_SIZE = 52;
+export const ROW_ARTWORK_SIZE = 48;
 
 type RowIcon = ComponentProps<typeof SymbolView>['name'];
 

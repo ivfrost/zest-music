@@ -230,6 +230,11 @@ export default function PlaylistTab() {
       <PlaylistCoverDialog
         visible={coverPlaylist !== null}
         playlist={coverPlaylist}
+        artworkUri={
+          coverPlaylist?.firstSongId
+            ? (artworkBySongId.get(coverPlaylist.firstSongId) ?? null)
+            : null
+        }
         onClose={() => setCoverPlaylist(null)}
         onResult={text => setSnackbar({ id: Date.now(), text })}
       />

@@ -9,6 +9,7 @@ export default function ArtistsLayout() {
       screenOptions={{
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.onBackground,
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
@@ -16,7 +17,7 @@ export default function ArtistsLayout() {
         name="index"
         options={{ title: 'Artists', headerShown: false }}
       />
-      <Stack.Screen name="artists/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="artists/[id]" options={{ title: '' }} />
     </Stack>
   );
 }
