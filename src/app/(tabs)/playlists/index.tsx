@@ -73,6 +73,7 @@ export default function PlaylistTab() {
     () =>
       [...playlists].sort(
         (a, b) =>
+          Number(b.isFavorites) - Number(a.isFavorites) ||
           (isDescending ? -1 : 1) * nameCollator.compare(a.title, b.title),
       ),
     [playlists, isDescending],
@@ -215,7 +216,11 @@ export default function PlaylistTab() {
         message={
           actionPlaylist ? songLabel(actionPlaylist.songCount) : undefined
         }
-        options={['Rename playlist', 'Change cover', 'Delete playlist']}
+        options={
+          actionPlaylist?.isFavorites
+            ? ['Rename playlist', 'Change cover']
+            : ['Rename playlist', 'Change cover', 'Delete playlist']
+        }
         onSelect={index => {
           const playlist = actionPlaylist;
           setActionPlaylist(null);

@@ -358,11 +358,13 @@ export async function renamePlaylist(
 }
 
 /**
- * Deletes a playlist. The schema's ON DELETE CASCADE removes its
- * `song_playlists` rows, and that cascade is active because the app enables
- * `PRAGMA foreign_keys` on its connection.
+ * Deletes a playlist unless it is the built-in Favorites playlist. The
+ * schema's ON DELETE CASCADE removes its `song_playlists` rows, and that
+ * cascade is active because the app enables `PRAGMA foreign_keys` on its
+ * connection.
  *
- * @returns `true` when a playlist is deleted, `false` when the id is unknown.
+ * @returns `true` when a playlist is deleted, `false` when it is unknown or
+ * protected.
  */
 export async function deletePlaylist(
   db: LibraryDatabase,
@@ -370,7 +372,12 @@ export async function deletePlaylist(
 ): Promise<boolean> {
   const deleted = await db
     .delete(schema.playlists)
-    .where(eq(schema.playlists.id, playlistId))
+    .where(
+      and(
+        eq(schema.playlists.id, playlistId),
+        eq(schema.playlists.isFavorites, 0),
+      ),
+    )
     .returning({ id: schema.playlists.id });
 
   return deleted.length > 0;

@@ -43,6 +43,7 @@ export const playlists = sqliteTable('playlists', {
   title: text('title').notNull(),
   coverIcon: text('cover_icon'),
   coverColor: text('cover_color'),
+  isFavorites: integer('is_favorites').notNull().default(0),
 });
 
 export const releaseArtists = sqliteTable(

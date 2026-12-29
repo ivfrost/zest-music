@@ -98,6 +98,8 @@ type FullPlayerProps = {
   onSeek: (seconds: number) => void;
   onCollapse: () => void;
   onAddToPlaylist?: () => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: () => void;
   onOpenArtist: (artistId: string) => void;
   onOpenAlbum: (releaseId: string) => void;
   queueTracks: QueueTrack[];
@@ -631,6 +633,8 @@ export function FullPlayer({
   onSeek,
   onCollapse,
   onAddToPlaylist,
+  isFavorite = false,
+  onToggleFavorite,
   onOpenArtist,
   onOpenAlbum,
   queueTracks,
@@ -1115,9 +1119,29 @@ export function FullPlayer({
         </GestureDetector>
 
         <View className="mt-8 w-full">
-          <MarqueeText textClassName="text-headline-medium font-bold tracking-tight text-on-surface">
-            {title}
-          </MarqueeText>
+          <View className="flex-row items-center gap-2">
+            <View className="flex-1">
+              <MarqueeText textClassName="text-headline-medium font-bold tracking-tight text-on-surface">
+                {title}
+              </MarqueeText>
+            </View>
+            {onToggleFavorite ? (
+              <IconButton
+                icon={{
+                  ios: isFavorite ? 'star.fill' : 'star',
+                  android: isFavorite ? 'star' : 'star_border',
+                  web: isFavorite ? 'star' : 'star_border',
+                }}
+                variant="standard"
+                selected={isFavorite}
+                accessibilityLabel={
+                  isFavorite ? 'Remove from Favorites' : 'Add to Favorites'
+                }
+                accessibilityHint="Toggles this song in the Favorites playlist"
+                onPress={onToggleFavorite}
+              />
+            ) : null}
+          </View>
           <View className="mt-1">
             <View
               ref={artistRowRef}
