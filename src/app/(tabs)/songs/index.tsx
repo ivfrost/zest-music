@@ -1,4 +1,4 @@
-import { usePathname } from 'expo-router';
+import { useIsFocused, usePathname } from 'expo-router';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
@@ -36,7 +36,7 @@ import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { clearLocateSongRequest, useLocateSongRequest } from '@/lib/locateSong';
 import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
@@ -81,6 +81,7 @@ export default function SongsTab() {
     useAudioActions();
   const { currentUri } = useAudio();
   const currentRoute = usePathname();
+  const isFocused = useIsFocused();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
@@ -244,18 +245,6 @@ export default function SongsTab() {
     }, 100);
   };
 
-  const locatePlayingSong = (uri: string) => {
-    const index = visibleSongs.findIndex(song => song.uri === uri);
-    if (index >= 0) {
-      scrollToIndexCentered(index);
-      highlight(uri);
-      return;
-    }
-    pendingFocusUriRef.current = uri;
-    if (albumId !== null) setAlbumFilter(null);
-    if (mode !== 'all') setMode('all');
-  };
-
   useEffect(() => {
     const pending = pendingFocusUriRef.current;
     if (!pending) return;
@@ -270,7 +259,8 @@ export default function SongsTab() {
   }, [visibleSongs, highlight]);
 
   useEffect(() => {
-    if (!locateRequest) return;
+    // Wait until this tab is visible so the list is laid out before scrolling.
+    if (!locateRequest || !isFocused) return;
     const { id, uri } = locateRequest;
     const index = visibleSongs.findIndex(song => song.uri === uri);
     if (index >= 0) {
@@ -285,7 +275,7 @@ export default function SongsTab() {
     pendingFocusUriRef.current = uri;
     if (albumId !== null) setAlbumFilter(null);
     if (mode !== 'all') setMode('all');
-  }, [locateRequest, visibleSongs, albumId, mode, highlight]);
+  }, [locateRequest, isFocused, visibleSongs, albumId, mode, highlight]);
 
   const countLabel =
     albumId === null && mode !== 'all'
@@ -407,10 +397,11 @@ export default function SongsTab() {
           </>
         }
       >
-        {({ listMaxHeight, onRowLayout }) => (
+        {({ listMaxHeight, rowPitch, onRowLayout }) => (
           <FlatList
             ref={listRef}
             {...LIBRARY_LIST_PROPS}
+            getItemLayout={fixedItemLayout(rowPitch)}
             data={visibleSongs}
             keyExtractor={song => song.uri}
             onScroll={handleScroll}

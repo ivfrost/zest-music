@@ -22,7 +22,11 @@ import {
 } from '@/hooks/usePlaylists';
 import { SEPARATOR_HEIGHT } from '@/hooks/useWholeRowList';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import {
+  DENSE_ROW_HEIGHT,
+  LIBRARY_LIST_PROPS,
+  fixedItemLayout,
+} from '@/lib/listVirtualization';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
@@ -72,6 +76,7 @@ export default function PlaylistDetailScreen() {
   );
 
   const hasSongs = playlistSongs.length > 0;
+  const rowPitch = DENSE_ROW_HEIGHT + SEPARATOR_HEIGHT;
 
   const playFirst = (shuffle: boolean) => {
     const firstSong = playlistSongs[0];
@@ -167,6 +172,7 @@ export default function PlaylistDetailScreen() {
         <FlatList
           className="flex-1"
           {...LIBRARY_LIST_PROPS}
+          getItemLayout={fixedItemLayout(rowPitch)}
           data={playlistSongs}
           extraData={currentUri}
           keyExtractor={song => song.id}

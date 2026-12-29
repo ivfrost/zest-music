@@ -16,7 +16,7 @@ import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
 import { artistImageUrl } from '@/lib/artistImages';
 import { nameCollator } from '@/lib/collator';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
 import { spacing } from '@/theme';
@@ -171,10 +171,11 @@ export default function ArtistTab() {
           </>
         }
       >
-        {({ listMaxHeight, onRowLayout }) => (
+        {({ listMaxHeight, rowPitch, onRowLayout }) => (
           <FlatList
             ref={listRef}
             {...LIBRARY_LIST_PROPS}
+            getItemLayout={fixedItemLayout(rowPitch)}
             data={visibleArtists}
             keyExtractor={artist => artist.id}
             extraData={`${mode}|${showLastPlayed}`}

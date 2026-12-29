@@ -18,7 +18,7 @@ import {
   usePlaylists,
 } from '@/hooks/usePlaylists';
 import { nameCollator } from '@/lib/collator';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { spacing } from '@/theme';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -152,9 +152,10 @@ export default function PlaylistTab() {
           </>
         }
       >
-        {({ listMaxHeight, onRowLayout }) => (
+        {({ listMaxHeight, rowPitch, onRowLayout }) => (
           <FlatList
             {...LIBRARY_LIST_PROPS}
+            getItemLayout={fixedItemLayout(rowPitch)}
             data={sortedPlaylists}
             keyExtractor={playlist => playlist.id}
             ItemSeparatorComponent={renderSeparator}

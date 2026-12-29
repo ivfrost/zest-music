@@ -37,7 +37,7 @@ import { PlayButton } from '@/components/PlayButton';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useAudioProgress } from '@/hooks/useAudio';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { radius, spacing } from '@/theme';
 import { pressSpring } from '@/theme/motion';
 import type { RepeatMode } from '@/types/playback';
@@ -1227,6 +1227,7 @@ export function FullPlayer({
             <FlatList
               style={{ flex: 1 }}
               {...LIBRARY_LIST_PROPS}
+              getItemLayout={fixedItemLayout(rowHeight)}
               data={queueTracks}
               keyExtractor={track => `${track.uri}-${track.queueIndex}`}
               contentContainerStyle={{ paddingBottom: spacing.xl }}

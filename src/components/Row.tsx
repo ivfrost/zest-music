@@ -65,6 +65,7 @@ export function Row({
               marginHorizontal: 4,
               marginVertical: 4,
               paddingHorizontal: 10,
+              paddingVertical: dense ? 1.75 : 3.5,
               borderRadius: 24,
               elevation: 4,
               shadowColor: '#000000',
@@ -75,10 +76,10 @@ export function Row({
           : undefined
       }
       className={`flex-row items-center gap-4 ${
-        highlighted ? 'bg-secondary-container' : 'px-4'
-      } ${
-        focused && !highlighted ? 'bg-surface-container-high' : ''
-      } ${dense ? 'py-1.5' : 'py-2'}`}
+        highlighted
+          ? 'bg-secondary-container'
+          : `px-4 ${dense ? 'py-1.5' : 'py-2'}`
+      } ${focused && !highlighted ? 'bg-surface-container-high' : ''}`}
     >
       <View
         style={{ width: ROW_ARTWORK_SIZE, height: ROW_ARTWORK_SIZE }}
