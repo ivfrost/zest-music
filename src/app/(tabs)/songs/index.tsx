@@ -22,13 +22,13 @@ import {
   SORT_ICON,
 } from '@/components/FilterDropdown';
 import { ListCard } from '@/components/ListCard';
-import { LocatePlayingButton } from '@/components/LocatePlayingButton';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { SearchButton } from '@/components/SearchButton';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
+import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useAudioActions } from '@/hooks/useAudio';
 import { useFocusHighlight } from '@/hooks/useFocusHighlight';
@@ -211,11 +211,6 @@ export default function SongsTab() {
     return keyed.map(entry => entry.song);
   }, [albumId, songs, lists, mode, sort, artistNameById]);
 
-  const visibleUris = useMemo(
-    () => visibleSongs.map(song => song.uri),
-    [visibleSongs],
-  );
-
   const scrollToIndexCentered = (index: number) => {
     scrollRetryRef.current = 0;
     listRef.current?.scrollToIndex({
@@ -244,7 +239,8 @@ export default function SongsTab() {
     }, 100);
   };
 
-  const focusPlayingSong = (index: number, uri: string) => {
+  const locatePlayingSong = (uri: string) => {
+    const index = visibleSongs.findIndex(song => song.uri === uri);
     if (index >= 0) {
       scrollToIndexCentered(index);
       highlight(uri);
@@ -338,12 +334,8 @@ export default function SongsTab() {
             </Text>
             <View className="flex-1" />
             {albumChip}
-            <LocatePlayingButton
-              uris={visibleUris}
-              onFocus={focusPlayingSong}
-              keepWhenMissing
-            />
             <SearchButton />
+            <TabMenuButton onLocate={locatePlayingSong} />
           </View>
         }
         label={countLabel}
