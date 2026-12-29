@@ -39,7 +39,7 @@ export function EmptyState({
           {description}
         </Text>
       ) : null}
-      {action ? <View className="mt-4">{action}</View> : null}
+      {action ? <View style={{ marginTop: 20 }}>{action}</View> : null}
     </View>
   );
 }

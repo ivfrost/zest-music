@@ -1,13 +1,15 @@
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { withAlpha } from '@/lib/color';
 import { indicatorSpring } from '@/theme/motion';
 import { useEffect, useRef, useState } from 'react';
-import { type LayoutChangeEvent, Pressable, Text, View } from 'react-native';
+import { type LayoutChangeEvent, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { PressableScale } from './PressableScale';
 
 type SegmentedControlOption<T extends string> = {
   value: T;
@@ -31,7 +33,7 @@ export function SegmentedControl<T extends string>({
   accessibilityLabel,
   role = 'radio',
 }: SegmentedControlProps<T>) {
-  const { rippleColor } = useMaterialTheme();
+  const { colors, rippleColor } = useMaterialTheme();
   const reducedMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
   const segmentWidth = width > 0 ? width / options.length : 0;
@@ -72,9 +74,14 @@ export function SegmentedControl<T extends string>({
       {segmentWidth > 0 ? (
         <Animated.View
           pointerEvents="none"
-          className="absolute bottom-1 top-1 rounded-md3-full bg-primary-container"
+          className="absolute rounded-md3-full bg-primary-container"
           style={[
-            { left: INSET, width: segmentWidth - INSET * 2 },
+            {
+              top: INSET,
+              bottom: INSET,
+              left: INSET,
+              width: segmentWidth - INSET * 2,
+            },
             indicatorStyle,
           ]}
         />
@@ -82,28 +89,41 @@ export function SegmentedControl<T extends string>({
       {options.map(option => {
         const selected = option.value === value;
         return (
-          <Pressable
+          <View
             key={option.value}
-            accessibilityRole={role}
-            accessibilityState={
-              role === 'tab' ? { selected } : { checked: selected }
-            }
-            accessibilityLabel={option.label}
-            onPress={() => onChange(option.value)}
-            android_ripple={{ color: rippleColor, borderless: true }}
-            className="flex-1 items-center justify-center rounded-md3-full"
+            className="flex-1 overflow-hidden rounded-md3-full"
+            style={{
+              marginHorizontal: INSET,
+              marginVertical: INSET,
+            }}
           >
-            <Text
-              numberOfLines={1}
-              className={`text-label-large ${
-                selected
-                  ? 'font-semibold text-on-primary-container'
-                  : 'font-medium text-on-surface-variant'
-              }`}
+            <PressableScale
+              accessibilityRole={role}
+              accessibilityState={
+                role === 'tab' ? { selected } : { checked: selected }
+              }
+              accessibilityLabel={option.label}
+              onPress={() => onChange(option.value)}
+              android_ripple={{
+                color: selected
+                  ? withAlpha(colors.onPrimaryContainer, 0.16)
+                  : rippleColor,
+                borderless: true,
+              }}
+              className="flex-1 items-center justify-center rounded-md3-full"
             >
-              {option.label}
-            </Text>
-          </Pressable>
+              <Text
+                numberOfLines={1}
+                className={`text-label-large ${
+                  selected
+                    ? 'font-semibold text-on-primary-container'
+                    : 'font-medium text-on-surface-variant'
+                }`}
+              >
+                {option.label}
+              </Text>
+            </PressableScale>
+          </View>
         );
       })}
     </View>
