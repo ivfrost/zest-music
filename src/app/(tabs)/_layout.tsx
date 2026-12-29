@@ -1,30 +1,9 @@
-import * as Haptics from 'expo-haptics';
-import { router, usePathname } from 'expo-router';
-import { NativeTabs } from 'expo-router/native-tabs';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BackHandler,
-  PanResponder,
-  Platform,
-  useWindowDimensions,
-  View,
-} from 'react-native';
-import Animated, {
-  interpolate,
-  interpolateColor,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scheduleOnRN } from 'react-native-worklets';
 import { getCurrentTrackInfo, getSongDisplayInfo } from '@/audio/trackHelpers';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
-import { FullPlayer } from '@/components/player/FullPlayer';
-import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
 import { SearchOverlay } from '@/components/SearchOverlay';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
+import { FullPlayer } from '@/components/player/FullPlayer';
+import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
 import { TabBarContext } from '@/context/TabBarContext';
 import { useAudio } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -36,6 +15,27 @@ import {
   TAB_BAR_HEIGHT,
 } from '@/lib/layout';
 import { radius } from '@/theme';
+import * as Haptics from 'expo-haptics';
+import { router, usePathname } from 'expo-router';
+import { NativeTabs } from 'expo-router/native-tabs';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BackHandler,
+  PanResponder,
+  Platform,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import Animated, {
+  interpolate,
+  interpolateColor,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 export default function TabsLayout() {
   const [isTabBarHidden, setIsTabBarHidden] = useState(false);
@@ -178,12 +178,12 @@ export default function TabsLayout() {
         interpolate(progress, [0, 1], [MINI_PLAYER_HEIGHT, layoutHeight]),
       ),
       left: interpolate(progress, [0, 1], [8, 0]),
-      borderRadius: interpolate(progress, [0, 1], [radius.lg, 0]),
+      borderRadius: interpolate(progress, [0, 1], [radius.xl, 0]),
       overflow: 'hidden',
       backgroundColor: interpolateColor(
         progress,
         [0, 1],
-        [colors.surfaceContainer, colors.background],
+        [colors.surfaceContainerHigh, colors.background],
       ),
     };
   });

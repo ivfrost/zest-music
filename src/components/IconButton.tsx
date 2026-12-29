@@ -9,6 +9,7 @@ export type IconButtonVariant = 'standard' | 'tonal' | 'filled' | 'active';
 type IconButtonProps = {
   icon: SymbolViewProps['name'];
   accessibilityLabel: string;
+  accessibilityHint?: string;
   onPress: () => void;
   variant?: IconButtonVariant;
   selected?: boolean;
@@ -20,6 +21,7 @@ type IconButtonProps = {
 export function IconButton({
   icon,
   accessibilityLabel,
+  accessibilityHint,
   onPress,
   variant = 'standard',
   selected,
@@ -53,6 +55,7 @@ export function IconButton({
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{
         disabled: disabled || undefined,
         selected: selected !== undefined ? selected : undefined,

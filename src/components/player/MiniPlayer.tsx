@@ -1,15 +1,19 @@
+import { MarqueeText } from '@/components/MarqueeText';
+import { useAudioProgress } from '@/hooks/useAudio';
+import { PRESS_SCALE_ROW } from '@/theme/motion';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { MarqueeText } from '@/components/MarqueeText';
-import { useAudioProgress } from '@/hooks/useAudio';
+import { IconButton } from '../IconButton';
+import { PlayButton } from '../PlayButton';
+import { PressableScale } from '../PressableScale';
 
 type MiniPlayerProps = {
   title: string;
@@ -64,7 +68,8 @@ function PlaybackProgress({ durationSeconds }: { durationSeconds: number }) {
       accessibilityRole="progressbar"
       accessibilityLabel="Playback progress"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}
-      className="absolute top-0.5 left-4 right-4 h-0.5 overflow-hidden rounded-md3-full bg-outline-variant"
+      className="absolute top-1 left-4 right-4 overflow-hidden rounded-md3-full bg-outline-variant"
+      style={{ height: 3 }}
     >
       <Animated.View
         className="h-full rounded-md3-full bg-primary"
@@ -90,7 +95,7 @@ export function MiniPlayerContent({
 }: MiniPlayerProps) {
   const trackLabel = (
     <View className="flex-1 flex-row items-center">
-      <View className="mr-3 h-12 w-12 items-center justify-center overflow-hidden rounded-md3-sm">
+      <View className="mr-3 h-11 w-11 items-center justify-center overflow-hidden rounded-md3-lg bg-surface-container-highest">
         {artworkUri ? (
           <Image
             accessible={false}
@@ -111,7 +116,7 @@ export function MiniPlayerContent({
         )}
       </View>
       <View className="flex-1 justify-center">
-        <MarqueeText textClassName="text-body-large text-on-surface">
+        <MarqueeText textClassName="text-body-large font-medium text-on-surface">
           {title}
         </MarqueeText>
         <MarqueeText
@@ -127,56 +132,34 @@ export function MiniPlayerContent({
   return (
     <View className="flex-1 flex-row items-center px-4">
       {onExpand && hasTrack ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Expand player: ${title} by ${artist}`}
           onPress={onExpand}
           className="flex-1"
-          android_ripple={{ color: rippleColor, borderless: false }}
+          android_ripple={{ color: rippleColor }}
+          pressedScale={PRESS_SCALE_ROW}
         >
           {trackLabel}
-        </Pressable>
+        </PressableScale>
       ) : (
         <View className="flex-1">{trackLabel}</View>
       )}
-      <View className="ml-1 h-12 w-12 overflow-hidden rounded-md3-full">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Search library"
-          onPress={onSearch}
-          className="h-full w-full items-center justify-center"
-          android_ripple={{ color: rippleColor, borderless: true }}
-        >
-          <SymbolView
-            name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-            size={20}
-            tintColor={iconColor}
-          />
-        </Pressable>
-      </View>
-      <View
-        className={`h-12 w-12 overflow-hidden rounded-md3-full ${
-          hasTrack ? '' : 'opacity-40'
-        }`}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
-          disabled={!hasTrack || isLoading}
-          onPress={onToggle}
-          className="h-full w-full items-center justify-center"
-          android_ripple={{ color: rippleColor, borderless: true }}
-        >
-          <SymbolView
-            name={{
-              ios: isPlaying ? 'pause.fill' : 'play.fill',
-              android: isPlaying ? 'pause' : 'play_arrow',
-              web: isPlaying ? 'pause' : 'play_arrow',
-            }}
-            tintColor={iconColor}
-          />
-        </Pressable>
-      </View>
+      <IconButton
+        icon={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+        accessibilityLabel="Search library"
+        onPress={onSearch}
+        iconSize={20}
+      />
+      <PlayButton
+        variant="circle"
+        size={44}
+        iconSize={22}
+        isPlaying={isPlaying}
+        disabled={!hasTrack || isLoading}
+        onPress={onToggle}
+        accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
+      />
       {hasTrack ? <PlaybackProgress durationSeconds={durationSeconds} /> : null}
     </View>
   );
