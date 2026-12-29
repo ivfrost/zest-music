@@ -24,7 +24,10 @@ import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import {
+  fixedItemLayout,
+  LIBRARY_LIST_PROPS,
+} from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
 import type { ReleaseSummary } from '@/types/releases';
@@ -202,10 +205,11 @@ export default function AlbumsTab() {
           </>
         }
       >
-        {({ listMaxHeight, onRowLayout }) => (
+        {({ listMaxHeight, rowPitch, onRowLayout }) => (
           <FlatList
             ref={listRef}
             {...LIBRARY_LIST_PROPS}
+            getItemLayout={fixedItemLayout(rowPitch)}
             data={visibleAlbums}
             keyExtractor={entry => entry.release.id}
             onScroll={handleScroll}

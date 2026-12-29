@@ -36,7 +36,10 @@ import { usePreferences } from '@/hooks/usePreferences';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import {
+  fixedItemLayout,
+  LIBRARY_LIST_PROPS,
+} from '@/lib/listVirtualization';
 import { clearLocateSongRequest, useLocateSongRequest } from '@/lib/locateSong';
 import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
@@ -438,10 +441,11 @@ export default function SongsTab() {
           </>
         }
       >
-        {({ listMaxHeight, onRowLayout }) => (
+        {({ listMaxHeight, rowPitch, onRowLayout }) => (
           <FlatList
             ref={listRef}
             {...LIBRARY_LIST_PROPS}
+            getItemLayout={fixedItemLayout(rowPitch)}
             data={visibleSongs}
             keyExtractor={song => song.uri}
             onScroll={handleScroll}

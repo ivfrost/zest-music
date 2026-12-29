@@ -15,7 +15,10 @@ import { deletePlaylist } from '@/db/library';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { nameCollator } from '@/lib/collator';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import {
+  fixedItemLayout,
+  LIBRARY_LIST_PROPS,
+} from '@/lib/listVirtualization';
 import {
   type PlaylistSummary,
   useLibraryDatabase,
@@ -162,9 +165,10 @@ export default function PlaylistTab() {
           </>
         }
       >
-        {({ listMaxHeight, onRowLayout }) => (
+        {({ listMaxHeight, rowPitch, onRowLayout }) => (
           <FlatList
             {...LIBRARY_LIST_PROPS}
+            getItemLayout={fixedItemLayout(rowPitch)}
             data={sortedPlaylists}
             keyExtractor={playlist => playlist.id}
             ItemSeparatorComponent={renderSeparator}

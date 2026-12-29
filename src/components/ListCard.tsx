@@ -5,6 +5,7 @@ import { SEPARATOR_HEIGHT, useWholeRowList } from '@/hooks/useWholeRowList';
 
 type ListCardLayout = {
   listMaxHeight: number | undefined;
+  rowPitch: number;
   onRowLayout: (event: LayoutChangeEvent) => void;
 };
 
@@ -25,6 +26,7 @@ export function ListCard({
 }: ListCardProps) {
   const {
     listMaxHeight,
+    rowPitch,
     onPageLayout,
     onCardLayout,
     onHeaderLayout,
@@ -52,7 +54,7 @@ export function ListCard({
             {actions}
           </View>
         )}
-        {children({ listMaxHeight, onRowLayout })}
+        {children({ listMaxHeight, rowPitch, onRowLayout })}
         {/* Covers the separator at the viewport edge; sits over row padding only. */}
         <View
           pointerEvents="none"

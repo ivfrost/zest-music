@@ -38,7 +38,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { FilterDropdown } from '@/components/FilterDropdown';
 import { MarqueeText } from '@/components/MarqueeText';
 import { ICON_SIZES } from '@/hooks/materialPalette';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import {
+  fixedItemLayout,
+  LIBRARY_LIST_PROPS,
+} from '@/lib/listVirtualization';
 import { useAudioProgress } from '@/hooks/useAudio';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { radius, spacing } from '@/theme';
@@ -1333,6 +1336,7 @@ export function FullPlayer({
             <FlatList
               style={{ flex: 1 }}
               {...LIBRARY_LIST_PROPS}
+              getItemLayout={fixedItemLayout(rowHeight)}
               data={queueTracks}
               keyExtractor={track => `${track.uri}-${track.queueIndex}`}
               contentContainerStyle={{ paddingBottom: spacing.xl }}

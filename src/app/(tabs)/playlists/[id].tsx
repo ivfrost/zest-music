@@ -24,7 +24,11 @@ import {
 } from '@/hooks/usePlaylists';
 import { SEPARATOR_HEIGHT } from '@/hooks/useWholeRowList';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import {
+  DENSE_ROW_HEIGHT,
+  fixedItemLayout,
+  LIBRARY_LIST_PROPS,
+} from '@/lib/listVirtualization';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 
@@ -54,6 +58,7 @@ export default function PlaylistDetailScreen() {
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
+  const [rowHeight, setRowHeight] = useState(0);
 
   const playlist =
     playlists.find(candidate => candidate.id === playlistId) ?? null;
@@ -71,6 +76,7 @@ export default function PlaylistDetailScreen() {
   );
 
   const hasSongs = playlistSongs.length > 0;
+  const rowPitch = (rowHeight || DENSE_ROW_HEIGHT) + SEPARATOR_HEIGHT;
 
   const playFirst = (shuffle: boolean) => {
     const firstSong = playlistSongs[0];
@@ -193,6 +199,7 @@ export default function PlaylistDetailScreen() {
         <FlatList
           className="flex-1"
           {...LIBRARY_LIST_PROPS}
+          getItemLayout={fixedItemLayout(rowPitch)}
           data={playlistSongs}
           keyExtractor={song => song.id}
           ItemSeparatorComponent={renderSeparator}
@@ -208,7 +215,7 @@ export default function PlaylistDetailScreen() {
               }}
             />
           }
-          renderItem={({ item: song }) => {
+          renderItem={({ item: song, index }) => {
             const release = releaseById.get(song.releaseId);
             const { title, artist } = getSongDisplayInfo(song, artistNameById);
             const albumTitle =
@@ -225,6 +232,12 @@ export default function PlaylistDetailScreen() {
                 durationSeconds={song.duration}
                 iconColor={colors.onSurfaceVariant}
                 rippleColor={rippleColor}
+                onLayout={
+                  index === 0
+                    ? event =>
+                        setRowHeight(event.nativeEvent.layout.height)
+                    : undefined
+                }
                 onPress={() =>
                   void playTrack(song.uri, {
                     currentRoute,
