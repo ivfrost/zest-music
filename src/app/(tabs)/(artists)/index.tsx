@@ -8,11 +8,11 @@ import {
   SORT_ICON,
 } from '@/components/FilterDropdown';
 import { ListCard } from '@/components/ListCard';
+import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useArtistImages } from '@/hooks/useArtistImages';
-import { useAudio } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
@@ -47,7 +47,8 @@ export default function ArtistTab() {
     }
     return counts;
   }, [songs]);
-  const played = usePlayStats();
+  const [mode, setMode] = useState<Mode>('all');
+  const played = usePlayStats(mode !== 'all');
   const artistPlaybackById = useMemo(() => {
     const stats = new Map<
       string,
@@ -69,7 +70,6 @@ export default function ArtistTab() {
     }
     return stats;
   }, [songs, played]);
-  const [mode, setMode] = useState<Mode>('all');
   const [isDescending, setIsDescending] = useState(false);
   const lists = useMemo(() => {
     const recent = artists
@@ -105,7 +105,6 @@ export default function ArtistTab() {
         ? 'Loading artists…'
         : 'No artists found'
       : 'Nothing played yet';
-  const { currentUri, isPlaying, isLoading } = useAudio();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const { preferences } = usePreferences();
   const [visibleIds, setVisibleIds] = useState<ReadonlySet<string>>(new Set());
@@ -120,7 +119,7 @@ export default function ArtistTab() {
     artistImageSource(preferences),
     visibleIds,
   );
-  const renderSeparator = useRowSeparator(dividerColor, 88);
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
 
   const listRef = useRef<FlatList<Artist>>(null);
   const countLabel = `${mode === 'all' ? '' : `${MODE_LABELS[mode]} · `}${
@@ -178,7 +177,7 @@ export default function ArtistTab() {
             ref={listRef}
             data={visibleArtists}
             keyExtractor={artist => artist.id}
-            extraData={`${currentUri}|${isPlaying}|${isLoading}`}
+            extraData={mode}
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}

@@ -409,15 +409,17 @@ async function waitForDownloadSlot(): Promise<void> {
   nextDownloadAt = Date.now() + DOWNLOAD_INTERVAL_MS;
 }
 
-/** Downloads once per file. The `.part` name keeps a truncated write from being served. */
+/**
+ * Downloads the fresh image and only then replaces the previous file. The
+ * `.part` name keeps a truncated write from being served, and replacing the
+ * target prevents an old cover from sticking after the source changes.
+ */
 async function downloadTo(
   directory: Directory,
   name: string,
   url: string,
 ): Promise<File> {
   const target = new File(directory, name);
-  if (target.exists) return target;
-
   await waitForDownloadSlot();
   const partial = new File(directory, `${name}.part`);
   if (partial.exists) partial.delete();
@@ -425,6 +427,7 @@ async function downloadTo(
   await File.downloadFileAsync(url, partial, {
     headers: { 'User-Agent': USER_AGENT },
   });
+  if (target.exists) target.delete();
   partial.move(target);
   return target;
 }
@@ -503,6 +506,8 @@ async function lookupArtistImage(
   }
 
   const cached = image ? await materializeArtistImage(artist.id, image) : null;
+  // No artwork means no stale downloaded cover may remain for this artist.
+  if (!cached) deleteArtistImageFiles(artist.id);
 
   const now = Date.now();
   index[artist.id] = {

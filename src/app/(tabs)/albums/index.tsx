@@ -14,7 +14,7 @@ import {
   SORT_ICON,
 } from '@/components/FilterDropdown';
 import { ListCard } from '@/components/ListCard';
-import { Row } from '@/components/Row';
+import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
@@ -56,10 +56,10 @@ export default function AlbumsTab() {
     isScanning: isLibraryLoading,
   } = useMusicLocations();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(dividerColor, 88);
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [mode, setMode] = useState<Mode>('all');
   const [isDescending, setIsDescending] = useState(false);
-  const played = usePlayStats();
+  const played = usePlayStats(mode !== 'all');
 
   const lists = useMemo(() => {
     const songsByRelease = new Map<string, Song[]>();
@@ -217,6 +217,7 @@ export default function AlbumsTab() {
             }
             renderItem={({ item, index }) => (
               <Row
+                dense
                 title={item.release.title}
                 subtitle={`${item.artist} · ${item.songCount} ${
                   item.songCount === 1 ? 'song' : 'songs'

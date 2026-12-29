@@ -5,6 +5,9 @@ import { Pressable, Text, View } from 'react-native';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { imageSource } from '@/lib/http';
 
+/** Separator inset that lines up with dense-row text (16 + 48 + 16). */
+export const ROW_SEPARATOR_INSET = 80;
+
 type RowIcon = ComponentProps<typeof SymbolView>['name'];
 
 type RowProps = {

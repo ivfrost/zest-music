@@ -88,6 +88,32 @@ interface AudioReactContextValue {
   queuePlayNow: (uri: string, currentRoute?: string) => void;
 }
 
+/**
+ * Stable playback actions, split from playback state so screens that only
+ * trigger playback (Songs, Artists, Search, playlist detail) do not re-render
+ * on every track change.
+ */
+export interface AudioActionsContextValue {
+  clearPlaybackError: () => void;
+  seekTo: (seconds: number) => void;
+  playTrack: (
+    uri: string,
+    context: PlaybackContext,
+    options?: { shuffle?: boolean },
+  ) => Promise<void>;
+  playPrevious: () => Promise<void>;
+  playNext: () => Promise<void>;
+  playQueueTrackAt: (index: number) => Promise<void>;
+  toggleShuffle: () => void;
+  toggleLoop: () => void;
+  togglePlayback: () => Promise<void>;
+  pause: () => void;
+  stopAndClearQueue: () => void;
+  queueEnqueue: (uri: string, currentRoute?: string) => void;
+  queuePlayNext: (uri: string, currentRoute?: string) => void;
+  queuePlayNow: (uri: string, currentRoute?: string) => void;
+}
+
 /** Playback position, split out so its cadence does not re-render every consumer. */
 export interface AudioProgress {
   positionSeconds: number;
@@ -96,6 +122,9 @@ export interface AudioProgress {
 export const AudioReactContext = createContext<AudioReactContextValue | null>(
   null,
 );
+
+export const AudioActionsContext =
+  createContext<AudioActionsContextValue | null>(null);
 
 export const AudioProgressContext = createContext<AudioProgress | null>(null);
 
@@ -524,6 +553,15 @@ export function AudioProvider({ children }: PropsWithChildren) {
     return () => subscription.remove();
   }, [persistSession, isRestoring]);
 
+  // Latest values for the stable playTrack action; reading them through refs
+  // keeps its identity fixed across playback state changes.
+  const currentUriRef = useRef(currentUri);
+  currentUriRef.current = currentUri;
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+  const tapBehaviorRef = useRef(preferences.currentPlayingTapBehavior);
+  tapBehaviorRef.current = preferences.currentPlayingTapBehavior;
+
   const playTrack = useCallback(
     async (
       uri: string,
@@ -549,15 +587,15 @@ export function AudioProvider({ children }: PropsWithChildren) {
       });
 
       try {
-        if (currentUri === firstUri) {
-          if (!isPlaying) {
+        if (currentUriRef.current === firstUri) {
+          if (!isPlayingRef.current) {
             // A row tap starts this song. The player controls still resume
             // from the restored position.
             await audioEngine.startOver();
             return;
           }
 
-          switch (preferences.currentPlayingTapBehavior) {
+          switch (tapBehaviorRef.current) {
             case 'pause':
               audioEngine.pause();
               break;
@@ -579,14 +617,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
         commitQueue(null);
       }
     },
-    [
-      commitQueue,
-      currentUri,
-      isPlaying,
-      preferences.currentPlayingTapBehavior,
-      prefetchUpcoming,
-      reportPlaybackError,
-    ],
+    [commitQueue, prefetchUpcoming, reportPlaybackError],
   );
 
   const playQueueTrackAt = useCallback(
@@ -864,6 +895,40 @@ export function AudioProvider({ children }: PropsWithChildren) {
     ],
   );
 
+  const actionsValue = useMemo<AudioActionsContextValue>(
+    () => ({
+      clearPlaybackError,
+      seekTo: audioEngine.seekTo,
+      playTrack,
+      playPrevious,
+      playNext,
+      playQueueTrackAt,
+      toggleShuffle,
+      toggleLoop,
+      togglePlayback,
+      pause,
+      stopAndClearQueue,
+      queueEnqueue,
+      queuePlayNext,
+      queuePlayNow,
+    }),
+    [
+      clearPlaybackError,
+      playTrack,
+      playPrevious,
+      playNext,
+      playQueueTrackAt,
+      toggleShuffle,
+      toggleLoop,
+      togglePlayback,
+      pause,
+      stopAndClearQueue,
+      queueEnqueue,
+      queuePlayNext,
+      queuePlayNow,
+    ],
+  );
+
   const progressValue = useMemo<AudioProgress>(
     () => ({ positionSeconds: currentTime }),
     [currentTime],
@@ -871,18 +936,20 @@ export function AudioProvider({ children }: PropsWithChildren) {
 
   return (
     <AudioReactContext.Provider value={contextValue}>
-      <AudioProgressContext.Provider value={progressValue}>
-        <StreamingAudio
-          onEnded={handleTrackEnded}
-          onPlaybackError={() =>
-            reportPlaybackError(
-              null,
-              'Playback stopped because the file could not be read.',
-            )
-          }
-        />
-        {children}
-      </AudioProgressContext.Provider>
+      <AudioActionsContext.Provider value={actionsValue}>
+        <AudioProgressContext.Provider value={progressValue}>
+          <StreamingAudio
+            onEnded={handleTrackEnded}
+            onPlaybackError={() =>
+              reportPlaybackError(
+                null,
+                'Playback stopped because the file could not be read.',
+              )
+            }
+          />
+          {children}
+        </AudioProgressContext.Provider>
+      </AudioActionsContext.Provider>
     </AudioReactContext.Provider>
   );
 }

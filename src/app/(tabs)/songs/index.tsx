@@ -23,12 +23,13 @@ import {
 } from '@/components/FilterDropdown';
 import { ListCard } from '@/components/ListCard';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
+import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
-import { SONG_ROW_SEPARATOR_INSET, SongRow } from '@/components/SongRow';
+import { SongRow } from '@/components/SongRow';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
-import { useAudio } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
@@ -72,29 +73,20 @@ export default function SongsTab() {
     artistNameById,
     isScanning: isLibraryLoading,
   } = useMusicLocations();
-  const {
-    playTrack,
-    currentUri,
-    isPlaying,
-    isLoading,
-    queueEnqueue,
-    queuePlayNext,
-    queuePlayNow,
-  } = useAudio();
+  const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
+    useAudioActions();
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(
-    dividerColor,
-    SONG_ROW_SEPARATOR_INSET,
-  );
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [mode, setMode] = useState<Mode>('all');
   const [sort, setSort] = useState<Sort>('artistAsc');
-  // Session plays layered over the persisted counters.
-  const played = usePlayStats();
   const albumId = useAlbumFilter();
+  // Session plays layered over the persisted counters. A–Z lists do not show
+  // counts, so they skip re-rendering when a track starts playing.
+  const played = usePlayStats(albumId === null && mode !== 'all');
   const albumTitle = albumId ? (releaseById.get(albumId)?.title ?? null) : null;
   const albumArtist = useMemo(() => {
     if (!albumId) return null;
@@ -382,7 +374,7 @@ export default function SongsTab() {
             onScroll={handleScroll}
             scrollEventThrottle={16}
             onContentSizeChange={restoreOffset}
-            extraData={`${currentUri}|${isPlaying}|${isLoading}|${mode}|${sort}|${albumId ?? ''}`}
+            extraData={`${mode}|${sort}|${albumId ?? ''}`}
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}

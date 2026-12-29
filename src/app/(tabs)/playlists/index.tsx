@@ -6,7 +6,7 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { CreatePlaylistDialog } from '@/components/CreatePlaylistDialog';
 import { FilterDropdown, SORT_ICON } from '@/components/FilterDropdown';
 import { ListCard } from '@/components/ListCard';
-import { Row } from '@/components/Row';
+import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { TabMenuButton } from '@/components/TabMenuButton';
@@ -54,7 +54,7 @@ export default function PlaylistTab() {
       ),
     [songs, releaseById],
   );
-  const renderSeparator = useRowSeparator(dividerColor, 88);
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [isCreating, setIsCreating] = useState(false);
   const [isDescending, setIsDescending] = useState(false);
   const [actionPlaylist, setActionPlaylist] = useState<PlaylistSummary | null>(
@@ -187,6 +187,7 @@ export default function PlaylistTab() {
             }
             renderItem={({ item: playlist, index }) => (
               <Row
+                dense
                 title={playlist.title}
                 subtitle={songLabel(playlist.songCount)}
                 artworkUri={

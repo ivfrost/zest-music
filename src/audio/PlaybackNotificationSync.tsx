@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   AudioManager,
   PlaybackNotificationManager,
 } from 'react-native-audio-api';
 import { audioEngine } from '@/audio/audioEngine';
 import { getSongDisplayInfo } from '@/audio/trackHelpers';
-import { useAudio } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import useMusicLocations from '@/hooks/useMusicLocation';
 
 const PROGRESS_UPDATE_MS = 5000;
@@ -28,36 +28,29 @@ function enablePlaybackControls() {
 }
 
 /**
- * Mirrors playback state into the system media notification.
+ * Mirrors playback state into the system media notification. It follows the
+ * audio engine store directly so a notification update does not wait for React
+ * to re-render the screens after a skip or a media-button press.
  */
 export function PlaybackNotificationSync() {
-  const {
-    currentUri,
-    isPlaying,
-    durationSeconds,
-    seekTo,
-    playNext,
-    playPrevious,
-    togglePlayback,
-  } = useAudio();
+  const { seekTo, playNext, playPrevious, togglePlayback } = useAudioActions();
   const { songs, artistNameById, releaseById, removedNowPlaying } =
     useMusicLocations();
 
-  const currentSong = useMemo(
-    () =>
-      currentUri ? (songs.find(song => song.uri === currentUri) ?? null) : null,
-    [songs, currentUri],
-  );
-  const release = currentSong
-    ? (releaseById.get(currentSong.releaseId) ?? null)
-    : null;
-  const display = currentSong
-    ? getSongDisplayInfo(currentSong, artistNameById)
-    : null;
+  const libraryRef = useRef({
+    songs,
+    artistNameById,
+    releaseById,
+    removedNowPlaying,
+  });
+  libraryRef.current = {
+    songs,
+    artistNameById,
+    releaseById,
+    removedNowPlaying,
+  };
 
-  // Long-lived native listeners read the latest state through refs.
-  const isPlayingRef = useRef(isPlaying);
-  isPlayingRef.current = isPlaying;
+  const isPlayingRef = useRef(audioEngine.getSnapshot().isPlaying);
   const togglePlaybackRef = useRef(togglePlayback);
   togglePlaybackRef.current = togglePlayback;
   const seekToRef = useRef(seekTo);
@@ -68,6 +61,70 @@ export function PlaybackNotificationSync() {
   playPreviousRef.current = playPrevious;
   const wasPlayingBeforeInterruption = useRef(false);
   const controlsApplied = useRef(false);
+  const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const showCurrent = useCallback(() => {
+    const snapshot = audioEngine.getSnapshot();
+    const { currentUri, isPlaying, duration } = snapshot;
+    isPlayingRef.current = isPlaying;
+
+    if (!currentUri) {
+      controlsApplied.current = false;
+      if (progressTimer.current != null) {
+        clearInterval(progressTimer.current);
+        progressTimer.current = null;
+      }
+      void PlaybackNotificationManager.hide().catch(() => {});
+      return;
+    }
+
+    const libraries = libraryRef.current;
+    const currentSong =
+      libraries.songs.find(song => song.uri === currentUri) ?? null;
+    const release = currentSong
+      ? (libraries.releaseById.get(currentSong.releaseId) ?? null)
+      : null;
+    const display = currentSong
+      ? getSongDisplayInfo(currentSong, libraries.artistNameById)
+      : null;
+    const removed = libraries.removedNowPlaying;
+
+    void PlaybackNotificationManager.show({
+      title: removed?.title ?? display?.title ?? 'Unknown track',
+      artist: removed?.artist ?? display?.artist ?? 'Unknown Artist',
+      album: removed?.album ?? release?.title,
+      artwork: removed?.artworkUri ?? release?.artworkUri ?? undefined,
+      duration,
+      elapsedTime: snapshot.currentTime,
+      state: isPlaying ? 'playing' : 'paused',
+    })
+      .then(() => {
+        // Some Android versions only apply control flags once a session exists.
+        if (!controlsApplied.current) {
+          controlsApplied.current = true;
+          enablePlaybackControls();
+        }
+      })
+      .catch(error => {
+        console.warn(
+          '[PlaybackNotification] Could not update notification',
+          error,
+        );
+      });
+
+    if (isPlaying) {
+      if (progressTimer.current == null) {
+        progressTimer.current = setInterval(() => {
+          void PlaybackNotificationManager.show({
+            elapsedTime: audioEngine.getCurrentTime(),
+          }).catch(() => {});
+        }, PROGRESS_UPDATE_MS);
+      }
+    } else if (progressTimer.current != null) {
+      clearInterval(progressTimer.current);
+      progressTimer.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     void AudioManager.requestNotificationPermissions().catch(() => {});
@@ -120,7 +177,9 @@ export function PlaybackNotificationSync() {
     );
     const next = PlaybackNotificationManager.addEventListener(
       'playbackNotificationNextTrack',
-      () => void playNextRef.current(),
+      () => {
+        void playNextRef.current();
+      },
     );
     const previous = PlaybackNotificationManager.addEventListener(
       'playbackNotificationPreviousTrack',
@@ -147,63 +206,49 @@ export function PlaybackNotificationSync() {
     };
   }, []);
 
+  // Repaint the notification when the library metadata behind it changes.
   useEffect(() => {
-    if (!currentUri) {
-      controlsApplied.current = false;
-      void PlaybackNotificationManager.hide().catch(() => {});
-      return;
-    }
+    showCurrent();
+  }, [songs, artistNameById, releaseById, removedNowPlaying, showCurrent]);
 
-    void PlaybackNotificationManager.show({
-      title: removedNowPlaying?.title ?? display?.title ?? 'Unknown track',
-      artist: removedNowPlaying?.artist ?? display?.artist ?? 'Unknown Artist',
-      album: removedNowPlaying?.album ?? release?.title,
-      artwork:
-        removedNowPlaying?.artworkUri ?? release?.artworkUri ?? undefined,
-      duration: durationSeconds,
-      elapsedTime: audioEngine.getCurrentTime(),
-      state: isPlaying ? 'playing' : 'paused',
-    })
-      .then(() => {
-        // Some Android versions only apply control flags once a session exists.
-        if (!controlsApplied.current) {
-          controlsApplied.current = true;
-          enablePlaybackControls();
-        }
-      })
-      .catch(error => {
-        console.warn(
-          '[PlaybackNotification] Could not update notification',
-          error,
-        );
-      });
-    // The position only seeds the first frame. Reading it live avoids calling
-    // show() every second.
-  }, [
-    currentUri,
-    isPlaying,
-    durationSeconds,
-    display?.title,
-    display?.artist,
-    release?.title,
-    release?.artworkUri,
-    removedNowPlaying?.title,
-    removedNowPlaying?.artist,
-    removedNowPlaying?.album,
-    removedNowPlaying?.artworkUri,
-  ]);
-
+  // Skip, play and pause come from the engine store; position ticks are ignored
+  // here because the interval above only refreshes elapsed time.
   useEffect(() => {
-    if (!currentUri || !isPlaying) return;
+    let lastUri: string | null | undefined;
+    let lastPlaying: boolean | undefined;
+    let lastDuration: number | undefined;
 
-    const interval = setInterval(() => {
-      void PlaybackNotificationManager.show({
-        elapsedTime: audioEngine.getCurrentTime(),
-      }).catch(() => {});
-    }, PROGRESS_UPDATE_MS);
+    const refreshIfChanged = () => {
+      const snapshot = audioEngine.getSnapshot();
+      isPlayingRef.current = snapshot.isPlaying;
+      if (
+        snapshot.currentUri === lastUri &&
+        snapshot.isPlaying === lastPlaying &&
+        snapshot.duration === lastDuration
+      ) {
+        return;
+      }
+      lastUri = snapshot.currentUri;
+      lastPlaying = snapshot.isPlaying;
+      lastDuration = snapshot.duration;
+      showCurrent();
+    };
 
-    return () => clearInterval(interval);
-  }, [currentUri, isPlaying]);
+    const initial = audioEngine.getSnapshot();
+    lastUri = initial.currentUri;
+    lastPlaying = initial.isPlaying;
+    lastDuration = initial.duration;
+    isPlayingRef.current = initial.isPlaying;
+
+    const unsubscribe = audioEngine.subscribe(refreshIfChanged);
+    return () => {
+      unsubscribe();
+      if (progressTimer.current != null) {
+        clearInterval(progressTimer.current);
+        progressTimer.current = null;
+      }
+    };
+  }, [showCurrent]);
 
   return null;
 }
