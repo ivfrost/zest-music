@@ -10,11 +10,11 @@ import { PlaylistCover } from '@/components/PlaylistCover';
 import { PlaylistCoverDialog } from '@/components/PlaylistCoverDialog';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { PressableScale } from '@/components/PressableScale';
+import { ReorderableSongItem } from '@/components/ReorderableSongItem';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import RowSeparator from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
-import { SongRow } from '@/components/SongRow';
-import { removeSongFromPlaylist } from '@/db/library';
+import { removeSongFromPlaylist, reorderPlaylistSongs } from '@/db/library';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
@@ -32,9 +32,11 @@ import {
 } from '@/lib/listVirtualization';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
+import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 
 const songLabel = (count: number) =>
   count === 1 ? '1 song' : `${count} songs`;
@@ -63,6 +65,8 @@ export default function PlaylistDetailScreen() {
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [coverEditorOpen, setCoverEditorOpen] = useState(false);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
 
   const playlist =
     playlists.find(candidate => candidate.id === playlistId) ?? null;
@@ -70,20 +74,70 @@ export default function PlaylistDetailScreen() {
     () => new Map(songs.map(song => [song.id, song])),
     [songs],
   );
+  const orderedSongIds = useMemo(() => {
+    if (!pendingOrder) return songIds;
+    const available = new Set(songIds);
+    const ordered = pendingOrder.filter(id => available.has(id));
+    for (const id of songIds) {
+      if (!ordered.includes(id)) ordered.push(id);
+    }
+    return ordered;
+  }, [pendingOrder, songIds]);
   const playlistSongs = useMemo(
     () =>
-      songIds.flatMap(songId => {
+      orderedSongIds.flatMap(songId => {
         const song = songsById.get(songId);
         return song ? [song] : [];
       }),
-    [songIds, songsById],
+    [orderedSongIds, songsById],
   );
+
+  useEffect(() => {
+    if (!pendingOrder) return;
+    if (
+      pendingOrder.length === songIds.length &&
+      pendingOrder.every((id, index) => songIds[index] === id)
+    ) {
+      setPendingOrder(null);
+    }
+  }, [pendingOrder, songIds]);
 
   const hasSongs = playlistSongs.length > 0;
   const firstArtworkUri = playlistSongs[0]
     ? (releaseById.get(playlistSongs[0].releaseId)?.artworkUri ?? null)
     : null;
   const rowPitch = DENSE_ROW_HEIGHT + SEPARATOR_HEIGHT;
+  const dragFrom = useSharedValue(-1);
+  const dragTo = useSharedValue(-1);
+  const dragY = useSharedValue(0);
+  const dragPitch = useSharedValue(rowPitch);
+
+  useEffect(() => {
+    dragPitch.value = rowPitch;
+  }, [dragPitch, rowPitch]);
+
+  const handleDragStart = () => {
+    setIsDragging(true);
+    void Haptics.selectionAsync();
+  };
+
+  const commitReorder = (from: number, to: number) => {
+    setIsDragging(false);
+    if (from === to) return;
+    const ids = playlistSongs.map(song => song.id);
+    if (from < 0 || from >= ids.length || to < 0 || to >= ids.length) return;
+    const next = [...ids];
+    const [moved] = next.splice(from, 1);
+    if (!moved) return;
+    next.splice(to, 0, moved);
+    setPendingOrder(next);
+    void Haptics.selectionAsync();
+    void reorderPlaylistSongs(db, playlistId, next).catch(error => {
+      console.warn('[Playlists] Could not reorder playlist', error);
+      setPendingOrder(null);
+      setSnackbar({ id: Date.now(), text: 'Could not reorder playlist' });
+    });
+  };
 
   const playFirst = (shuffle: boolean) => {
     const firstSong = playlistSongs[0];
@@ -203,6 +257,8 @@ export default function PlaylistDetailScreen() {
         <FlatList
           className="flex-1"
           {...LIBRARY_LIST_PROPS}
+          removeClippedSubviews={false}
+          scrollEnabled={!isDragging}
           getItemLayout={fixedItemLayout(rowPitch)}
           data={playlistSongs}
           extraData={currentUri}
@@ -236,14 +292,27 @@ export default function PlaylistDetailScreen() {
 
             return (
               <Fragment>
-                <SongRow
+                <ReorderableSongItem
+                  index={index}
+                  count={playlistSongs.length}
                   title={title}
                   subtitle={subtitle}
                   artworkUri={release?.artworkUri ?? null}
                   durationSeconds={song.duration}
                   highlighted={isCurrent}
-                  iconColor={colors.onSurfaceVariant}
+                  iconColor={
+                    isCurrent
+                      ? colors.onSecondaryContainer
+                      : colors.onSurfaceVariant
+                  }
                   rippleColor={rippleColor}
+                  background={colors.surfaceContainerLow}
+                  dragFrom={dragFrom}
+                  dragTo={dragTo}
+                  dragY={dragY}
+                  dragPitch={dragPitch}
+                  onDragStart={handleDragStart}
+                  onDragEnd={commitReorder}
                   onPress={() =>
                     void playTrack(song.uri, {
                       currentRoute,

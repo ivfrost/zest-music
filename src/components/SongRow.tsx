@@ -1,7 +1,7 @@
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { formatDuration } from '@/lib/format';
 import { SymbolView } from 'expo-symbols';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { LastPlayedLabel } from './LastPlayedLabel';
 import { Row } from './Row';
@@ -18,6 +18,7 @@ type SongRowProps = {
   lastPlayedAt?: number | null;
   highlighted?: boolean;
   focused?: boolean;
+  dragHandle?: ReactNode;
   onLayout?: ComponentProps<typeof Row>['onLayout'];
 };
 
@@ -26,14 +27,16 @@ export function SongRow({
   lastPlayedAt,
   highlighted = false,
   focused = false,
+  dragHandle,
   ...props
 }: SongRowProps) {
   const { colors } = useMaterialTheme();
   const trailingColor = highlighted
     ? colors.onSecondaryContainer
     : colors.onSurfaceVariant;
-  const hasTrailing =
+  const hasInfo =
     highlighted || lastPlayedAt != null || durationSeconds != null;
+  const hasTrailing = hasInfo || dragHandle != null;
 
   return (
     <Row
@@ -72,6 +75,7 @@ export function SongRow({
                 {formatDuration(durationSeconds)}
               </Text>
             ) : null}
+            {dragHandle}
           </View>
         ) : undefined
       }

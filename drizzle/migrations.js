@@ -7,6 +7,7 @@ import m0003 from './20261111125031_add_track_number/migration.sql';
 import m0004 from './20261111141959_mature_black_crow/migration.sql';
 import m0005 from './20261122111233_productive_tempest/migration.sql';
 import m0006 from './20261229165009_add_playlist_cover/migration.sql';
+import m0007 from './20261229165756_little_silver_samurai/migration.sql';
 
 export default {
   migrations: {
@@ -17,5 +18,6 @@ export default {
     '20261111141959_mature_black_crow': m0004,
     '20261122111233_productive_tempest': m0005,
     '20261229165009_add_playlist_cover': m0006,
+    '20261229165756_little_silver_samurai': m0007,
   },
 };

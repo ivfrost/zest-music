@@ -4,7 +4,7 @@ import { artistMatchKey } from '@/lib/musicMetadata';
 import type { Artist } from '@/types/artists';
 import type { ReleaseSummary, ReleaseType } from '@/types/releases';
 import type { Song } from '@/types/songs';
-import { and, eq, inArray, like, notInArray } from 'drizzle-orm';
+import { and, eq, inArray, like, notInArray, sql } from 'drizzle-orm';
 import type { drizzle } from 'drizzle-orm/expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 
@@ -270,13 +270,76 @@ export async function addSongToPlaylist(
   songId: string,
   playlistId: string,
 ): Promise<boolean> {
+  const nextPosition = (
+    await db
+      .select({
+        value: sql<number>`coalesce(max(${schema.songPlaylists.position}), -1) + 1`,
+      })
+      .from(schema.songPlaylists)
+      .where(eq(schema.songPlaylists.playlistId, playlistId))
+  )[0]?.value;
+
   const inserted = await db
     .insert(schema.songPlaylists)
-    .values({ songId, playlistId })
+    .values({ songId, playlistId, position: nextPosition ?? 0 })
     .onConflictDoNothing()
     .returning({ songId: schema.songPlaylists.songId });
 
   return inserted.length > 0;
+}
+
+/**
+ * Persists a new order for a playlist's songs. Positions are rewritten as
+ * consecutive indexes so later appends stay at the end.
+ */
+export async function reorderPlaylistSongs(
+  db: LibraryDatabase,
+  playlistId: string,
+  songIds: readonly string[],
+): Promise<void> {
+  for (const [position, songId] of songIds.entries()) {
+    await db
+      .update(schema.songPlaylists)
+      .set({ position })
+      .where(
+        and(
+          eq(schema.songPlaylists.playlistId, playlistId),
+          eq(schema.songPlaylists.songId, songId),
+        ),
+      );
+  }
+}
+
+/**
+ * Renames a playlist. Titles are the playlist's identity in the UI, so another
+ * playlist using the title blocks the rename.
+ *
+ * @returns `'renamed'` on success, `'duplicate'` when another playlist has the
+ * title, or `'missing'` when the id is unknown.
+ */
+export async function renamePlaylist(
+  db: LibraryDatabase,
+  playlistId: string,
+  title: string,
+): Promise<'renamed' | 'duplicate' | 'missing'> {
+  const duplicate = (
+    await db
+      .select({ id: schema.playlists.id })
+      .from(schema.playlists)
+      .where(eq(schema.playlists.title, title))
+      .limit(1)
+  )[0];
+  if (duplicate) {
+    return duplicate.id === playlistId ? 'renamed' : 'duplicate';
+  }
+
+  const updated = await db
+    .update(schema.playlists)
+    .set({ title })
+    .where(eq(schema.playlists.id, playlistId))
+    .returning({ id: schema.playlists.id });
+
+  return updated.length > 0 ? 'renamed' : 'missing';
 }
 
 /**

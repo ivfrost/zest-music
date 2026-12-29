@@ -48,7 +48,11 @@ export function usePlaylists(): PlaylistSummary[] {
         songId: schema.songPlaylists.songId,
       })
       .from(schema.songPlaylists)
-      .orderBy(sql`rowid`),
+      .orderBy(
+        schema.songPlaylists.playlistId,
+        schema.songPlaylists.position,
+        sql`rowid`,
+      ),
     [db],
   );
 
@@ -70,7 +74,7 @@ export function usePlaylists(): PlaylistSummary[] {
   }, [playlists, memberships]);
 }
 
-/** Song ids in a playlist, in the order the rows were added. */
+/** Song ids in a playlist, in their saved order. */
 export function usePlaylistSongIds(playlistId: string): string[] {
   const db = useLibraryDatabase();
 
@@ -79,7 +83,7 @@ export function usePlaylistSongIds(playlistId: string): string[] {
       .select({ songId: schema.songPlaylists.songId })
       .from(schema.songPlaylists)
       .where(eq(schema.songPlaylists.playlistId, playlistId))
-      .orderBy(sql`rowid`),
+      .orderBy(schema.songPlaylists.position, sql`rowid`),
     [db, playlistId],
   );
 

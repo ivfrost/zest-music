@@ -1,9 +1,9 @@
 import { ActionSheet } from '@/components/ActionSheet';
-import { CreatePlaylistDialog } from '@/components/CreatePlaylistDialog';
 import { FilterDropdown, SORT_ICON } from '@/components/FilterDropdown';
 import { IconButton } from '@/components/IconButton';
 import { ListCard } from '@/components/ListCard';
 import { PlaylistCoverDialog } from '@/components/PlaylistCoverDialog';
+import { PlaylistNameDialog } from '@/components/PlaylistNameDialog';
 import { PressableScale } from '@/components/PressableScale';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
@@ -66,6 +66,8 @@ export default function PlaylistTab() {
   const [coverPlaylist, setCoverPlaylist] = useState<PlaylistSummary | null>(
     null,
   );
+  const [renamingPlaylist, setRenamingPlaylist] =
+    useState<PlaylistSummary | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const sortedPlaylists = useMemo(
     () =>
@@ -213,12 +215,13 @@ export default function PlaylistTab() {
         message={
           actionPlaylist ? songLabel(actionPlaylist.songCount) : undefined
         }
-        options={['Change cover', 'Delete playlist']}
+        options={['Rename playlist', 'Change cover', 'Delete playlist']}
         onSelect={index => {
           const playlist = actionPlaylist;
           setActionPlaylist(null);
           if (!playlist) return;
-          if (index === 0) setCoverPlaylist(playlist);
+          if (index === 0) setRenamingPlaylist(playlist);
+          else if (index === 1) setCoverPlaylist(playlist);
           else confirmDelete(playlist);
         }}
         onCancel={() => setActionPlaylist(null)}
@@ -231,11 +234,22 @@ export default function PlaylistTab() {
         onResult={text => setSnackbar({ id: Date.now(), text })}
       />
 
-      <CreatePlaylistDialog
-        visible={isCreating}
-        onClose={() => setIsCreating(false)}
-        onCreated={title =>
-          setSnackbar({ id: Date.now(), text: `Created ${title}` })
+      <PlaylistNameDialog
+        visible={isCreating || renamingPlaylist !== null}
+        playlist={
+          renamingPlaylist
+            ? { id: renamingPlaylist.id, title: renamingPlaylist.title }
+            : null
+        }
+        onClose={() => {
+          setIsCreating(false);
+          setRenamingPlaylist(null);
+        }}
+        onSaved={title =>
+          setSnackbar({
+            id: Date.now(),
+            text: renamingPlaylist ? `Renamed to ${title}` : `Created ${title}`,
+          })
         }
       />
       <Snackbar message={snackbar} onDismiss={() => setSnackbar(null)} />
