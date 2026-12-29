@@ -64,7 +64,7 @@ export function TabMenuButton({ onLocate }: TabMenuButtonProps = {}) {
       );
     }
 
-    const options = [LOCATE_LABEL, SETTINGS_LABEL];
+    const options = [SETTINGS_LABEL, LOCATE_LABEL];
     return (
       <>
         <View className="h-12 w-12 overflow-hidden rounded-md3-full">
@@ -126,6 +126,11 @@ export function TabMenuButton({ onLocate }: TabMenuButtonProps = {}) {
             </RNHostView>
           </DropdownMenu.Trigger>
           <DropdownMenu.Items>
+            <DropdownMenuItem onClick={openSettings}>
+              <DropdownMenuItem.Text>
+                <ComposeText>{SETTINGS_LABEL}</ComposeText>
+              </DropdownMenuItem.Text>
+            </DropdownMenuItem>
             {showLocate ? (
               <DropdownMenuItem onClick={openLocate}>
                 <DropdownMenuItem.Text>
@@ -133,11 +138,6 @@ export function TabMenuButton({ onLocate }: TabMenuButtonProps = {}) {
                 </DropdownMenuItem.Text>
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem onClick={openSettings}>
-              <DropdownMenuItem.Text>
-                <ComposeText>{SETTINGS_LABEL}</ComposeText>
-              </DropdownMenuItem.Text>
-            </DropdownMenuItem>
           </DropdownMenu.Items>
         </DropdownMenu>
       </Host>
