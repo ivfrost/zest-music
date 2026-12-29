@@ -1,6 +1,11 @@
-import { AlbumRow } from '@/components/AlbumRow';
+import { createQueueFromSongList } from '@/audio/trackHelpers';
 import { EmptyState } from '@/components/EmptyState';
+import { IconButton } from '@/components/IconButton';
+import { PlayButton } from '@/components/PlayButton';
+import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
+import { useRowSeparator } from '@/components/RowSeparator';
 import { useArtistImages } from '@/hooks/useArtistImages';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
@@ -8,30 +13,34 @@ import { setAlbumFilter } from '@/lib/albumFilter';
 import { artistImageUrl } from '@/lib/artistImages';
 import { imageSource } from '@/lib/http';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
-import { artistImageSource } from '@/lib/preferences';
-import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { SymbolView } from 'expo-symbols';
-import { useMemo, useRef, useState } from 'react';
 import {
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+  DENSE_ROW_HEIGHT,
+  LIBRARY_LIST_PROPS,
+  LIBRARY_SEPARATOR_HEIGHT,
+  fixedItemLayout,
+} from '@/lib/listVirtualization';
+import { artistImageSource } from '@/lib/preferences';
+import { spacing } from '@/theme';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams, usePathname } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useMemo } from 'react';
+import { FlatList, Text, View } from 'react-native';
 
-const HERO_HEIGHT = 280;
+const ARTIST_HERO_SIZE = 144;
+const ALBUM_ICON = {
+  ios: 'square.stack',
+  android: 'album',
+  web: 'album',
+} as const;
 
 export default function ArtistDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const currentRoute = usePathname();
   const { artists, songs, releaseById } = useMusicLocations();
-  const { vars: themeVars, colors, rippleColor } = useMaterialTheme();
+  const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const { preferences } = usePreferences();
-  const insets = useSafeAreaInsets();
+  const { playTrack } = useAudioActions();
   const artist = artists.find(candidate => candidate.id === id);
 
   const artistList = useMemo(() => (artist ? [artist] : []), [artist]);
@@ -41,17 +50,6 @@ export default function ArtistDetailScreen() {
   );
   const image = artist ? (artistImages.get(artist.id) ?? null) : null;
   const imageUri = image ? artistImageUrl(image, 'hero') : null;
-  const overImage = Boolean(imageUri);
-  const [heroAtTop, setHeroAtTop] = useState(true);
-  const heroAtTopRef = useRef(true);
-
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const atTop = event.nativeEvent.contentOffset.y < HERO_HEIGHT;
-    if (atTop !== heroAtTopRef.current) {
-      heroAtTopRef.current = atTop;
-      setHeroAtTop(atTop);
-    }
-  };
 
   const albums = useMemo(() => {
     if (!artist) return [];
@@ -94,129 +92,154 @@ export default function ArtistDetailScreen() {
       });
   }, [artist, songs, releaseById]);
 
+  const artistSongs = useMemo(() => {
+    if (!artist) return [];
+    const releaseIds = new Set(artist.releaseIds);
+    return songs.filter(song => releaseIds.has(song.releaseId));
+  }, [artist, songs]);
+
+  const hasSongs = artistSongs.length > 0;
+  const countLabel = `${albums.length} ${
+    albums.length === 1 ? 'album' : 'albums'
+  } · ${artistSongs.length} ${artistSongs.length === 1 ? 'song' : 'songs'}`;
+  const rowPitch = DENSE_ROW_HEIGHT + LIBRARY_SEPARATOR_HEIGHT;
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
+
   const openAlbum = (releaseId: string) => {
     setAlbumFilter(releaseId);
     router.navigate('/songs');
   };
 
+  const playFirst = (shuffle: boolean) => {
+    const firstSong = artistSongs[0];
+    if (!firstSong) return;
+    void playTrack(
+      firstSong.uri,
+      {
+        currentRoute,
+        label: artist ? `Artist: ${artist.name}` : 'Artist',
+        queue: createQueueFromSongList(artistSongs, firstSong.uri),
+      },
+      shuffle ? { shuffle: true } : undefined,
+    );
+  };
+
   return (
-    <View style={[themeVars, { flex: 1 }]} className="bg-background">
-      <StatusBar style={heroAtTop && overImage ? 'light' : 'auto'} />
-
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{
-          paddingBottom: MINI_PLAYER_CLEARANCE,
-        }}
-        onScroll={handleScroll}
-        scrollEventThrottle={16}
-      >
+    <View
+      style={{ flex: 1, paddingBottom: MINI_PLAYER_CLEARANCE }}
+      className="bg-background"
+    >
+      <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
+        <FlatList
+          className="flex-1"
+          {...LIBRARY_LIST_PROPS}
+          getItemLayout={fixedItemLayout(rowPitch)}
+          data={albums}
+          keyExtractor={album => album.release.id}
+          ItemSeparatorComponent={renderSeparator}
+          contentContainerStyle={{ paddingBottom: spacing.sm }}
+          ListHeaderComponent={
+            <View
+              style={{
+                alignItems: 'center',
+                paddingHorizontal: 20,
+                paddingTop: 24,
+                paddingBottom: 16,
+              }}
+            >
+              <View
+                style={{
+                  width: ARTIST_HERO_SIZE,
+                  height: ARTIST_HERO_SIZE,
+                  borderRadius: ARTIST_HERO_SIZE / 2,
+                  overflow: 'hidden',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.surfaceContainerHigh,
+                }}
+              >
+                {imageUri ? (
+                  <Image
+                    accessible={false}
+                    source={imageSource(imageUri)}
+                    style={{ width: '100%', height: '100%' }}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                  />
+                ) : (
+                  <SymbolView
+                    name={{
+                      ios: 'person.fill',
+                      android: 'person',
+                      web: 'person',
+                    }}
+                    size={64}
+                    tintColor={colors.onSurfaceVariant}
+                  />
+                )}
+              </View>
+              <Text
+                numberOfLines={2}
+                className="text-center text-headline-small font-semibold text-on-surface"
+                style={{ marginTop: 20 }}
+              >
+                {artist?.name ?? 'Unknown artist'}
+              </Text>
+              <Text
+                className="text-body-medium text-on-surface-variant"
+                style={{ marginTop: 4 }}
+              >
+                {countLabel}
+              </Text>
+              <View
+                className="flex-row items-center"
+                style={{ marginTop: 20, columnGap: 12 }}
+              >
+                <PlayButton
+                  variant="pill"
+                  tone="filled"
+                  label="Play"
+                  iconSize={22}
+                  accessibilityLabel={`Play artist, ${artistSongs.length} songs`}
+                  disabled={!hasSongs}
+                  onPress={() => playFirst(false)}
+                />
+                <IconButton
+                  variant="tonal"
+                  icon={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
+                  accessibilityLabel={`Shuffle artist, ${artistSongs.length} songs`}
+                  disabled={!hasSongs}
+                  onPress={() => playFirst(true)}
+                  size={48}
+                  iconSize={24}
+                />
+              </View>
+            </View>
+          }
+          ListEmptyComponent={
+            <EmptyState title="No albums" icon={ALBUM_ICON} />
+          }
+          renderItem={({ item: album }) => (
+            <Row
+              dense
+              title={album.release.title}
+              subtitle={`${album.songCount} ${
+                album.songCount === 1 ? 'song' : 'songs'
+              }`}
+              artworkUri={album.release.artworkUri}
+              icon={ALBUM_ICON}
+              iconColor={colors.onSurfaceVariant}
+              rippleColor={rippleColor}
+              onPress={() => openAlbum(album.release.id)}
+              showChevron
+            />
+          )}
+        />
         <View
-          style={{ height: insets.top + HERO_HEIGHT }}
-          className="w-full overflow-hidden bg-surface-container"
-        >
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-            }}
-            className="items-center justify-center"
-          >
-            <SymbolView
-              name={{ ios: 'person.fill', android: 'person', web: 'person' }}
-              size={80}
-              tintColor={colors.onSurfaceVariant}
-            />
-          </View>
-          {imageUri ? (
-            <Image
-              accessible={false}
-              source={imageSource(imageUri)}
-              style={{ width: '100%', height: '100%' }}
-              contentFit="cover"
-              cachePolicy="memory-disk"
-            />
-          ) : null}
-        </View>
-
-        <View className="px-4 pt-4">
-          <Text className="text-headline-small font-medium text-on-surface">
-            {artist?.name ?? 'Unknown artist'}
-          </Text>
-          <Text className="mt-1 text-body-medium text-on-surface-variant">
-            {albums.length === 1 ? '1 album' : `${albums.length} albums`}
-          </Text>
-        </View>
-
-        {albums.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-4 px-4 py-3"
-          >
-            {albums.map(album => (
-              <AlbumRow
-                key={album.release.id}
-                title={album.release.title}
-                subtitle={`${album.songCount} ${
-                  album.songCount === 1 ? 'song' : 'songs'
-                }`}
-                artworkUri={album.release.artworkUri}
-                iconColor={colors.onSurfaceVariant}
-                onPress={() => openAlbum(album.release.id)}
-              />
-            ))}
-          </ScrollView>
-        ) : (
-          <EmptyState
-            title="No albums"
-            icon={{ ios: 'square.stack', android: 'album', web: 'album' }}
-          />
-        )}
-      </ScrollView>
-
-      <View
-        style={{
-          position: 'absolute',
-          top: insets.top + 8,
-          left: 16,
-          zIndex: 10,
-        }}
-        className="overflow-hidden rounded-md3-full"
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          android_ripple={{
-            color:
-              overImage && heroAtTop
-                ? 'rgba(255, 255, 255, 0.25)'
-                : rippleColor,
-            borderless: true,
-          }}
-          style={({ pressed }) => ({
-            backgroundColor:
-              overImage && heroAtTop
-                ? 'rgba(0, 0, 0, 0.48)'
-                : colors.surfaceContainerHigh,
-            opacity: pressed ? 0.8 : 1,
-          })}
-          className="h-12 w-12 items-center justify-center"
-        >
-          <SymbolView
-            name={{
-              ios: 'chevron.left',
-              android: 'arrow_back',
-              web: 'arrow_back',
-            }}
-            size={24}
-            tintColor={overImage && heroAtTop ? '#FFFFFF' : colors.onSurface}
-          />
-        </Pressable>
+          pointerEvents="none"
+          className="absolute inset-x-0 bottom-0 bg-surface-container-low"
+          style={{ height: LIBRARY_SEPARATOR_HEIGHT + 1 }}
+        />
       </View>
     </View>
   );

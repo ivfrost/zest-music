@@ -34,6 +34,7 @@ import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
@@ -204,56 +205,9 @@ export default function PlaylistDetailScreen() {
       style={{ flex: 1, paddingBottom: MINI_PLAYER_CLEARANCE }}
       className="bg-background"
     >
-      <Stack.Screen
-        options={{
-          title: playlist?.title ?? 'Playlist',
-          headerRight: playlist
-            ? () => (
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={`Change cover for ${playlist.title}`}
-                  hitSlop={8}
-                  onPress={() => setCoverEditorOpen(true)}
-                  android_ripple={{ color: rippleColor, borderless: true }}
-                  className="overflow-hidden rounded-md3-sm"
-                >
-                  <PlaylistCover
-                    iconKey={playlist.coverIcon}
-                    colorKey={playlist.coverColor}
-                    artworkUri={firstArtworkUri}
-                    size={32}
-                    radius={8}
-                  />
-                </PressableScale>
-              )
-            : undefined,
-        }}
-      />
+      <Stack.Screen options={{ title: '' }} />
 
       <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
-        <View className="min-h-12 flex-row items-center py-1 pl-5 pr-3">
-          <Text className="flex-1 text-label-large font-medium text-on-surface-variant">
-            {songLabel(playlistSongs.length)}
-          </Text>
-          <IconButton
-            icon={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
-            accessibilityLabel={`Shuffle playlist, ${playlistSongs.length} songs`}
-            disabled={!hasSongs}
-            onPress={() => playFirst(true)}
-            size={40}
-            iconSize={20}
-          />
-          <PlayButton
-            variant="circle"
-            tone="flat"
-            size={40}
-            iconSize={22}
-            accessibilityLabel={`Play playlist, ${playlistSongs.length} songs`}
-            disabled={!hasSongs}
-            onPress={() => playFirst(false)}
-          />
-        </View>
-
         <FlatList
           className="flex-1"
           {...LIBRARY_LIST_PROPS}
@@ -264,6 +218,92 @@ export default function PlaylistDetailScreen() {
           extraData={currentUri}
           keyExtractor={song => song.id}
           contentContainerStyle={{ paddingBottom: spacing.sm }}
+          ListHeaderComponent={
+            <View
+              style={{
+                alignItems: 'center',
+                paddingHorizontal: 20,
+                paddingTop: 24,
+                paddingBottom: 16,
+              }}
+            >
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={`Change cover for ${playlist?.title ?? 'playlist'}`}
+                accessibilityHint="Opens the cover editor"
+                disabled={!playlist}
+                onPress={() => setCoverEditorOpen(true)}
+                android_ripple={{ color: rippleColor, borderless: true }}
+                style={{ borderRadius: 20, overflow: 'hidden' }}
+              >
+                <PlaylistCover
+                  iconKey={playlist?.coverIcon}
+                  colorKey={playlist?.coverColor}
+                  artworkUri={firstArtworkUri}
+                  size={160}
+                  radius={20}
+                />
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    right: 10,
+                    bottom: 10,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: colors.primaryContainer,
+                    borderWidth: 2,
+                    borderColor: colors.surfaceContainerLow,
+                  }}
+                >
+                  <SymbolView
+                    name={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+                    size={18}
+                    tintColor={colors.onPrimaryContainer}
+                  />
+                </View>
+              </PressableScale>
+              <Text
+                numberOfLines={2}
+                className="text-center text-headline-small font-semibold text-on-surface"
+                style={{ marginTop: 20 }}
+              >
+                {playlist?.title ?? 'Playlist'}
+              </Text>
+              <Text
+                className="text-body-medium text-on-surface-variant"
+                style={{ marginTop: 4 }}
+              >
+                {songLabel(playlistSongs.length)}
+              </Text>
+              <View
+                className="flex-row items-center"
+                style={{ marginTop: 20, columnGap: 12 }}
+              >
+                <PlayButton
+                  variant="pill"
+                  tone="filled"
+                  label="Play"
+                  iconSize={22}
+                  accessibilityLabel={`Play playlist, ${playlistSongs.length} songs`}
+                  disabled={!hasSongs}
+                  onPress={() => playFirst(false)}
+                />
+                <IconButton
+                  variant="tonal"
+                  icon={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
+                  accessibilityLabel={`Shuffle playlist, ${playlistSongs.length} songs`}
+                  disabled={!hasSongs}
+                  onPress={() => playFirst(true)}
+                  size={48}
+                  iconSize={24}
+                />
+              </View>
+            </View>
+          }
           ListEmptyComponent={
             <EmptyState
               title="No songs in this playlist"
@@ -363,6 +403,7 @@ export default function PlaylistDetailScreen() {
       <PlaylistCoverDialog
         visible={coverEditorOpen && playlist !== null}
         playlist={playlist}
+        artworkUri={firstArtworkUri}
         onClose={() => setCoverEditorOpen(false)}
         onResult={text => setSnackbar({ id: Date.now(), text })}
       />
