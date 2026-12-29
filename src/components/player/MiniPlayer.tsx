@@ -149,11 +149,10 @@ export function MiniPlayerContent({
               : `${title} by ${artist}`
           }
           accessibilityHint={
-            onLocate ? 'Hold for 2 seconds to locate in Songs' : undefined
+            onLocate ? 'Long press to locate in Songs' : undefined
           }
           onPress={onExpand}
           onLongPress={onLocate}
-          delayLongPress={2000}
           className="flex-1"
           android_ripple={
             onExpand ? { color: rippleColor, borderless: false } : undefined
