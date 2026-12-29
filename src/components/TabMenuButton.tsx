@@ -43,38 +43,44 @@ export function TabMenuButton({ onLocate }: TabMenuButtonProps = {}) {
     if (onLocate && currentUri) onLocate(currentUri);
   };
 
-  const menuButton = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={showLocate ? 'Open menu' : 'Open settings'}
-      onPress={() =>
-        Platform.OS === 'android'
-          ? setIsMenuExpanded(true)
-          : showLocate
-            ? setIsSheetOpen(true)
-            : openSettings()
-      }
-      style={({ pressed }) => (pressed ? { opacity: 0.6 } : undefined)}
-      android_ripple={{ color: rippleColor, borderless: true }}
-      className="h-full w-full items-center justify-center"
-    >
-      <SymbolView name={MENU_ICON} size={24} tintColor={colors.onSurface} />
-    </Pressable>
-  );
-
   if (Platform.OS !== 'android') {
     if (!showLocate) {
       return (
         <View className="h-12 w-12 overflow-hidden rounded-md3-full">
-          {menuButton}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+            onPress={openSettings}
+            style={({ pressed }) => (pressed ? { opacity: 0.6 } : undefined)}
+            className="h-full w-full items-center justify-center"
+          >
+            <SymbolView
+              name={MENU_ICON}
+              size={24}
+              tintColor={colors.onSurface}
+            />
+          </Pressable>
         </View>
       );
     }
+
     const options = [LOCATE_LABEL, SETTINGS_LABEL];
     return (
       <>
         <View className="h-12 w-12 overflow-hidden rounded-md3-full">
-          {menuButton}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open menu"
+            onPress={() => setIsSheetOpen(true)}
+            style={({ pressed }) => (pressed ? { opacity: 0.6 } : undefined)}
+            className="h-full w-full items-center justify-center"
+          >
+            <SymbolView
+              name={MENU_ICON}
+              size={24}
+              tintColor={colors.onSurface}
+            />
+          </Pressable>
         </View>
         <ActionSheet
           visible={isSheetOpen}
@@ -103,7 +109,21 @@ export function TabMenuButton({ onLocate }: TabMenuButtonProps = {}) {
           onDismissRequest={() => setIsMenuExpanded(false)}
         >
           <DropdownMenu.Trigger>
-            <RNHostView matchContents>{menuButton}</RNHostView>
+            <RNHostView matchContents>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open menu"
+                onPress={() => setIsMenuExpanded(true)}
+                android_ripple={{ color: rippleColor, borderless: true }}
+                className="h-12 w-12 items-center justify-center"
+              >
+                <SymbolView
+                  name={MENU_ICON}
+                  size={24}
+                  tintColor={colors.onSurface}
+                />
+              </Pressable>
+            </RNHostView>
           </DropdownMenu.Trigger>
           <DropdownMenu.Items>
             {showLocate ? (
