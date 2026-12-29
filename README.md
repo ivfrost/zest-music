@@ -21,12 +21,12 @@ Audio files and the SQLite database stay on the device. An account is not requir
 - Artists, Albums and Songs tabs include an All / Recent / Most played dropdown driven by persisted play counts. Recent lists can show the last played time for each item.
 - Artist names that differ only by case, compatibility form or whitespace refer to one artist. Duplicate rows merge on refresh.
 - The song long-press menu adds to a playlist, enqueues, plays next or plays now.
-- The Playlists tab creates playlists and adds songs from the song long-press menu. Long-press a playlist to rename it, change its icon or cover color, or delete it. Open a playlist to play it, drag the handle to reorder songs, or long-press a song to remove it.
+- The Playlists tab creates playlists and adds songs from the song long-press menu. Long-press a playlist to rename it, choose an automatic or custom cover, or delete it. Open a playlist to play it, drag the handle to reorder songs, or long-press a song to remove it.
 - Tapping an album anywhere filters the Songs tab behind a dismissible chip.
-- The artist page shows an edge-to-edge hero image, an album carousel and library counts.
+- The artist page shows a rounded-square hero image, play and shuffle actions, an album list and library counts.
 - The search overlay opens from the mini player and has Artists, Songs, Albums and Playlists scopes. It folds accents and Cyrillic text and tolerates typos with a bounded edit distance.
 - When the current scope has no results, the search overlay suggests other scopes that have matches. The overlay stays open after you play or queue a song. Song results offer add to playlist, enqueue and play next.
-- The full player shows cover art and controls for play/pause, previous/next, shuffle and repeat one/all. Its seek bar supports long-press fine scrubbing and animates smoothly between native position ticks. An up-next sheet shows the queue, and artist and album links are tappable.
+- The full player shows cover art and controls for play/pause, previous/next, shuffle and repeat one/all. Swipe the cover left or right to change track while the neighboring covers stay preloaded. Its seek bar supports long-press fine scrubbing and animates smoothly between native position ticks. An up-next sheet shows the queue, and artist and album links are tappable.
 - The mini player has search, play/pause, next and expand controls. An upward swipe grows it into the full player, and only a downward swipe closes the full player. Hold the track info for 2 seconds to locate the current song in Songs.
 - Long library, playlist, search and up-next lists keep only a window of rows around the viewport mounted. Fixed item layouts, eager batch prefetch during flings and stable scrollbars prevent empty spots.
 - Background playback shows a media notification with play/pause, next/previous and a scrubber. Playback pauses when the last wired, USB or Bluetooth output disappears.
