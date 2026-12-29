@@ -73,7 +73,7 @@ export function Row({
           : undefined
       }
       className={`flex-row items-center gap-4 ${
-        highlighted ? 'bg-surface-container-highest' : 'px-4'
+        highlighted ? 'bg-secondary-container' : 'px-4'
       } ${dense ? 'py-1.5' : 'py-2'}`}
     >
       <View
@@ -105,7 +105,7 @@ export function Row({
           ellipsizeMode="tail"
           className={`text-body-large ${
             highlighted
-              ? 'font-semibold text-on-surface'
+              ? 'font-semibold text-on-secondary-container'
               : 'font-medium text-on-surface'
           }`}
         >
@@ -115,7 +115,11 @@ export function Row({
           <Text
             numberOfLines={1}
             ellipsizeMode="tail"
-            className="mt-0.5 text-body-medium text-on-surface-variant"
+            className={`mt-0.5 text-body-medium ${
+              highlighted
+                ? 'text-on-secondary-container'
+                : 'text-on-surface-variant'
+            }`}
           >
             {subtitle}
           </Text>

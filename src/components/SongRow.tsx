@@ -24,7 +24,9 @@ export function SongRow({
   ...props
 }: SongRowProps) {
   const { colors } = useMaterialTheme();
-  const trailingColor = highlighted ? colors.primary : colors.onSurfaceVariant;
+  const trailingColor = highlighted
+    ? colors.onSecondaryContainer
+    : colors.onSurfaceVariant;
 
   return (
     <Row
@@ -46,7 +48,13 @@ export function SongRow({
               />
             ) : null}
             {durationSeconds != null ? (
-              <Text className="text-label-medium text-on-surface-variant">
+              <Text
+                className={`text-label-medium ${
+                  highlighted
+                    ? 'text-on-secondary-container'
+                    : 'text-on-surface-variant'
+                }`}
+              >
                 {formatDuration(durationSeconds)}
               </Text>
             ) : null}
