@@ -222,9 +222,11 @@ export default function AlbumsTab() {
               <Row
                 dense
                 title={item.release.title}
-                subtitle={`${item.artist} · ${item.songCount} ${
-                  item.songCount === 1 ? 'song' : 'songs'
-                }`}
+                subtitle={`${item.artist} · ${
+                  item.release.releaseYear
+                    ? `${item.release.releaseYear} · `
+                    : ''
+                }${item.songCount} ${item.songCount === 1 ? 'song' : 'songs'}`}
                 artworkUri={item.release.artworkUri}
                 icon={{ ios: 'square.stack', android: 'album', web: 'album' }}
                 iconColor={colors.onSurfaceVariant}

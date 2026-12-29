@@ -218,9 +218,11 @@ export default function ArtistDetailScreen() {
             <Row
               dense
               title={album.release.title}
-              subtitle={`${album.songCount} ${
-                album.songCount === 1 ? 'song' : 'songs'
-              }`}
+              subtitle={`${
+                album.release.releaseYear
+                  ? `${album.release.releaseYear} · `
+                  : ''
+              }${album.songCount} ${album.songCount === 1 ? 'song' : 'songs'}`}
               artworkUri={album.release.artworkUri}
               icon={ALBUM_ICON}
               iconColor={colors.onSurfaceVariant}
