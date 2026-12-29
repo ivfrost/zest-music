@@ -320,6 +320,7 @@ export default function SongsTab() {
             />
             <PlayButton
               variant="circle"
+              tone="flat"
               size={40}
               iconSize={22}
               accessibilityLabel={`Play all, ${visibleSongs.length} songs`}

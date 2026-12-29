@@ -153,6 +153,7 @@ export default function PlaylistDetailScreen() {
           />
           <PlayButton
             variant="circle"
+            tone="flat"
             size={40}
             iconSize={22}
             accessibilityLabel={`Play playlist, ${playlistSongs.length} songs`}

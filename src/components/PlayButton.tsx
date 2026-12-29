@@ -29,7 +29,7 @@ type PlayButtonProps = {
   onPress: () => void;
   accessibilityLabel: string;
   variant?: 'pill' | 'circle';
-  tone?: 'filled' | 'tonal';
+  tone?: 'filled' | 'tonal' | 'flat';
   label?: string;
   isPlaying?: boolean;
   size?: number;
@@ -54,9 +54,17 @@ export function PlayButton({
   const resolvedIconSize =
     iconSize ?? (isCircle ? Math.round(size * 0.45) : 20);
   const backgroundColor =
-    tone === 'tonal' ? colors.primaryContainer : colors.primary;
+    tone === 'flat'
+      ? 'transparent'
+      : tone === 'tonal'
+        ? colors.primaryContainer
+        : colors.primary;
   const contentColor =
-    tone === 'tonal' ? colors.onPrimaryContainer : colors.onPrimary;
+    tone === 'flat'
+      ? colors.primary
+      : tone === 'tonal'
+        ? colors.onPrimaryContainer
+        : colors.onPrimary;
   const radius = isCircle ? size / 2 : 24;
   const hitSlop = isCircle && size < 48 ? (48 - size) / 2 : 0;
   const iconScale = useSharedValue(1);
