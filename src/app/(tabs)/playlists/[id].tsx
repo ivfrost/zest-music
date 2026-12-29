@@ -24,6 +24,7 @@ import {
 } from '@/hooks/usePlaylists';
 import { SEPARATOR_HEIGHT } from '@/hooks/useWholeRowList';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
+import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 
@@ -191,6 +192,7 @@ export default function PlaylistDetailScreen() {
 
         <FlatList
           className="flex-1"
+          {...LIBRARY_LIST_PROPS}
           data={playlistSongs}
           keyExtractor={song => song.id}
           ItemSeparatorComponent={renderSeparator}

@@ -33,6 +33,7 @@ import { setAlbumFilter } from '@/lib/albumFilter';
 import { artistImageUrl } from '@/lib/artistImages';
 import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
+import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
 import { foldForSearch } from '@/lib/search';
 import type { Artist } from '@/types/artists';
 import type { ReleaseSummary } from '@/types/releases';
@@ -336,6 +337,7 @@ export function SearchOverlay({
               {scope === 'songs' ? (
                 <FlatList<Song>
                   key="songs"
+                  {...LIBRARY_LIST_PROPS}
                   data={songResults}
                   keyExtractor={song => song.uri}
                   keyboardShouldPersistTaps="handled"
@@ -474,6 +476,7 @@ export function SearchOverlay({
               ) : scope === 'artists' ? (
                 <FlatList<Artist>
                   key="artists"
+                  {...LIBRARY_LIST_PROPS}
                   data={artistResults}
                   keyExtractor={artist => artist.id}
                   keyboardShouldPersistTaps="handled"
@@ -515,6 +518,7 @@ export function SearchOverlay({
               ) : (
                 <FlatList<ReleaseSummary>
                   key="albums"
+                  {...LIBRARY_LIST_PROPS}
                   data={albumResults}
                   keyExtractor={release => release.id}
                   keyboardShouldPersistTaps="handled"
