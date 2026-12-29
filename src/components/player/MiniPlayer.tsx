@@ -20,7 +20,8 @@ type MiniPlayerProps = {
   hasTrack: boolean;
   durationSeconds: number;
   onToggle: () => void;
-  onSearch: () => void;
+  onNext: () => void;
+  canSkipNext: boolean;
   onExpand?: () => void;
   iconColor: string;
   rippleColor: string;
@@ -83,7 +84,8 @@ export function MiniPlayerContent({
   hasTrack,
   durationSeconds,
   onToggle,
-  onSearch,
+  onNext,
+  canSkipNext,
   onExpand,
   iconColor,
   rippleColor,
@@ -139,17 +141,29 @@ export function MiniPlayerContent({
       ) : (
         <View className="flex-1">{trackLabel}</View>
       )}
-      <View className="ml-1 h-12 w-12 overflow-hidden rounded-md3-full">
+      <View
+        className={`h-12 w-12 overflow-hidden rounded-md3-full ${
+          hasTrack && canSkipNext ? '' : 'opacity-40'
+        }`}
+      >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Search library"
-          onPress={onSearch}
+          accessibilityLabel="Next track"
+          accessibilityState={{
+            disabled: !hasTrack || !canSkipNext || isLoading,
+          }}
+          disabled={!hasTrack || !canSkipNext || isLoading}
+          onPress={onNext}
           className="h-full w-full items-center justify-center"
           android_ripple={{ color: rippleColor, borderless: true }}
         >
           <SymbolView
-            name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-            size={20}
+            name={{
+              ios: 'forward.end.fill',
+              android: 'skip_next',
+              web: 'skip_next',
+            }}
+            size={24}
             tintColor={iconColor}
           />
         </Pressable>

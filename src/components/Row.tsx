@@ -23,6 +23,7 @@ type RowProps = {
   showChevron?: boolean;
   onLayout?: ComponentProps<typeof Pressable>['onLayout'];
   dense?: boolean;
+  highlighted?: boolean;
 };
 
 export function Row({
@@ -38,6 +39,7 @@ export function Row({
   showChevron = false,
   onLayout,
   dense = false,
+  highlighted = false,
 }: RowProps) {
   return (
     <Pressable
@@ -48,7 +50,9 @@ export function Row({
       onLongPress={onLongPress}
       android_ripple={{ color: rippleColor }}
       style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-      className={`flex-row items-center gap-4 px-4 ${dense ? 'py-1.5' : 'py-2'}`}
+      className={`flex-row items-center gap-4 px-4 ${
+        dense ? 'py-1.5' : 'py-2'
+      } ${highlighted ? 'bg-surface-container-high' : ''}`}
     >
       <View
         className={`overflow-hidden rounded-md3-sm bg-surface-variant ${

@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import {
   createQueueFromSongList,
@@ -8,6 +8,7 @@ import {
 } from '@/audio/trackHelpers';
 import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
+import { LocatePlayingButton } from '@/components/LocatePlayingButton';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
@@ -15,6 +16,7 @@ import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { removeSongFromPlaylist } from '@/db/library';
 import { useAudioActions } from '@/hooks/useAudio';
+import { useFocusHighlight } from '@/hooks/useFocusHighlight';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import {
@@ -54,6 +56,9 @@ export default function PlaylistDetailScreen() {
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
+  const listRef = useRef<FlatList<Song>>(null);
+  const scrollRetryRef = useRef(0);
+  const { highlightedUri, highlight } = useFocusHighlight();
 
   const playlist =
     playlists.find(candidate => candidate.id === playlistId) ?? null;
@@ -71,6 +76,43 @@ export default function PlaylistDetailScreen() {
   );
 
   const hasSongs = playlistSongs.length > 0;
+  const playlistUris = useMemo(
+    () => playlistSongs.map(song => song.uri),
+    [playlistSongs],
+  );
+
+  const scrollToIndexCentered = (index: number) => {
+    scrollRetryRef.current = 0;
+    listRef.current?.scrollToIndex({
+      index,
+      viewPosition: 0.5,
+      animated: true,
+    });
+  };
+
+  const handleScrollToIndexFailed = (info: {
+    averageItemLength: number;
+    index: number;
+  }) => {
+    if (scrollRetryRef.current >= 1) return;
+    scrollRetryRef.current += 1;
+    listRef.current?.scrollToOffset({
+      offset: info.averageItemLength * info.index,
+      animated: false,
+    });
+    setTimeout(() => {
+      listRef.current?.scrollToIndex({
+        index: info.index,
+        viewPosition: 0.5,
+        animated: true,
+      });
+    }, 100);
+  };
+
+  const focusPlayingSong = (index: number, uri: string) => {
+    scrollToIndexCentered(index);
+    highlight(uri);
+  };
 
   const playFirst = (shuffle: boolean) => {
     const firstSong = playlistSongs[0];
@@ -144,6 +186,7 @@ export default function PlaylistDetailScreen() {
           <Text className="flex-1 text-body-medium text-on-surface-variant">
             {songLabel(playlistSongs.length)}
           </Text>
+          <LocatePlayingButton uris={playlistUris} onFocus={focusPlayingSong} />
           <View className="overflow-hidden rounded-md3-full">
             <Pressable
               accessibilityRole="button"
@@ -191,10 +234,13 @@ export default function PlaylistDetailScreen() {
         </View>
 
         <FlatList
+          ref={listRef}
           className="flex-1"
           {...LIBRARY_LIST_PROPS}
           data={playlistSongs}
           keyExtractor={song => song.id}
+          extraData={highlightedUri ?? ''}
+          onScrollToIndexFailed={handleScrollToIndexFailed}
           ItemSeparatorComponent={renderSeparator}
           contentContainerStyle={{ paddingBottom: spacing.sm }}
           ListEmptyComponent={
@@ -223,6 +269,7 @@ export default function PlaylistDetailScreen() {
                 subtitle={subtitle}
                 artworkUri={release?.artworkUri ?? null}
                 durationSeconds={song.duration}
+                highlighted={highlightedUri === song.uri}
                 iconColor={colors.onSurfaceVariant}
                 rippleColor={rippleColor}
                 onPress={() =>

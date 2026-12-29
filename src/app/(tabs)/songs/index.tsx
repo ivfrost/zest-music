@@ -22,14 +22,16 @@ import {
   SORT_ICON,
 } from '@/components/FilterDropdown';
 import { ListCard } from '@/components/ListCard';
+import { LocatePlayingButton } from '@/components/LocatePlayingButton';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
+import { SearchButton } from '@/components/SearchButton';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
-import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useAudioActions } from '@/hooks/useAudio';
+import { useFocusHighlight } from '@/hooks/useFocusHighlight';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
@@ -122,6 +124,9 @@ export default function SongsTab() {
   const listRef = useRef<FlatList<Song>>(null);
   const offsetsRef = useRef<Record<string, number>>({});
   const pendingOffsetRef = useRef<number | null>(null);
+  const pendingFocusUriRef = useRef<string | null>(null);
+  const scrollRetryRef = useRef(0);
+  const { highlightedUri, highlight } = useFocusHighlight();
   const listKey = albumId ?? mode;
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -206,6 +211,63 @@ export default function SongsTab() {
     return keyed.map(entry => entry.song);
   }, [albumId, songs, lists, mode, sort, artistNameById]);
 
+  const visibleUris = useMemo(
+    () => visibleSongs.map(song => song.uri),
+    [visibleSongs],
+  );
+
+  const scrollToIndexCentered = (index: number) => {
+    scrollRetryRef.current = 0;
+    listRef.current?.scrollToIndex({
+      index,
+      viewPosition: 0.5,
+      animated: true,
+    });
+  };
+
+  const handleScrollToIndexFailed = (info: {
+    averageItemLength: number;
+    index: number;
+  }) => {
+    if (scrollRetryRef.current >= 1) return;
+    scrollRetryRef.current += 1;
+    listRef.current?.scrollToOffset({
+      offset: info.averageItemLength * info.index,
+      animated: false,
+    });
+    setTimeout(() => {
+      listRef.current?.scrollToIndex({
+        index: info.index,
+        viewPosition: 0.5,
+        animated: true,
+      });
+    }, 100);
+  };
+
+  const focusPlayingSong = (index: number, uri: string) => {
+    if (index >= 0) {
+      scrollToIndexCentered(index);
+      highlight(uri);
+      return;
+    }
+    pendingFocusUriRef.current = uri;
+    if (albumId !== null) setAlbumFilter(null);
+    if (mode !== 'all') setMode('all');
+  };
+
+  useEffect(() => {
+    const pending = pendingFocusUriRef.current;
+    if (!pending) return;
+    const index = visibleSongs.findIndex(song => song.uri === pending);
+    if (index < 0) return;
+    pendingFocusUriRef.current = null;
+    const frame = requestAnimationFrame(() => {
+      scrollToIndexCentered(index);
+      highlight(pending);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visibleSongs, highlight]);
+
   const countLabel =
     albumId === null && mode !== 'all'
       ? `${MODE_LABELS[mode]} · ${visibleSongs.length} songs`
@@ -276,7 +338,12 @@ export default function SongsTab() {
             </Text>
             <View className="flex-1" />
             {albumChip}
-            <TabMenuButton />
+            <LocatePlayingButton
+              uris={visibleUris}
+              onFocus={focusPlayingSong}
+              keepWhenMissing
+            />
+            <SearchButton />
           </View>
         }
         label={countLabel}
@@ -376,7 +443,8 @@ export default function SongsTab() {
             onScroll={handleScroll}
             scrollEventThrottle={16}
             onContentSizeChange={restoreOffset}
-            extraData={`${mode}|${sort}|${albumId ?? ''}`}
+            onScrollToIndexFailed={handleScrollToIndexFailed}
+            extraData={`${mode}|${sort}|${albumId ?? ''}|${highlightedUri ?? ''}`}
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
@@ -402,6 +470,7 @@ export default function SongsTab() {
                   subtitle={subtitle}
                   artworkUri={release?.artworkUri ?? null}
                   durationSeconds={song.duration}
+                  highlighted={highlightedUri === song.uri}
                   iconColor={colors.onSurfaceVariant}
                   rippleColor={rippleColor}
                   onPress={() =>

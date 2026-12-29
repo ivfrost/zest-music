@@ -33,7 +33,6 @@ import { radius } from '@/theme';
 type PlayerLayerProps = {
   layoutHeight: number;
   isTabBarHidden: boolean;
-  onOpenSearch: () => void;
   onAddToPlaylist: (songId: string) => void;
   onSnackbar: (text: string) => void;
 };
@@ -46,7 +45,6 @@ type PlayerLayerProps = {
 export function PlayerLayer({
   layoutHeight,
   isTabBarHidden,
-  onOpenSearch,
   onAddToPlaylist,
   onSnackbar,
 }: PlayerLayerProps) {
@@ -121,6 +119,10 @@ export function PlayerLayer({
   }, [currentSong, releaseById, removedNowPlaying]);
   const playingArtworkUri = removedNowPlaying?.artworkUri ?? currentArtworkUri;
   const hasTrack = Boolean(currentUri || removedNowPlaying);
+  const canSkipNext =
+    hasTrack &&
+    queueIndex >= 0 &&
+    (queueIndex < queueUris.length - 1 || repeatMode === 'all');
   const queueTracks = useMemo(() => {
     if (queueUris.length === 0) return [];
     const songByUri = new Map(songs.map(song => [song.uri, song]));
@@ -316,7 +318,8 @@ export function PlayerLayer({
           hasTrack={hasTrack}
           durationSeconds={durationSeconds}
           onToggle={togglePlayback}
-          onSearch={onOpenSearch}
+          onNext={playNext}
+          canSkipNext={canSkipNext}
           onExpand={() => {
             expandedProgress.value = withTiming(1, { duration: 240 });
             setIsPlayerExpanded(true);
@@ -378,13 +381,18 @@ export function PlayerLayer({
 }
 
 /** iOS accessory player; subscribes to audio state on its own. */
-export function MiniPlayerAccessory({
-  onOpenSearch,
-}: {
-  onOpenSearch: () => void;
-}) {
-  const { currentUri, isPlaying, isLoading, durationSeconds, togglePlayback } =
-    useAudio();
+export function MiniPlayerAccessory() {
+  const {
+    currentUri,
+    isPlaying,
+    isLoading,
+    durationSeconds,
+    repeatMode,
+    queueUris,
+    queueIndex,
+    togglePlayback,
+    playNext,
+  } = useAudio();
   const { songs, artistNameById, releaseById, removedNowPlaying } =
     useMusicLocations();
   const { colors, rippleColor } = useMaterialTheme();
@@ -399,6 +407,10 @@ export function MiniPlayerAccessory({
     : null;
   const playingArtworkUri = removedNowPlaying?.artworkUri ?? currentArtworkUri;
   const hasTrack = Boolean(currentUri || removedNowPlaying);
+  const canSkipNext =
+    hasTrack &&
+    queueIndex >= 0 &&
+    (queueIndex < queueUris.length - 1 || repeatMode === 'all');
 
   return (
     <MiniPlayer
@@ -410,7 +422,8 @@ export function MiniPlayerAccessory({
       hasTrack={hasTrack}
       durationSeconds={durationSeconds}
       onToggle={togglePlayback}
-      onSearch={onOpenSearch}
+      onNext={playNext}
+      canSkipNext={canSkipNext}
       iconColor={colors.onSurface}
       rippleColor={rippleColor}
     />

@@ -28,6 +28,7 @@ import { useArtistImages } from '@/hooks/useArtistImages';
 import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { type PlaylistSummary, usePlaylists } from '@/hooks/usePlaylists';
 import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { artistImageUrl } from '@/lib/artistImages';
@@ -39,18 +40,20 @@ import type { Artist } from '@/types/artists';
 import type { ReleaseSummary } from '@/types/releases';
 import type { Song } from '@/types/songs';
 
-type SearchScope = 'songs' | 'artists' | 'albums';
+type SearchScope = 'songs' | 'artists' | 'albums' | 'playlists';
 
 const SCOPES: { value: SearchScope; label: string }[] = [
   { value: 'artists', label: 'Artists' },
   { value: 'songs', label: 'Songs' },
   { value: 'albums', label: 'Albums' },
+  { value: 'playlists', label: 'Playlists' },
 ];
 
 const SCOPE_SWITCH_ORDER: readonly SearchScope[] = [
   'songs',
   'artists',
   'albums',
+  'playlists',
 ];
 
 const SCOPE_META: Record<
@@ -68,6 +71,14 @@ const SCOPE_META: Record<
   albums: {
     label: 'Albums',
     icon: { ios: 'square.stack', android: 'album', web: 'album' },
+  },
+  playlists: {
+    label: 'Playlists',
+    icon: {
+      ios: 'music.note.list',
+      android: 'queue_music',
+      web: 'queue_music',
+    },
   },
 };
 
@@ -92,6 +103,7 @@ export function SearchOverlay({
 }: SearchOverlayProps) {
   const { songs, artists, releases, releaseById, artistNameById } =
     useMusicLocations();
+  const playlists = usePlaylists();
   const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
@@ -203,6 +215,20 @@ export function SearchOverlay({
       .map(entry => entry.release);
   }, [releases, normalized, albumPlayCounts]);
 
+  const playlistResults = useMemo(() => {
+    if (!normalized) return [];
+    return playlists
+      .flatMap(playlist => {
+        const score = scoreSearchMatch(
+          normalized,
+          foldForSearch(playlist.title),
+        );
+        return score === null ? [] : [{ playlist, score }];
+      })
+      .sort((a, b) => a.score - b.score)
+      .map(entry => entry.playlist);
+  }, [playlists, normalized]);
+
   const { preferences } = usePreferences();
   const [visibleArtistIds, setVisibleArtistIds] = useState<ReadonlySet<string>>(
     new Set(),
@@ -264,12 +290,13 @@ export function SearchOverlay({
   const emptyTitle = normalized ? 'No results' : 'Search your library';
   const emptyDescription = normalized
     ? `Nothing matches “${query.trim()}”`
-    : 'Find songs, artists and albums';
+    : 'Find songs, artists, albums and playlists';
 
   const scopeCounts: Record<SearchScope, number> = {
     songs: songResults.length,
     artists: artistResults.length,
     albums: albumResults.length,
+    playlists: playlistResults.length,
   };
   const otherScopes = SCOPE_SWITCH_ORDER.filter(
     candidate => candidate !== scope && scopeCounts[candidate] > 0,
@@ -612,7 +639,7 @@ export function SearchOverlay({
                     );
                   }}
                 />
-              ) : (
+              ) : scope === 'albums' ? (
                 <FlatList<ReleaseSummary>
                   key="albums"
                   {...LIBRARY_LIST_PROPS}
@@ -647,6 +674,49 @@ export function SearchOverlay({
                           setAlbumFilter(release.id);
                           router.navigate('/songs');
                         })
+                      }
+                    />
+                  )}
+                />
+              ) : (
+                <FlatList<PlaylistSummary>
+                  key="playlists"
+                  {...LIBRARY_LIST_PROPS}
+                  data={playlistResults}
+                  keyExtractor={playlist => playlist.id}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerClassName="py-2"
+                  ItemSeparatorComponent={renderSeparator}
+                  ListEmptyComponent={
+                    <EmptyState
+                      title={emptyTitle}
+                      description={emptyDescription}
+                      icon={SEARCH_ICON}
+                      action={scopeSwitchAction}
+                    />
+                  }
+                  renderItem={({ item: playlist }) => (
+                    <Row
+                      dense
+                      title={playlist.title}
+                      subtitle={`${playlist.songCount} ${
+                        playlist.songCount === 1 ? 'song' : 'songs'
+                      }`}
+                      icon={{
+                        ios: 'music.note.list',
+                        android: 'queue_music',
+                        web: 'queue_music',
+                      }}
+                      iconColor={colors.onSurfaceVariant}
+                      rippleColor={rippleColor}
+                      showChevron
+                      onPress={() =>
+                        closeAnd(() =>
+                          router.push({
+                            pathname: '/playlists/[id]',
+                            params: { id: playlist.id },
+                          } as never),
+                        )
                       }
                     />
                   )}
