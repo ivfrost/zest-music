@@ -1,5 +1,6 @@
 import {
   createContext,
+  memo,
   type PropsWithChildren,
   useCallback,
   useEffect,
@@ -143,7 +144,7 @@ function shuffledCopy(items: readonly string[]): string[] {
 }
 
 /** Native Audio element output, routed through the engine's equalizer. */
-function StreamingAudio({
+const StreamingAudio = memo(function StreamingAudio({
   onEnded,
   onPlaybackError,
 }: {
@@ -192,6 +193,18 @@ function StreamingAudio({
     audioEngine.handleLoaded(handleRef.current);
   }, []);
 
+  const handlePlay = useCallback(() => audioEngine.handlePlayState(true), []);
+  const handlePause = useCallback(() => audioEngine.handlePlayState(false), []);
+  const handleWaiting = useCallback(() => audioEngine.handleLoading(true), []);
+  const handlePlaying = useCallback(() => audioEngine.handleLoading(false), []);
+  const handleError = useCallback(
+    (error: Error) => {
+      audioEngine.handleError(error);
+      onPlaybackError();
+    },
+    [onPlaybackError],
+  );
+
   if (!source) return null;
 
   return (
@@ -201,19 +214,16 @@ function StreamingAudio({
       source={source}
       context={audioEngine.audioContext}
       onLoad={handleLoaded}
-      onPlay={() => audioEngine.handlePlayState(true)}
-      onPause={() => audioEngine.handlePlayState(false)}
+      onPlay={handlePlay}
+      onPause={handlePause}
       onEnded={onEnded}
       onPositionChange={audioEngine.handlePositionChange}
-      onWaiting={() => audioEngine.handleLoading(true)}
-      onPlaying={() => audioEngine.handleLoading(false)}
-      onError={error => {
-        audioEngine.handleError(error);
-        onPlaybackError();
-      }}
+      onWaiting={handleWaiting}
+      onPlaying={handlePlaying}
+      onError={handleError}
     />
   );
-}
+});
 
 export function AudioProvider({ children }: PropsWithChildren) {
   const { preferences } = usePreferences();
@@ -452,6 +462,13 @@ export function AudioProvider({ children }: PropsWithChildren) {
     },
     [commitQueue, playFromIndex, prefetchUpcoming, reportPlaybackError],
   );
+
+  const handleStreamingError = useCallback(() => {
+    reportPlaybackError(
+      null,
+      'Playback stopped because the file could not be read.',
+    );
+  }, [reportPlaybackError]);
 
   const handleTrackEnded = useCallback(() => {
     if (!audioEngine.handleEnded()) return;
@@ -940,12 +957,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
         <AudioProgressContext.Provider value={progressValue}>
           <StreamingAudio
             onEnded={handleTrackEnded}
-            onPlaybackError={() =>
-              reportPlaybackError(
-                null,
-                'Playback stopped because the file could not be read.',
-              )
-            }
+            onPlaybackError={handleStreamingError}
           />
           {children}
         </AudioProgressContext.Provider>

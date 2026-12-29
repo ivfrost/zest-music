@@ -142,6 +142,38 @@ function SeekBar({
       ? Math.min(1, Math.max(0, positionSeconds / durationSeconds))
       : 0;
   const displayedFraction = draftFraction ?? progress;
+  // Position ticks arrive about four times a second. Animate between them on
+  // the UI thread so the bar creeps continuously instead of jumping, and use
+  // the same value for scrubbing so the thumb tracks the finger live.
+  const animatedFraction = useSharedValue(displayedFraction);
+  const lastTickAt = useRef(0);
+  useEffect(() => {
+    if (draftFraction !== null) {
+      animatedFraction.value = draftFraction;
+      lastTickAt.current = 0;
+      return;
+    }
+    const now = Date.now();
+    const elapsed = lastTickAt.current ? now - lastTickAt.current : 500;
+    lastTickAt.current = now;
+
+    if (progress < animatedFraction.value) {
+      // A new track or a backwards seek: rewind immediately.
+      animatedFraction.value = progress;
+      return;
+    }
+
+    animatedFraction.value = withTiming(progress, {
+      duration: Math.min(1000, Math.max(250, elapsed)),
+      easing: Easing.linear,
+    });
+  }, [animatedFraction, draftFraction, progress]);
+  const fillAnimatedStyle = useAnimatedStyle(() => ({
+    width: `${animatedFraction.value * 100}%`,
+  }));
+  const thumbAnimatedStyle = useAnimatedStyle(() => ({
+    left: `${animatedFraction.value * 100}%`,
+  }));
   const fineSpanSeconds = Math.min(FINE_WINDOW_SECONDS, durationSeconds);
   const fineSpanRef = useRef(fineSpanSeconds);
   fineSpanRef.current = fineSpanSeconds;
@@ -375,25 +407,24 @@ function SeekBar({
             backgroundColor: colors.surfaceContainerHigh,
           }}
         >
-          <View
+          <Animated.View
             className="h-full rounded-md3-full"
-            style={{
-              width: `${displayedFraction * 100}%`,
-              backgroundColor: colors.primary,
-            }}
+            style={[{ backgroundColor: colors.primary }, fillAnimatedStyle]}
           />
         </View>
-        <View
+        <Animated.View
           pointerEvents="none"
           className="absolute h-3.5 w-3.5 rounded-md3-full"
-          style={{
-            top: '50%',
-            left: `${displayedFraction * 100}%`,
-            transform: [{ translateY: -6 }],
-            marginLeft: -7,
-            backgroundColor: colors.primary,
-            opacity: durationSeconds > 0 ? 1 : 0,
-          }}
+          style={[
+            {
+              top: '50%',
+              transform: [{ translateY: -6 }],
+              marginLeft: -7,
+              backgroundColor: colors.primary,
+              opacity: durationSeconds > 0 ? 1 : 0,
+            },
+            thumbAnimatedStyle,
+          ]}
         />
         {fineScrubbing ? (
           <View
