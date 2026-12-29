@@ -77,3 +77,76 @@ export function foldForSearch(text: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+/** Keeps edits under 25% of the word so short queries stay unambiguous. */
+function maxEditsForLength(length: number): number {
+  if (length <= 4) return 0;
+  if (length <= 8) return 1;
+  return 2;
+}
+
+/** Optimal string alignment distance (transposition = 1), or null above `max`. */
+function boundedEditDistance(a: string, b: string, max: number): number | null {
+  if (a === b) return 0;
+  if (max === 0 || Math.abs(a.length - b.length) > max) return null;
+
+  let prevPrev: number[] | null = null;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+
+  for (let i = 1; i <= a.length; i++) {
+    const curr = new Array<number>(b.length + 1);
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let value = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      if (
+        prevPrev &&
+        i > 1 &&
+        j > 1 &&
+        a[i - 1] === b[j - 2] &&
+        a[i - 2] === b[j - 1]
+      ) {
+        value = Math.min(value, prevPrev[j - 2] + 1);
+      }
+      curr[j] = value;
+    }
+    prevPrev = prev;
+    prev = curr;
+  }
+
+  return prev[b.length] <= max ? prev[b.length] : null;
+}
+
+/**
+ * Scores a match against folded strings: lower is better, `null` is no match.
+ * Exact, prefix and substring hits rank above word-level fuzzy matches.
+ */
+export function scoreSearchMatch(
+  foldedQuery: string,
+  foldedTarget: string,
+): number | null {
+  if (!foldedQuery) return null;
+  if (foldedTarget === foldedQuery) return 0;
+  if (foldedTarget.startsWith(foldedQuery)) return 1;
+  if (foldedTarget.includes(foldedQuery)) return 2;
+
+  const queryWords = foldedQuery.split(' ').filter(Boolean);
+  const targetWords = foldedTarget.split(' ').filter(Boolean);
+  if (queryWords.length === 0 || targetWords.length === 0) return null;
+
+  let totalDistance = 0;
+  for (const queryWord of queryWords) {
+    const maxEdits = maxEditsForLength(queryWord.length);
+    let best: number | null = null;
+    for (const targetWord of targetWords) {
+      const distance = boundedEditDistance(queryWord, targetWord, maxEdits);
+      if (distance === null) continue;
+      if (best === null || distance < best) best = distance;
+      if (best === 0) break;
+    }
+    if (best === null) return null;
+    totalDistance += best;
+  }
+
+  return 3 + totalDistance;
+}

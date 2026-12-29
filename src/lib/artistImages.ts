@@ -1,8 +1,8 @@
-import { Directory, File, Paths } from 'expo-file-system';
 import { USER_AGENT } from '@/lib/http';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import type { Artist } from '@/types/artists';
 import type { ArtistImageSource } from '@/types/preferences';
+import { Directory, File, Paths } from 'expo-file-system';
 
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const MUSICBRAINZ_API = 'https://musicbrainz.org/ws/2';

@@ -1,7 +1,9 @@
+import { usePreferences } from '@/hooks/usePreferences';
+import type { RepeatMode } from '@/types/playback';
 import {
+  type PropsWithChildren,
   createContext,
   memo,
-  type PropsWithChildren,
   useCallback,
   useEffect,
   useMemo,
@@ -15,8 +17,6 @@ import {
   type AudioTagHandle,
   getAudioDuration,
 } from 'react-native-audio-api';
-import { usePreferences } from '@/hooks/usePreferences';
-import type { RepeatMode } from '@/types/playback';
 import { maintainAudioCache } from './audioCache';
 import { audioEngine } from './audioEngine';
 import {

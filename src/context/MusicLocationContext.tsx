@@ -1,16 +1,3 @@
-import { drizzle } from 'drizzle-orm/expo-sqlite';
-import { Directory, type File } from 'expo-file-system';
-import { useSQLiteContext } from 'expo-sqlite';
-import {
-  createContext,
-  type PropsWithChildren,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { audioEngine } from '@/audio/audioEngine';
 import {
   deleteSongsBatch,
@@ -22,11 +9,11 @@ import {
   readLibrary,
   readReferencedArtworkUris,
 } from '@/db/library';
-import { indexAudioFiles, type LibraryAudioFile } from '@/lib/musicIndexer';
 import {
   loadLibrarySnapshot,
   saveLibrarySnapshot,
 } from '@/lib/librarySnapshot';
+import { type LibraryAudioFile, indexAudioFiles } from '@/lib/musicIndexer';
 import {
   addMusicLocation,
   loadMusicLocations,
@@ -42,17 +29,30 @@ import {
   pruneCoverFiles,
   supportedAudioExtensions,
 } from '@/lib/musicScan';
+import { STORAGE_KEYS, storage } from '@/lib/storage';
+import type { Artist } from '@/types/artists';
+import type { MusicLocation } from '@/types/musicLocation';
+import type { ReleaseSummary } from '@/types/releases';
+import type { Song } from '@/types/songs';
+import { drizzle } from 'drizzle-orm/expo-sqlite';
+import { Directory, type File } from 'expo-file-system';
+import { useSQLiteContext } from 'expo-sqlite';
+import {
+  type PropsWithChildren,
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { clearAudioTagsArtworkCache } from '../../modules/audio-tags';
 import {
   type MediaStoreWatch,
   scanAudioDirectory,
   startMediaStoreWatch,
 } from '../../modules/library-scan';
-import { STORAGE_KEYS, storage } from '@/lib/storage';
-import type { Artist } from '@/types/artists';
-import type { MusicLocation } from '@/types/musicLocation';
-import type { ReleaseSummary } from '@/types/releases';
-import type { Song } from '@/types/songs';
 
 const PURGE_BATCH_SIZE = 200;
 const INDEX_BATCH_SIZE = 25;

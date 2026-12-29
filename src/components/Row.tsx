@@ -28,6 +28,7 @@ type RowProps = {
   onLayout?: ComponentProps<typeof PressableScale>['onLayout'];
   dense?: boolean;
   highlighted?: boolean;
+  focused?: boolean;
 };
 
 export function Row({
@@ -44,6 +45,7 @@ export function Row({
   onLayout,
   dense = false,
   highlighted = false,
+  focused = false,
 }: RowProps) {
   return (
     <PressableScale
@@ -74,6 +76,8 @@ export function Row({
       }
       className={`flex-row items-center gap-4 ${
         highlighted ? 'bg-secondary-container' : 'px-4'
+      } ${
+        focused && !highlighted ? 'bg-surface-container-high' : ''
       } ${dense ? 'py-1.5' : 'py-2'}`}
     >
       <View

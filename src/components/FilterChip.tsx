@@ -73,7 +73,7 @@ export function FilterChip({
     <GestureDetector gesture={swipe}>
       <Animated.View
         style={[{ backgroundColor }, animatedStyle]}
-        className="max-w-[58%] flex-row items-center gap-1 overflow-hidden rounded-md3-full py-2 pl-4 pr-1"
+        className="max-w-[58%] shrink flex-row items-center gap-1 overflow-hidden rounded-md3-full py-2 pl-4 pr-1"
       >
         <Text
           numberOfLines={1}

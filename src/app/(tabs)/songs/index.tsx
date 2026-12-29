@@ -30,11 +30,14 @@ import { SongRow } from '@/components/SongRow';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useFocusHighlight } from '@/hooks/useFocusHighlight';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
 import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import { clearLocateSongRequest, useLocateSongRequest } from '@/lib/locateSong';
 import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
@@ -84,7 +87,10 @@ export default function SongsTab() {
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [mode, setMode] = useState<Mode>('all');
   const [sort, setSort] = useState<Sort>('artistAsc');
+  const { preferences } = usePreferences();
   const albumId = useAlbumFilter();
+  const showLastPlayed =
+    preferences.showLastPlayedTime && albumId === null && mode === 'recent';
   // Session plays layered over the persisted counters. A–Z lists do not show
   // counts, so they skip re-rendering when a track starts playing.
   const played = usePlayStats(albumId === null && mode !== 'all');
@@ -122,6 +128,10 @@ export default function SongsTab() {
   const listRef = useRef<FlatList<Song>>(null);
   const offsetsRef = useRef<Record<string, number>>({});
   const pendingOffsetRef = useRef<number | null>(null);
+  const pendingFocusUriRef = useRef<string | null>(null);
+  const scrollRetryRef = useRef(0);
+  const { highlightedUri, highlight } = useFocusHighlight();
+  const locateRequest = useLocateSongRequest();
   const listKey = albumId ?? mode;
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -205,6 +215,77 @@ export default function SongsTab() {
     );
     return keyed.map(entry => entry.song);
   }, [albumId, songs, lists, mode, sort, artistNameById]);
+
+  const scrollToIndexCentered = (index: number) => {
+    scrollRetryRef.current = 0;
+    listRef.current?.scrollToIndex({
+      index,
+      viewPosition: 0.5,
+      animated: true,
+    });
+  };
+
+  const handleScrollToIndexFailed = (info: {
+    averageItemLength: number;
+    index: number;
+  }) => {
+    if (scrollRetryRef.current >= 1) return;
+    scrollRetryRef.current += 1;
+    listRef.current?.scrollToOffset({
+      offset: info.averageItemLength * info.index,
+      animated: false,
+    });
+    setTimeout(() => {
+      listRef.current?.scrollToIndex({
+        index: info.index,
+        viewPosition: 0.5,
+        animated: true,
+      });
+    }, 100);
+  };
+
+  const locatePlayingSong = (uri: string) => {
+    const index = visibleSongs.findIndex(song => song.uri === uri);
+    if (index >= 0) {
+      scrollToIndexCentered(index);
+      highlight(uri);
+      return;
+    }
+    pendingFocusUriRef.current = uri;
+    if (albumId !== null) setAlbumFilter(null);
+    if (mode !== 'all') setMode('all');
+  };
+
+  useEffect(() => {
+    const pending = pendingFocusUriRef.current;
+    if (!pending) return;
+    const index = visibleSongs.findIndex(song => song.uri === pending);
+    if (index < 0) return;
+    pendingFocusUriRef.current = null;
+    const frame = requestAnimationFrame(() => {
+      scrollToIndexCentered(index);
+      highlight(pending);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visibleSongs, highlight]);
+
+  useEffect(() => {
+    if (!locateRequest) return;
+    const { id, uri } = locateRequest;
+    const index = visibleSongs.findIndex(song => song.uri === uri);
+    if (index >= 0) {
+      const frame = requestAnimationFrame(() => {
+        scrollToIndexCentered(index);
+        highlight(uri);
+        clearLocateSongRequest(id);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    clearLocateSongRequest(id);
+    pendingFocusUriRef.current = uri;
+    if (albumId !== null) setAlbumFilter(null);
+    if (mode !== 'all') setMode('all');
+  }, [locateRequest, visibleSongs, albumId, mode, highlight]);
 
   const countLabel =
     albumId === null && mode !== 'all'
@@ -335,7 +416,8 @@ export default function SongsTab() {
             onScroll={handleScroll}
             scrollEventThrottle={16}
             onContentSizeChange={restoreOffset}
-            extraData={`${currentUri}|${mode}|${sort}|${albumId ?? ''}`}
+            onScrollToIndexFailed={handleScrollToIndexFailed}
+            extraData={`${currentUri}|${mode}|${sort}|${albumId ?? ''}|${showLastPlayed}|${highlightedUri ?? ''}`}
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
@@ -353,6 +435,9 @@ export default function SongsTab() {
               const subtitle = [artistNames || 'Unknown Artist', albumTitle]
                 .filter(Boolean)
                 .join(' · ');
+              const lastPlayedAt = showLastPlayed
+                ? (played.lastPlayedAt[song.uri] ?? song.lastPlayedAt ?? null)
+                : null;
               const isCurrent = currentUri === song.uri;
               const nextIsCurrent =
                 currentUri != null &&
@@ -367,7 +452,9 @@ export default function SongsTab() {
                     subtitle={subtitle}
                     artworkUri={release?.artworkUri ?? null}
                     durationSeconds={song.duration}
+                    lastPlayedAt={lastPlayedAt}
                     highlighted={isCurrent}
+                    focused={highlightedUri === song.uri}
                     iconColor={colors.onSurfaceVariant}
                     rippleColor={rippleColor}
                     onPress={() =>

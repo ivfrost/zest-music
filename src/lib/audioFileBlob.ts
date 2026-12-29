@@ -1,4 +1,4 @@
-import { File, FileMode } from 'expo-file-system';
+import { type File, FileMode } from 'expo-file-system';
 
 /**
  * Minimal `Blob` view over an Expo `File` that reads byte ranges on demand:

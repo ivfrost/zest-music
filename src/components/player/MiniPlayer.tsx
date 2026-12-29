@@ -24,8 +24,11 @@ type MiniPlayerProps = {
   hasTrack: boolean;
   durationSeconds: number;
   onToggle: () => void;
+  onNext: () => void;
+  canSkipNext: boolean;
   onSearch: () => void;
   onExpand?: () => void;
+  onLocate?: () => void;
   iconColor: string;
   rippleColor: string;
 };
@@ -88,8 +91,11 @@ export function MiniPlayerContent({
   hasTrack,
   durationSeconds,
   onToggle,
+  onNext,
+  canSkipNext,
   onSearch,
   onExpand,
+  onLocate,
   iconColor,
   rippleColor,
 }: MiniPlayerProps) {
@@ -131,13 +137,23 @@ export function MiniPlayerContent({
 
   return (
     <View className="flex-1 flex-row items-center px-4">
-      {onExpand && hasTrack ? (
+      {hasTrack && (onExpand || onLocate) ? (
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel={`Expand player: ${title} by ${artist}`}
+          accessibilityLabel={
+            onExpand
+              ? `Expand player: ${title} by ${artist}`
+              : `${title} by ${artist}`
+          }
+          accessibilityHint={
+            onLocate ? 'Long press to locate in Songs' : undefined
+          }
           onPress={onExpand}
+          onLongPress={onLocate}
           className="flex-1"
-          android_ripple={{ color: rippleColor }}
+          android_ripple={
+            onExpand ? { color: rippleColor, borderless: false } : undefined
+          }
           pressedScale={PRESS_SCALE_ROW}
         >
           {trackLabel}
@@ -160,6 +176,18 @@ export function MiniPlayerContent({
         disabled={!hasTrack || isLoading}
         onPress={onToggle}
         accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
+      />
+      <IconButton
+        icon={{
+          ios: 'forward.end.fill',
+          android: 'skip_next',
+          web: 'skip_next',
+        }}
+        accessibilityLabel="Next track"
+        disabled={!hasTrack || !canSkipNext || isLoading}
+        onPress={onNext}
+        size={40}
+        iconSize={22}
       />
       {hasTrack ? <PlaybackProgress durationSeconds={durationSeconds} /> : null}
     </View>

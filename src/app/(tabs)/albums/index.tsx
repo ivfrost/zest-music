@@ -4,6 +4,7 @@ import {
   FilterDropdown,
   SORT_ICON,
 } from '@/components/FilterDropdown';
+import { LastPlayedLabel } from '@/components/LastPlayedLabel';
 import { ListCard } from '@/components/ListCard';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
@@ -11,6 +12,7 @@ import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
 import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
@@ -60,6 +62,8 @@ export default function AlbumsTab() {
   const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [mode, setMode] = useState<Mode>('all');
   const [isDescending, setIsDescending] = useState(false);
+  const { preferences } = usePreferences();
+  const showLastPlayed = preferences.showLastPlayedTime && mode === 'recent';
   const played = usePlayStats(mode !== 'all');
 
   const lists = useMemo(() => {
@@ -203,7 +207,7 @@ export default function AlbumsTab() {
             onScroll={handleScroll}
             scrollEventThrottle={16}
             onContentSizeChange={restoreOffset}
-            extraData={mode}
+            extraData={`${mode}|${showLastPlayed}`}
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
@@ -224,6 +228,11 @@ export default function AlbumsTab() {
                 icon={{ ios: 'square.stack', android: 'album', web: 'album' }}
                 iconColor={colors.onSurfaceVariant}
                 rippleColor={rippleColor}
+                trailing={
+                  showLastPlayed ? (
+                    <LastPlayedLabel timestamp={item.lastPlayedAt} />
+                  ) : undefined
+                }
                 showChevron
                 onPress={() => {
                   setAlbumFilter(item.release.id);

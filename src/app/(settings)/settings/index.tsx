@@ -165,6 +165,38 @@ export default function SettingsScreen() {
               </View>
             </Section>
 
+            <Section title="Lists">
+              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+                <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                  <View className="flex-1">
+                    <Text className="text-body-large text-on-surface">
+                      Show last played time
+                    </Text>
+                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                      Show when each item was last played in Recent lists
+                    </Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel="Show last played time"
+                    value={preferences.showLastPlayedTime}
+                    onValueChange={value =>
+                      void updatePreferences({ showLastPlayedTime: value })
+                    }
+                    trackColor={{
+                      false: colors.outlineVariant,
+                      true: colors.primary,
+                    }}
+                    thumbColor={
+                      preferences.showLastPlayedTime
+                        ? colors.onPrimary
+                        : colors.outline
+                    }
+                    ios_backgroundColor={colors.outlineVariant}
+                  />
+                </View>
+              </View>
+            </Section>
+
             <Section title="Artist images">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">
                 <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">

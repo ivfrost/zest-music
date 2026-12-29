@@ -3,6 +3,7 @@ import { formatDuration } from '@/lib/format';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import { Text, View } from 'react-native';
+import { LastPlayedLabel } from './LastPlayedLabel';
 import { Row } from './Row';
 
 type SongRowProps = {
@@ -14,27 +15,34 @@ type SongRowProps = {
   iconColor: string;
   rippleColor: string;
   durationSeconds?: number | null;
-  onLayout?: ComponentProps<typeof Row>['onLayout'];
+  lastPlayedAt?: number | null;
   highlighted?: boolean;
+  focused?: boolean;
+  onLayout?: ComponentProps<typeof Row>['onLayout'];
 };
 
 export function SongRow({
   durationSeconds,
+  lastPlayedAt,
   highlighted = false,
+  focused = false,
   ...props
 }: SongRowProps) {
   const { colors } = useMaterialTheme();
   const trailingColor = highlighted
     ? colors.onSecondaryContainer
     : colors.onSurfaceVariant;
+  const hasTrailing =
+    highlighted || lastPlayedAt != null || durationSeconds != null;
 
   return (
     <Row
       {...props}
       highlighted={highlighted}
+      focused={focused}
       dense
       trailing={
-        highlighted || durationSeconds != null ? (
+        hasTrailing ? (
           <View className="ml-3 flex-row items-center gap-2">
             {highlighted ? (
               <SymbolView
@@ -47,7 +55,13 @@ export function SongRow({
                 tintColor={trailingColor}
               />
             ) : null}
-            {durationSeconds != null ? (
+            {lastPlayedAt != null ? (
+              <LastPlayedLabel
+                timestamp={lastPlayedAt}
+                highlighted={highlighted}
+                inline
+              />
+            ) : durationSeconds != null ? (
               <Text
                 className={`text-label-medium ${
                   highlighted
