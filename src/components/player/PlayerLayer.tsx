@@ -23,6 +23,7 @@ import { useAudio } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter } from '@/lib/albumFilter';
+import { requestLocateSong } from '@/lib/locateSong';
 import {
   MINI_PLAYER_GAP,
   MINI_PLAYER_HEIGHT,
@@ -165,6 +166,12 @@ export function PlayerLayer({
     },
     [closePlayer],
   );
+  const locateCurrentSong = useCallback(() => {
+    if (!currentUri) return;
+    setAlbumFilter(null);
+    requestLocateSong(currentUri);
+    router.navigate('/songs');
+  }, [currentUri]);
   // Docked card above the tab bar, with the same insets and radius it always
   // had. The progress line is the only addition.
   const miniPlayerBottom =
@@ -320,6 +327,7 @@ export function PlayerLayer({
           onToggle={togglePlayback}
           onNext={playNext}
           canSkipNext={canSkipNext}
+          onLocate={locateCurrentSong}
           onExpand={() => {
             expandedProgress.value = withTiming(1, { duration: 240 });
             setIsPlayerExpanded(true);
@@ -411,6 +419,12 @@ export function MiniPlayerAccessory() {
     hasTrack &&
     queueIndex >= 0 &&
     (queueIndex < queueUris.length - 1 || repeatMode === 'all');
+  const locateCurrentSong = () => {
+    if (!currentUri) return;
+    setAlbumFilter(null);
+    requestLocateSong(currentUri);
+    router.navigate('/songs');
+  };
 
   return (
     <MiniPlayer
@@ -424,6 +438,7 @@ export function MiniPlayerAccessory() {
       onToggle={togglePlayback}
       onNext={playNext}
       canSkipNext={canSkipNext}
+      onLocate={locateCurrentSong}
       iconColor={colors.onSurface}
       rippleColor={rippleColor}
     />

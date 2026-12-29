@@ -23,6 +23,7 @@ type MiniPlayerProps = {
   onNext: () => void;
   canSkipNext: boolean;
   onExpand?: () => void;
+  onLocate?: () => void;
   iconColor: string;
   rippleColor: string;
 };
@@ -87,6 +88,7 @@ export function MiniPlayerContent({
   onNext,
   canSkipNext,
   onExpand,
+  onLocate,
   iconColor,
   rippleColor,
 }: MiniPlayerProps) {
@@ -128,13 +130,23 @@ export function MiniPlayerContent({
 
   return (
     <View className="flex-1 flex-row items-center px-4">
-      {onExpand && hasTrack ? (
+      {hasTrack && (onExpand || onLocate) ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Expand player: ${title} by ${artist}`}
+          accessibilityLabel={
+            onExpand
+              ? `Expand player: ${title} by ${artist}`
+              : `${title} by ${artist}`
+          }
+          accessibilityHint={
+            onLocate ? 'Long press to locate in Songs' : undefined
+          }
           onPress={onExpand}
+          onLongPress={onLocate}
           className="flex-1"
-          android_ripple={{ color: rippleColor, borderless: false }}
+          android_ripple={
+            onExpand ? { color: rippleColor, borderless: false } : undefined
+          }
         >
           {trackLabel}
         </Pressable>

@@ -37,6 +37,7 @@ import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
 import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import { clearLocateSongRequest, useLocateSongRequest } from '@/lib/locateSong';
 import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
@@ -127,6 +128,7 @@ export default function SongsTab() {
   const pendingFocusUriRef = useRef<string | null>(null);
   const scrollRetryRef = useRef(0);
   const { highlightedUri, highlight } = useFocusHighlight();
+  const locateRequest = useLocateSongRequest();
   const listKey = albumId ?? mode;
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -264,6 +266,24 @@ export default function SongsTab() {
     return () => cancelAnimationFrame(frame);
   }, [visibleSongs, highlight]);
 
+  useEffect(() => {
+    if (!locateRequest) return;
+    const { id, uri } = locateRequest;
+    const index = visibleSongs.findIndex(song => song.uri === uri);
+    if (index >= 0) {
+      const frame = requestAnimationFrame(() => {
+        scrollToIndexCentered(index);
+        highlight(uri);
+        clearLocateSongRequest(id);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    clearLocateSongRequest(id);
+    pendingFocusUriRef.current = uri;
+    if (albumId !== null) setAlbumFilter(null);
+    if (mode !== 'all') setMode('all');
+  }, [locateRequest, visibleSongs, albumId, mode, highlight]);
+
   const countLabel =
     albumId === null && mode !== 'all'
       ? `${MODE_LABELS[mode]} · ${visibleSongs.length} songs`
@@ -335,7 +355,7 @@ export default function SongsTab() {
             <View className="flex-1" />
             {albumChip}
             <SearchButton />
-            <TabMenuButton onLocate={locatePlayingSong} />
+            <TabMenuButton />
           </View>
         }
         label={countLabel}
