@@ -91,9 +91,10 @@ export function Row({
       <View
         style={[
           { width: ROW_ARTWORK_SIZE, height: ROW_ARTWORK_SIZE },
+          highlighted ? { borderRadius: 14 } : undefined,
           coverPreset ? { backgroundColor: coverPreset.background } : undefined,
         ]}
-        className={`overflow-hidden rounded-md3-sm ${
+        className={`overflow-hidden ${highlighted ? '' : 'rounded-md3-sm'} ${
           coverPreset ? '' : 'bg-surface-variant'
         }`}
       >
