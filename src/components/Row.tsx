@@ -70,9 +70,9 @@ export function Row({
         highlighted
           ? {
               marginHorizontal: 4,
-              marginVertical: 4,
+              marginVertical: 0.5,
               paddingHorizontal: 10,
-              paddingVertical: dense ? 1.75 : 3.5,
+              paddingVertical: 5.25,
               borderRadius: 24,
               elevation: 4,
               shadowColor: '#000000',
