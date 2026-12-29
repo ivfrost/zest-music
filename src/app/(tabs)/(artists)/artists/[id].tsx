@@ -27,7 +27,7 @@ import { SymbolView } from 'expo-symbols';
 import { useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
-const ARTIST_HERO_SIZE = 144;
+const ARTIST_HERO_SIZE = 160;
 const ALBUM_ICON = {
   ios: 'square.stack',
   android: 'album',
@@ -151,7 +151,7 @@ export default function ArtistDetailScreen() {
                 style={{
                   width: ARTIST_HERO_SIZE,
                   height: ARTIST_HERO_SIZE,
-                  borderRadius: ARTIST_HERO_SIZE / 2,
+                  borderRadius: 20,
                   overflow: 'hidden',
                   alignItems: 'center',
                   justifyContent: 'center',
