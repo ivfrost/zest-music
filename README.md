@@ -16,7 +16,7 @@ for fallback lookup.
 
 ## Screenshots
 
-|    ![Songs](assets/screenshots/songs.png)    | ![Artist](assets/screenshots/artist.png) | ![Now playing](assets/screenshots/player.png) |
+|    ![Songs](assets/screenshots/songs-v2.png)    | ![Artist](assets/screenshots/artist-v2.png) | ![Now playing](assets/screenshots/player-v2.png) |
 | :------------------------------------------: | :--------------------------------------: | :-------------------------------------------: |
 | **Songs** — mode and album filters, play all |    **Artist** — hero, albums, counts     |       **Now playing** — queue and seek        |
 
