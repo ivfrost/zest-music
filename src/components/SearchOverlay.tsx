@@ -237,7 +237,7 @@ export function SearchOverlay({
               behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               className="flex-1"
             >
-              <View className="flex-row items-center gap-2 px-4 py-3">
+              <View className="h-12 flex-row items-center px-4">
                 <IconButton
                   icon={{
                     ios: 'chevron.down',
@@ -248,6 +248,8 @@ export function SearchOverlay({
                   accessibilityHint="Closing search returns to your library"
                   onPress={onClose}
                 />
+              </View>
+              <View className="flex-row items-center px-4 pb-3">
                 <View className="min-h-12 flex-1 flex-row items-center gap-2 rounded-md3-full bg-surface-container px-4">
                   <SymbolView
                     name={SEARCH_ICON}
@@ -280,8 +282,8 @@ export function SearchOverlay({
                       <SymbolView
                         name={{
                           ios: 'xmark.circle.fill',
-                          android: 'cancel',
-                          web: 'cancel',
+                          android: 'close',
+                          web: 'close',
                         }}
                         size={20}
                         tintColor={colors.onSurfaceVariant}
