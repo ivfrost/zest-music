@@ -917,7 +917,6 @@ export function FullPlayer({
               accessibilityLabel="Player actions"
               icon={{ ios: 'ellipsis', android: 'more_vert', web: 'more_vert' }}
               iconColor={colors.onSurface}
-              itemChevron
             />
           ) : null}
         </View>
