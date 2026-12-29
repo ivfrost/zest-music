@@ -61,18 +61,19 @@ export function Row({
         highlighted
           ? {
               marginHorizontal: 4,
+              marginVertical: 4,
               paddingHorizontal: 10,
               borderRadius: 28,
-              elevation: 3,
+              elevation: 4,
               shadowColor: '#000000',
-              shadowOpacity: 0.18,
-              shadowRadius: 6,
-              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.2,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 3 },
             }
           : undefined
       }
       className={`flex-row items-center gap-4 ${
-        highlighted ? 'bg-primary-container' : 'px-4'
+        highlighted ? 'bg-surface-container-highest' : 'px-4'
       } ${dense ? 'py-1.5' : 'py-2'}`}
     >
       <View
@@ -104,7 +105,7 @@ export function Row({
           ellipsizeMode="tail"
           className={`text-body-large ${
             highlighted
-              ? 'font-semibold text-on-primary-container'
+              ? 'font-semibold text-on-surface'
               : 'font-medium text-on-surface'
           }`}
         >
@@ -114,11 +115,7 @@ export function Row({
           <Text
             numberOfLines={1}
             ellipsizeMode="tail"
-            className={`mt-0.5 text-body-medium ${
-              highlighted
-                ? 'text-on-primary-container'
-                : 'text-on-surface-variant'
-            }`}
+            className="mt-0.5 text-body-medium text-on-surface-variant"
           >
             {subtitle}
           </Text>

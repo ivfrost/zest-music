@@ -8,7 +8,7 @@ import { IconButton } from '@/components/IconButton';
 import { PlayButton } from '@/components/PlayButton';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
-import { useRowSeparator } from '@/components/RowSeparator';
+import RowSeparator from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { removeSongFromPlaylist } from '@/db/library';
@@ -25,7 +25,7 @@ import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
 const songLabel = (count: number) =>
@@ -44,7 +44,6 @@ export default function PlaylistDetailScreen() {
   const playlistId = typeof id === 'string' ? id : '';
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const { songs, releaseById, artistNameById } = useMusicLocations();
   const { playTrack, currentUri, queueEnqueue, queuePlayNext, queuePlayNow } =
     useAudio();
@@ -167,7 +166,6 @@ export default function PlaylistDetailScreen() {
           data={playlistSongs}
           extraData={currentUri}
           keyExtractor={song => song.id}
-          ItemSeparatorComponent={renderSeparator}
           contentContainerStyle={{ paddingBottom: spacing.sm }}
           ListEmptyComponent={
             <EmptyState
@@ -180,7 +178,7 @@ export default function PlaylistDetailScreen() {
               }}
             />
           }
-          renderItem={({ item: song }) => {
+          renderItem={({ item: song, index }) => {
             const release = releaseById.get(song.releaseId);
             const { title, artist } = getSongDisplayInfo(song, artistNameById);
             const albumTitle =
@@ -188,27 +186,41 @@ export default function PlaylistDetailScreen() {
             const subtitle = [artist || 'Unknown Artist', albumTitle]
               .filter(Boolean)
               .join(' · ');
+            const isCurrent = currentUri === song.uri;
+            const nextIsCurrent =
+              currentUri != null &&
+              playlistSongs[index + 1]?.uri === currentUri;
+            const showSeparator =
+              index < playlistSongs.length - 1 && !isCurrent && !nextIsCurrent;
 
             return (
-              <SongRow
-                title={title}
-                subtitle={subtitle}
-                artworkUri={release?.artworkUri ?? null}
-                durationSeconds={song.duration}
-                highlighted={currentUri === song.uri}
-                iconColor={colors.onSurfaceVariant}
-                rippleColor={rippleColor}
-                onPress={() =>
-                  void playTrack(song.uri, {
-                    currentRoute,
-                    label: playlist
-                      ? `Playlist: ${playlist.title}`
-                      : 'Playlist',
-                    queue: createQueueFromSongList(playlistSongs, song.uri),
-                  })
-                }
-                onLongPress={() => setActionSong(song)}
-              />
+              <Fragment>
+                <SongRow
+                  title={title}
+                  subtitle={subtitle}
+                  artworkUri={release?.artworkUri ?? null}
+                  durationSeconds={song.duration}
+                  highlighted={isCurrent}
+                  iconColor={colors.onSurfaceVariant}
+                  rippleColor={rippleColor}
+                  onPress={() =>
+                    void playTrack(song.uri, {
+                      currentRoute,
+                      label: playlist
+                        ? `Playlist: ${playlist.title}`
+                        : 'Playlist',
+                      queue: createQueueFromSongList(playlistSongs, song.uri),
+                    })
+                  }
+                  onLongPress={() => setActionSong(song)}
+                />
+                {showSeparator ? (
+                  <RowSeparator
+                    dividerColor={dividerColor}
+                    insetStart={ROW_SEPARATOR_INSET}
+                  />
+                ) : null}
+              </Fragment>
             );
           }}
         />

@@ -1,5 +1,5 @@
 import { usePathname } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   type NativeScrollEvent,
@@ -24,7 +24,7 @@ import { ListCard } from '@/components/ListCard';
 import { PlayButton } from '@/components/PlayButton';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
-import { useRowSeparator } from '@/components/RowSeparator';
+import RowSeparator from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { TabMenuButton } from '@/components/TabMenuButton';
@@ -84,7 +84,6 @@ export default function SongsTab() {
   } = useAudio();
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
@@ -342,7 +341,6 @@ export default function SongsTab() {
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
-            ItemSeparatorComponent={renderSeparator}
             ListEmptyComponent={
               <Text className="p-6 text-on-surface-variant">
                 {emptyMessage}
@@ -357,26 +355,40 @@ export default function SongsTab() {
               const subtitle = [artistNames || 'Unknown Artist', albumTitle]
                 .filter(Boolean)
                 .join(' · ');
+              const isCurrent = currentUri === song.uri;
+              const nextIsCurrent =
+                currentUri != null &&
+                visibleSongs[index + 1]?.uri === currentUri;
+              const showSeparator =
+                index < visibleSongs.length - 1 && !isCurrent && !nextIsCurrent;
 
               return (
-                <SongRow
-                  title={songTitle}
-                  subtitle={subtitle}
-                  artworkUri={release?.artworkUri ?? null}
-                  durationSeconds={song.duration}
-                  highlighted={currentUri === song.uri}
-                  iconColor={colors.onSurfaceVariant}
-                  rippleColor={rippleColor}
-                  onPress={() =>
-                    void playTrack(song.uri, {
-                      currentRoute,
-                      label: queueLabel,
-                      queue: createQueueFromSongList(visibleSongs, song.uri),
-                    })
-                  }
-                  onLongPress={() => setActionSong(song)}
-                  onLayout={index === 0 ? onRowLayout : undefined}
-                />
+                <Fragment>
+                  <SongRow
+                    title={songTitle}
+                    subtitle={subtitle}
+                    artworkUri={release?.artworkUri ?? null}
+                    durationSeconds={song.duration}
+                    highlighted={isCurrent}
+                    iconColor={colors.onSurfaceVariant}
+                    rippleColor={rippleColor}
+                    onPress={() =>
+                      void playTrack(song.uri, {
+                        currentRoute,
+                        label: queueLabel,
+                        queue: createQueueFromSongList(visibleSongs, song.uri),
+                      })
+                    }
+                    onLongPress={() => setActionSong(song)}
+                    onLayout={index === 0 ? onRowLayout : undefined}
+                  />
+                  {showSeparator ? (
+                    <RowSeparator
+                      dividerColor={dividerColor}
+                      insetStart={ROW_SEPARATOR_INSET}
+                    />
+                  ) : null}
+                </Fragment>
               );
             }}
           />
