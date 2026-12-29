@@ -1,6 +1,14 @@
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 const SNACKBAR_DURATION_MS = 2500;
 
@@ -19,6 +27,40 @@ type SnackbarProps = {
 export function Snackbar({ message, onDismiss }: SnackbarProps) {
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
+  const [shown, setShown] = useState<SnackbarMessage | null>(message);
+  const progress = useSharedValue(message ? 1 : 0);
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!message) return;
+
+    setShown(message);
+    if (reducedMotion) {
+      progress.value = 1;
+      return;
+    }
+    progress.value = 0;
+    progress.value = withTiming(1, {
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [message, progress, reducedMotion]);
+
+  useEffect(() => {
+    if (message !== null || !shown) return;
+
+    if (reducedMotion) {
+      setShown(null);
+      return;
+    }
+    progress.value = withTiming(
+      0,
+      { duration: 140, easing: Easing.in(Easing.cubic) },
+      finished => {
+        if (finished) scheduleOnRN(setShown, null);
+      },
+    );
+  }, [message, shown, progress, reducedMotion]);
 
   useEffect(() => {
     if (!message) return;
@@ -30,23 +72,28 @@ export function Snackbar({ message, onDismiss }: SnackbarProps) {
     return () => clearTimeout(timer);
   }, [message]);
 
-  if (!message) return null;
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * 8 }],
+  }));
+
+  if (!shown) return null;
 
   return (
     <View pointerEvents="none" style={styles.container}>
-      <View
+      <Animated.View
         accessibilityLiveRegion="polite"
         accessibilityRole="alert"
-        className="rounded-md3-xs bg-inverse-surface px-4 py-3"
-        style={styles.card}
+        className="max-w-full rounded-md3-lg bg-inverse-surface px-5 py-3.5"
+        style={[styles.card, animatedStyle]}
       >
         <Text
           numberOfLines={2}
           className="text-body-medium text-inverse-on-surface"
         >
-          {message.text}
+          {shown.text}
         </Text>
-      </View>
+      </Animated.View>
     </View>
   );
 }
