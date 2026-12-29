@@ -1,8 +1,7 @@
-import { TabBarContext } from '@/context/TabBarContext';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { spacing } from '@/theme';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   BackHandler,
@@ -15,8 +14,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-/** The native bar drops instantly, so the sheet waits a beat to read as a sequence. */
-const TAB_BAR_DELAY_MS = 120;
 const OPEN_MS = 300;
 const CLOSE_MS = 200;
 /** Used only until the card has been measured. */
@@ -48,11 +45,9 @@ export function ActionSheet({
 }: ActionSheetProps) {
   const { colors, rippleColor } = useMaterialTheme();
   const insets = useSafeAreaInsets();
-  const { setIsTabBarHidden } = useContext(TabBarContext);
   const [isMounted, setIsMounted] = useState(false);
   const [travel, setTravel] = useState(DEFAULT_TRAVEL);
   const isMountedRef = useRef(false);
-  const hidBarRef = useRef(false);
   const progress = useRef(new Animated.Value(0)).current;
 
   const open = useCallback(() => {
@@ -66,20 +61,15 @@ export function ActionSheet({
 
   useEffect(() => {
     if (visible) {
-      hidBarRef.current = true;
-      setIsTabBarHidden(true);
-      const timer = setTimeout(() => {
-        const alreadyMounted = isMountedRef.current;
-        isMountedRef.current = true;
-        setIsMounted(true);
-        // Reopened mid-close: the modal never left, so onShow will not fire again.
-        if (alreadyMounted) open();
-      }, TAB_BAR_DELAY_MS);
-      return () => clearTimeout(timer);
+      const alreadyMounted = isMountedRef.current;
+      isMountedRef.current = true;
+      setIsMounted(true);
+      // Reopened mid-close: the modal never left, so onShow will not fire again.
+      if (alreadyMounted) open();
+      return;
     }
 
-    // The bar was not hidden here, so it belongs to the focused screen.
-    if (!hidBarRef.current) return;
+    if (!isMountedRef.current) return;
 
     Animated.timing(progress, {
       toValue: 0,
@@ -89,18 +79,9 @@ export function ActionSheet({
     }).start(({ finished }) => {
       if (!finished) return;
       isMountedRef.current = false;
-      hidBarRef.current = false;
       setIsMounted(false);
-      setIsTabBarHidden(false);
     });
-  }, [visible, open, progress, setIsTabBarHidden]);
-
-  useEffect(
-    () => () => {
-      if (hidBarRef.current) setIsTabBarHidden(false);
-    },
-    [setIsTabBarHidden],
-  );
+  }, [visible, open, progress]);
 
   useEffect(() => {
     if (!visible) return;

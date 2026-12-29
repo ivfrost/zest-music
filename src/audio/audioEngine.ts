@@ -71,6 +71,15 @@ class AudioEngine {
   private listeners = new Set<() => void>();
   private readonly playedListeners = new Set<(uri: string) => void>();
   private readonly cacheJobs = new Map<string, Promise<string>>();
+  /**
+   * Opened SAF descriptors for tracks likely to play next. Reusing one skips
+   * open + duration probe on rapid skips.
+   */
+  private readonly prewarmedSources = new Map<
+    string,
+    { sourceUri: string; handle: number }
+  >();
+  private readonly prewarmJobs = new Map<string, Promise<void>>();
   /** Durations already probed while validating a descriptor source. */
   private readonly knownDurations = new Map<string, number>();
   private playReported = false;
@@ -331,8 +340,8 @@ class AudioEngine {
     }
 
     try {
-      const sourceUri = await this.resolveSource(uri);
-      if (loadId !== this.loadId) return;
+      const sourceUri = await this.resolveSource(uri, loadId);
+      if (loadId !== this.loadId || !sourceUri) return;
       this.update({ currentUri: uri, sourceUri });
     } catch (error) {
       if (loadId !== this.loadId) return;
@@ -511,15 +520,56 @@ class AudioEngine {
   }
 
   /**
-   * Picks the cheapest playable source for a track: an open descriptor when the
-   * native decoder can read it, otherwise a cached copy. Never throws.
+   * Picks the cheapest playable source for a track: a prewarmed descriptor when
+   * present, otherwise an open descriptor the native decoder can read, or a
+   * cached copy. Returns null when a newer load superseded this one.
    */
-  private async resolveSource(uri: string): Promise<string> {
+  private async resolveSource(
+    uri: string,
+    loadId: number,
+  ): Promise<string | null> {
+    if (loadId !== this.loadId) return null;
+    let prewarmed = this.prewarmedSources.get(uri);
+    if (
+      !prewarmed &&
+      uri.startsWith('content://') &&
+      this.fdSourceStatus !== 'unusable'
+    ) {
+      const warming = this.prewarmJobs.get(uri);
+      if (warming) {
+        await warming;
+        if (loadId !== this.loadId) return null;
+        prewarmed = this.prewarmedSources.get(uri);
+      }
+    }
+    if (prewarmed) {
+      this.prewarmedSources.delete(uri);
+      if (loadId !== this.loadId) {
+        void closeSafFileDescriptor(prewarmed.handle);
+        return null;
+      }
+      const previous = this.fdHandle;
+      this.fdHandle = prewarmed.handle;
+      this.fdSourceStatus = 'usable';
+      if (previous != null && previous !== prewarmed.handle) {
+        void closeSafFileDescriptor(previous);
+      }
+      return prewarmed.sourceUri;
+    }
+
     if (uri.startsWith('content://') && this.fdSourceStatus !== 'unusable') {
       const descriptor = await openSafFileDescriptor(uri);
+      if (loadId !== this.loadId) {
+        if (descriptor) void closeSafFileDescriptor(descriptor.handle);
+        return null;
+      }
       if (descriptor) {
         const sourceUri = `file://${descriptor.path}`;
         const usable = await this.canPlayDescriptor(sourceUri, descriptor.size);
+        if (loadId !== this.loadId) {
+          void closeSafFileDescriptor(descriptor.handle);
+          return null;
+        }
         if (usable) {
           const previous = this.fdHandle;
           this.fdHandle = descriptor.handle;
@@ -529,11 +579,13 @@ class AudioEngine {
         }
 
         this.fdSourceStatus = 'unusable';
-        await closeSafFileDescriptor(descriptor.handle);
+        void closeSafFileDescriptor(descriptor.handle);
       }
     }
 
-    return this.cacheSource(uri);
+    const cached = await this.cacheSource(uri);
+    if (loadId !== this.loadId) return null;
+    return cached;
   }
 
   /**
@@ -571,17 +623,75 @@ class AudioEngine {
   }
 
   /**
-   * Warms the cache for a track that will likely play next. This never throws.
-   * Once descriptors work there is nothing to copy, so this becomes a no-op.
+   * Warms the next track so a skip starts faster. With SAF descriptors it keeps
+   * an opened, probed descriptor ready to reuse; otherwise it warms the cached
+   * copy. This never throws.
    */
   async prefetch(uri: string): Promise<void> {
-    if (this.fdSourceStatus === 'usable') return;
+    if (uri.startsWith('content://') && this.fdSourceStatus !== 'unusable') {
+      if (uri === this.state.currentUri || this.prewarmedSources.has(uri)) {
+        return;
+      }
+      const running = this.prewarmJobs.get(uri);
+      if (running) {
+        await running;
+        return;
+      }
+      const job = this.prewarmDescriptor(uri);
+      this.prewarmJobs.set(uri, job);
+      try {
+        await job;
+      } finally {
+        if (this.prewarmJobs.get(uri) === job) this.prewarmJobs.delete(uri);
+      }
+      return;
+    }
 
     try {
       await this.cacheSource(uri);
     } catch (error) {
       if (__DEV__)
         console.warn('[Audio] Could not prefetch track', { uri, error });
+    }
+  }
+
+  /** Opens and probes a neighbor descriptor, keeping at most four handles. */
+  private async prewarmDescriptor(uri: string): Promise<void> {
+    try {
+      const descriptor = await openSafFileDescriptor(uri);
+      if (!descriptor) {
+        await this.cacheSource(uri);
+        return;
+      }
+      if (this.prewarmedSources.has(uri)) {
+        void closeSafFileDescriptor(descriptor.handle);
+        return;
+      }
+      const sourceUri = `file://${descriptor.path}`;
+      const usable = await this.canPlayDescriptor(sourceUri, descriptor.size);
+      if (!usable) {
+        void closeSafFileDescriptor(descriptor.handle);
+        await this.cacheSource(uri);
+        return;
+      }
+      if (this.prewarmedSources.has(uri)) {
+        void closeSafFileDescriptor(descriptor.handle);
+        return;
+      }
+      while (this.prewarmedSources.size >= 4) {
+        const oldest = this.prewarmedSources.keys().next().value;
+        if (oldest === undefined) break;
+        const entry = this.prewarmedSources.get(oldest);
+        this.prewarmedSources.delete(oldest);
+        if (entry) void closeSafFileDescriptor(entry.handle);
+      }
+      this.prewarmedSources.set(uri, {
+        sourceUri,
+        handle: descriptor.handle,
+      });
+    } catch (error) {
+      if (__DEV__)
+        console.warn('[Audio] Could not prewarm track', { uri, error });
     }
   }
 

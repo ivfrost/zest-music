@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { getCurrentTrackInfo, getSongDisplayInfo } from '@/audio/trackHelpers';
 import { FullPlayer } from '@/components/player/FullPlayer';
+import { Image } from 'expo-image';
 import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
 import { addSongToPlaylist, removeSongFromPlaylist } from '@/db/library';
 import { useAudio } from '@/hooks/useAudio';
@@ -38,7 +39,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 type PlayerLayerProps = {
   layoutHeight: number;
-  isTabBarHidden: boolean;
   onAddToPlaylist: (songId: string) => void;
   onSnackbar: (text: string) => void;
 };
@@ -50,7 +50,6 @@ type PlayerLayerProps = {
  */
 export function PlayerLayer({
   layoutHeight,
-  isTabBarHidden,
   onAddToPlaylist,
   onSnackbar,
 }: PlayerLayerProps) {
@@ -88,6 +87,56 @@ export function PlayerLayer({
     useFavorites();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+
+  // Swipe bursts update the engine immediately so the next track starts at
+  // once. Controls freeze on the previously displayed track until the burst
+  // settles, then sync once to the latest state.
+  const latestPlaybackRef = useRef({
+    uri: currentUri,
+    isPlaying,
+    isLoading,
+    duration: durationSeconds,
+  });
+  latestPlaybackRef.current = {
+    uri: currentUri,
+    isPlaying,
+    isLoading,
+    duration: durationSeconds,
+  };
+  const [displayedPlayback, setDisplayedPlayback] = useState(
+    latestPlaybackRef.current,
+  );
+  const [isSwipeSettling, setIsSwipeSettling] = useState(false);
+  const swipeSettleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (swipeSettleTimer.current) return;
+    setDisplayedPlayback(prev =>
+      prev.uri === currentUri &&
+      prev.isPlaying === isPlaying &&
+      prev.isLoading === isLoading &&
+      prev.duration === durationSeconds
+        ? prev
+        : { uri: currentUri, isPlaying, isLoading, duration: durationSeconds },
+    );
+  }, [currentUri, isPlaying, isLoading, durationSeconds]);
+
+  const handleCoverSwipeCommit = useCallback(() => {
+    if (swipeSettleTimer.current) clearTimeout(swipeSettleTimer.current);
+    setIsSwipeSettling(true);
+    swipeSettleTimer.current = setTimeout(() => {
+      swipeSettleTimer.current = null;
+      setDisplayedPlayback(latestPlaybackRef.current);
+      setIsSwipeSettling(false);
+    }, 320);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (swipeSettleTimer.current) clearTimeout(swipeSettleTimer.current);
+    },
+    [],
+  );
 
   const { currentSong, currentTitle, currentArtist } = useMemo(
     () => getCurrentTrackInfo(songs, currentUri, artistNameById, isLoading),
@@ -132,22 +181,66 @@ export function PlayerLayer({
     hasTrack &&
     queueIndex >= 0 &&
     (queueIndex < queueUris.length - 1 || repeatMode === 'all');
-  const isFavorite = Boolean(
-    currentSong && favoriteSongIds.has(currentSong.id),
+
+  const displayedUri = displayedPlayback.uri;
+  const displayedIsPlaying = displayedPlayback.isPlaying;
+  const displayedIsLoading = displayedPlayback.isLoading;
+  const displayedDuration = displayedPlayback.duration;
+  const {
+    currentSong: displayedSong,
+    currentTitle: displayedTitleRaw,
+    currentArtist: displayedArtistRaw,
+  } = useMemo(
+    () =>
+      getCurrentTrackInfo(
+        songs,
+        displayedUri,
+        artistNameById,
+        displayedIsLoading,
+      ),
+    [songs, displayedUri, artistNameById, displayedIsLoading],
+  );
+  const displayedRemoved =
+    displayedUri === currentUri ? removedNowPlaying : null;
+  const displayedTitle = displayedRemoved?.title ?? displayedTitleRaw;
+  const displayedArtist = displayedRemoved?.artist ?? displayedArtistRaw;
+  const displayedArtistLinks = useMemo(() => {
+    if (displayedRemoved || !displayedSong) return [];
+    return displayedSong.artistIds.flatMap(artistId => {
+      const name = artistNameById.get(artistId);
+      return name ? [{ id: artistId, name }] : [];
+    });
+  }, [displayedRemoved, displayedSong, artistNameById]);
+  const displayedAlbum = useMemo(() => {
+    if (displayedRemoved) {
+      return displayedRemoved.album &&
+        displayedRemoved.album !== displayedRemoved.title
+        ? { id: null, title: displayedRemoved.album }
+        : null;
+    }
+    if (!displayedSong) return null;
+
+    const release = releaseById.get(displayedSong.releaseId);
+    return release && release.title !== displayedSong.title
+      ? { id: release.id, title: release.title }
+      : null;
+  }, [displayedRemoved, displayedSong, releaseById]);
+  const displayedIsFavorite = Boolean(
+    displayedSong && favoriteSongIds.has(displayedSong.id),
   );
   const toggleFavorite =
-    currentSong && favoritesPlaylistId
+    displayedSong && favoritesPlaylistId
       ? () => {
-          const songId = currentSong.id;
+          const songId = displayedSong.id;
           const nextFavorite = !favoriteSongIds.has(songId);
           void (async () => {
             try {
               if (nextFavorite) {
                 await addSongToPlaylist(db, songId, favoritesPlaylistId);
-                onSnackbar(`${playingTitle} added to Favorites`);
+                onSnackbar(`${displayedTitle} added to Favorites`);
               } else {
                 await removeSongFromPlaylist(db, songId, favoritesPlaylistId);
-                onSnackbar(`${playingTitle} removed from Favorites`);
+                onSnackbar(`${displayedTitle} removed from Favorites`);
               }
               void Haptics.selectionAsync();
             } catch (error) {
@@ -209,6 +302,38 @@ export function PlayerLayer({
       trackKey: nextKey === currentKey ? `${nextKey}#repeat` : nextKey,
     };
   }, [hasTrack, queueIndex, queueUris, repeatMode, coverArtworkAt, currentUri]);
+  // Keep nearby covers decoded so fast swipes show the neighbor immediately.
+  const nearbyArtworkUris = useMemo(() => {
+    if (!hasTrack || queueIndex < 0 || queueUris.length === 0) return [];
+    const uris = new Set<string>();
+    for (let offset = -2; offset <= 6; offset += 1) {
+      const targetIndex = queueIndex + offset;
+      let index = targetIndex;
+      if (repeatMode === 'all' && targetIndex >= queueUris.length) {
+        index = targetIndex % queueUris.length;
+      }
+      if (index < 0 || index >= queueUris.length) continue;
+      const artworkUri = coverArtworkAt(index);
+      if (artworkUri) uris.add(artworkUri);
+    }
+    if (playingArtworkUri) uris.add(playingArtworkUri);
+    return [...uris];
+  }, [
+    hasTrack,
+    queueIndex,
+    queueUris.length,
+    repeatMode,
+    coverArtworkAt,
+    playingArtworkUri,
+  ]);
+
+  useEffect(() => {
+    if (nearbyArtworkUris.length === 0) return;
+    void Image.prefetch(nearbyArtworkUris, {
+      cachePolicy: 'memory-disk',
+    }).catch(() => {});
+  }, [nearbyArtworkUris]);
+
   const queueTracks = useMemo(() => {
     if (queueUris.length === 0) return [];
     return queueUris.slice(queueIndex + 1).flatMap((uri, index) => {
@@ -258,8 +383,7 @@ export function PlayerLayer({
   }, [currentUri]);
   // Docked card above the tab bar, with the same insets and radius it always
   // had. The progress line is the only addition.
-  const miniPlayerBottom =
-    insets.bottom + (isTabBarHidden ? 0 : TAB_BAR_HEIGHT) + MINI_PLAYER_GAP;
+  const miniPlayerBottom = insets.bottom + TAB_BAR_HEIGHT + MINI_PLAYER_GAP;
   const miniPlayerTop = Math.max(
     0,
     layoutHeight - miniPlayerBottom - MINI_PLAYER_HEIGHT,
@@ -436,32 +560,33 @@ export function PlayerLayer({
       >
         <FullPlayer
           isExpanded={isPlayerExpanded}
-          title={playingTitle}
-          artist={playingArtist}
-          artistLinks={playingArtistLinks}
-          album={playingAlbum}
+          title={displayedTitle}
+          artist={displayedArtist}
+          artistLinks={displayedArtistLinks}
+          album={displayedAlbum}
           artworkUri={playingArtworkUri}
           previousCover={previousCover}
           nextCover={nextCover}
           queueLabel={queueLabel}
           trackKey={currentUri}
           artworkSize={Math.min(windowWidth - 64, layoutHeight * 0.44)}
-          isPlaying={isPlaying}
-          isLoading={isLoading}
+          isPlaying={displayedIsPlaying}
+          isLoading={displayedIsLoading}
           isShuffling={isShuffling}
           repeatMode={repeatMode}
-          durationSeconds={durationSeconds}
+          durationSeconds={displayedDuration}
           onShuffle={toggleShuffle}
           onLoop={toggleLoop}
           onPrevious={() => void playPrevious()}
+          onSwipePrevious={() => void playPrevious({ restartCurrent: false })}
           onToggle={() => void togglePlayback()}
           onNext={() => void playNext()}
           onSeek={seekTo}
           onCollapse={closePlayer}
           onAddToPlaylist={
-            currentSong ? () => onAddToPlaylist(currentSong.id) : undefined
+            displayedSong ? () => onAddToPlaylist(displayedSong.id) : undefined
           }
-          isFavorite={isFavorite}
+          isFavorite={displayedIsFavorite}
           onToggleFavorite={toggleFavorite}
           onOpenArtist={openArtist}
           onOpenAlbum={openAlbum}
@@ -469,6 +594,8 @@ export function PlayerLayer({
           onSelectQueueTrack={index => {
             void playQueueTrackAt(index);
           }}
+          progressFrozen={isSwipeSettling}
+          onCoverSwipeCommit={handleCoverSwipeCommit}
           colors={colors}
           rippleColor={rippleColor}
         />

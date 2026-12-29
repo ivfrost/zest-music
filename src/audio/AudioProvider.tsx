@@ -68,7 +68,9 @@ interface AudioReactContextValue {
     context: PlaybackContext,
     options?: { shuffle?: boolean },
   ) => Promise<void>;
-  playPrevious: () => Promise<void>;
+  playPrevious: (options?: {
+    restartCurrent?: boolean;
+  }) => Promise<void>;
   playNext: () => Promise<void>;
   queueUris: readonly string[];
   queueIndex: number;
@@ -102,7 +104,9 @@ export interface AudioActionsContextValue {
     context: PlaybackContext,
     options?: { shuffle?: boolean },
   ) => Promise<void>;
-  playPrevious: () => Promise<void>;
+  playPrevious: (options?: {
+    restartCurrent?: boolean;
+  }) => Promise<void>;
   playNext: () => Promise<void>;
   playQueueTrackAt: (index: number) => Promise<void>;
   toggleShuffle: () => void;
@@ -252,6 +256,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
   const restoreAborted = useRef(false);
   /** Invalidates an in-flight prefetch window when the queue moves on. */
   const prefetchGeneration = useRef(0);
+  const prefetchedUriRef = useRef<string | null>(null);
   const lastSavedPosition = useRef({
     uri: null as string | null,
     seconds: 0,
@@ -379,13 +384,21 @@ export function AudioProvider({ children }: PropsWithChildren) {
     collect(1, PREFETCH_AHEAD);
     collect(-1, PREFETCH_BEHIND);
 
-    void (async () => {
-      for (const uri of uris) {
+    void Promise.all(
+      uris.map(async uri => {
         if (prefetchGeneration.current !== generation) return;
         await audioEngine.prefetch(uri);
-      }
-    })();
+      }),
+    );
   }, []);
+
+  // Warm neighbors as soon as a track becomes current, including a restored
+  // session and a rapid swipe that lands while the previous source resolves.
+  useEffect(() => {
+    if (!currentUri || prefetchedUriRef.current === currentUri) return;
+    prefetchedUriRef.current = currentUri;
+    prefetchUpcoming();
+  }, [currentUri, prefetchUpcoming]);
 
   /**
    * Loads the next playable queue entry, silently skipping entries whose source
@@ -735,20 +748,24 @@ export function AudioProvider({ children }: PropsWithChildren) {
     [commitQueue, prefetchUpcoming, reportPlaybackError],
   );
 
-  const playPrevious = useCallback(async () => {
-    if (audioEngine.getCurrentTime() >= 3) {
-      await audioEngine.startOver();
-      return;
-    }
+  const playPrevious = useCallback(
+    async (options?: { restartCurrent?: boolean }) => {
+      const restartCurrent = options?.restartCurrent ?? true;
+      if (restartCurrent && audioEngine.getCurrentTime() >= 3) {
+        await audioEngine.startOver();
+        return;
+      }
 
-    const activeQueue = playbackQueue.current;
-    if (!activeQueue || activeQueue.currentIndex === 0) {
-      await audioEngine.startOver();
-      return;
-    }
+      const activeQueue = playbackQueue.current;
+      if (!activeQueue || activeQueue.currentIndex === 0) {
+        await audioEngine.startOver();
+        return;
+      }
 
-    await playQueueTrackAt(activeQueue.currentIndex - 1);
-  }, [playQueueTrackAt]);
+      await playQueueTrackAt(activeQueue.currentIndex - 1);
+    },
+    [playQueueTrackAt],
+  );
 
   const playNext = useCallback(async () => {
     const activeQueue = playbackQueue.current;
