@@ -1,4 +1,4 @@
-import { usePathname } from 'expo-router';
+import { useIsFocused, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -80,6 +80,7 @@ export default function SongsTab() {
   const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
     useAudioActions();
   const currentRoute = usePathname();
+  const isFocused = useIsFocused();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [actionSong, setActionSong] = useState<Song | null>(null);
@@ -244,18 +245,6 @@ export default function SongsTab() {
     }, 100);
   };
 
-  const locatePlayingSong = (uri: string) => {
-    const index = visibleSongs.findIndex(song => song.uri === uri);
-    if (index >= 0) {
-      scrollToIndexCentered(index);
-      highlight(uri);
-      return;
-    }
-    pendingFocusUriRef.current = uri;
-    if (albumId !== null) setAlbumFilter(null);
-    if (mode !== 'all') setMode('all');
-  };
-
   useEffect(() => {
     const pending = pendingFocusUriRef.current;
     if (!pending) return;
@@ -270,7 +259,8 @@ export default function SongsTab() {
   }, [visibleSongs, highlight]);
 
   useEffect(() => {
-    if (!locateRequest) return;
+    // Wait until this tab is visible so the list is laid out before scrolling.
+    if (!locateRequest || !isFocused) return;
     const { id, uri } = locateRequest;
     const index = visibleSongs.findIndex(song => song.uri === uri);
     if (index >= 0) {
@@ -285,7 +275,7 @@ export default function SongsTab() {
     pendingFocusUriRef.current = uri;
     if (albumId !== null) setAlbumFilter(null);
     if (mode !== 'all') setMode('all');
-  }, [locateRequest, visibleSongs, albumId, mode, highlight]);
+  }, [locateRequest, isFocused, visibleSongs, albumId, mode, highlight]);
 
   const countLabel =
     albumId === null && mode !== 'all'
