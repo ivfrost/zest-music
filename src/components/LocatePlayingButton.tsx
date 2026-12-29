@@ -3,8 +3,8 @@ import { HeaderIconButton } from './HeaderIconButton';
 
 const LOCATE_ICON = {
   ios: 'scope',
-  android: 'my_location',
-  web: 'my_location',
+  android: 'gps_not_fixed',
+  web: 'gps_not_fixed',
 } as const;
 
 type LocatePlayingButtonProps = {
