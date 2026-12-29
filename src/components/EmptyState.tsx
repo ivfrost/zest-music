@@ -23,11 +23,11 @@ export function EmptyState({
   return (
     <View className="items-center px-8 py-10">
       {icon ? (
-        <View className="mb-4 h-16 w-16 items-center justify-center rounded-md3-2xl bg-primary-container">
+        <View className="mb-4 h-16 w-16 items-center justify-center rounded-md3-2xl bg-surface-container-high">
           <SymbolView
             name={icon}
             size={ICON_SIZES.large}
-            tintColor={colors.onPrimaryContainer}
+            tintColor={colors.onSurfaceVariant}
           />
         </View>
       ) : null}
