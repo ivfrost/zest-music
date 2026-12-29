@@ -7,6 +7,7 @@ import { ArtistRow } from '@/components/ArtistRow';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { PlayButton } from '@/components/PlayButton';
+import { PressableScale } from '@/components/PressableScale';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import RowSeparator, { useRowSeparator } from '@/components/RowSeparator';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -330,33 +331,39 @@ export function SearchOverlay({
   );
   const scopeSwitchAction =
     otherScopes.length > 0 ? (
-      <View className="flex-row flex-wrap justify-center gap-2">
+      <View
+        className="flex-row flex-wrap justify-center"
+        style={{ rowGap: 8, columnGap: 8 }}
+      >
         {otherScopes.map(candidate => {
           const count = scopeCounts[candidate];
           const meta = SCOPE_META[candidate];
           return (
             <View key={candidate} className="overflow-hidden rounded-md3-full">
-              <Pressable
+              <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={`Switch to ${meta.label}, ${count} ${
                   count === 1 ? 'result' : 'results'
                 }`}
                 onPress={() => setScope(candidate)}
-                android_ripple={{ color: rippleColor, borderless: true }}
-                style={({ pressed }) =>
-                  pressed ? { opacity: 0.7 } : undefined
-                }
-                className="min-h-12 flex-row items-center justify-center gap-2 rounded-md3-full bg-primary-container px-5"
+                android_ripple={{ color: rippleColor }}
+                hitSlop={{ top: 4, bottom: 4 }}
+                className="flex-row items-center justify-center rounded-md3-full bg-surface-container-high"
+                style={{
+                  minHeight: 40,
+                  paddingHorizontal: 16,
+                  columnGap: 8,
+                }}
               >
                 <SymbolView
                   name={meta.icon}
                   size={18}
-                  tintColor={colors.onPrimaryContainer}
+                  tintColor={colors.onSurfaceVariant}
                 />
-                <Text className="text-label-large font-semibold text-on-primary-container">
+                <Text className="text-label-large font-medium text-on-surface">
                   {meta.label} · {count}
                 </Text>
-              </Pressable>
+              </PressableScale>
             </View>
           );
         })}
