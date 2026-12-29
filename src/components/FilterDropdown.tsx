@@ -1,3 +1,4 @@
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import {
   Text as ComposeText,
   DropdownMenu,
@@ -7,9 +8,9 @@ import {
 } from '@expo/ui/jetpack-compose';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { Platform, Text, View, type ViewStyle } from 'react-native';
 import { ActionSheet } from './ActionSheet';
+import { PressableScale } from './PressableScale';
 
 type FilterDropdownProps = {
   label: string;
@@ -63,12 +64,24 @@ export function FilterDropdown({
   const { colors, rippleColor } = useMaterialTheme();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const triggerStyle = ({ pressed }: { pressed: boolean }) =>
-    pressed ? { opacity: 0.7 } : undefined;
-
-  const triggerClass = icon
-    ? 'h-12 w-12 items-center justify-center'
-    : 'h-12 flex-row items-center gap-1 pl-3 pr-2';
+  const triggerStyle: ViewStyle = icon
+    ? {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+      }
+    : {
+        height: 40,
+        borderRadius: 20,
+        paddingHorizontal: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        overflow: 'hidden',
+      };
 
   const content = icon ? (
     <SymbolView
@@ -80,7 +93,7 @@ export function FilterDropdown({
     <>
       <Text
         numberOfLines={1}
-        className="text-label-large font-medium text-on-surface"
+        className="text-label-large font-semibold text-on-surface"
       >
         {label}
       </Text>
@@ -99,10 +112,7 @@ export function FilterDropdown({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled: true }}
-        style={{ opacity: 0.24 }}
-        className={
-          icon ? 'h-12 w-12 items-center justify-center' : triggerClass
-        }
+        style={[triggerStyle, { opacity: 0.38 }]}
       >
         {content}
       </View>
@@ -112,16 +122,16 @@ export function FilterDropdown({
   if (Platform.OS !== 'android') {
     return (
       <>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
           onPress={() => setIsSheetOpen(true)}
           style={triggerStyle}
+          hitSlop={4}
           android_ripple={{ color: rippleColor, borderless: true }}
-          className={triggerClass}
         >
           {content}
-        </Pressable>
+        </PressableScale>
         <ActionSheet
           visible={isSheetOpen}
           title={accessibilityLabel}
@@ -139,7 +149,7 @@ export function FilterDropdown({
   }
 
   return (
-    <View className={icon ? 'h-12 w-12' : 'h-12'}>
+    <View style={{ height: 40, width: icon ? 40 : undefined }}>
       <Host matchContents>
         <DropdownMenu
           expanded={isExpanded}
@@ -147,16 +157,16 @@ export function FilterDropdown({
         >
           <DropdownMenu.Trigger>
             <RNHostView matchContents>
-              <Pressable
+              <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
                 onPress={() => setIsExpanded(true)}
                 style={triggerStyle}
+                hitSlop={4}
                 android_ripple={{ color: rippleColor, borderless: true }}
-                className={triggerClass}
               >
                 {content}
-              </Pressable>
+              </PressableScale>
             </RNHostView>
           </DropdownMenu.Trigger>
           <DropdownMenu.Items>

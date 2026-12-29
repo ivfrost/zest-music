@@ -1,4 +1,3 @@
-import type { z } from 'zod';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import {
   PLAYBACK_STORAGE_VERSION,
@@ -6,6 +5,7 @@ import {
   type PlaybackSession,
   PlaybackSessionSchema,
 } from '@/types/playback';
+import type { z } from 'zod';
 
 async function readValidated<T>(
   key: string,

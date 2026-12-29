@@ -69,7 +69,8 @@ export function CenteredDialog({
           >
             <Text
               numberOfLines={1}
-              className="px-5 pb-2 pt-5 text-title-medium font-medium text-on-surface"
+              className="text-title-large font-semibold text-on-surface"
+              style={styles.title}
             >
               {title}
             </Text>
@@ -84,5 +85,10 @@ export function CenteredDialog({
 const styles = StyleSheet.create({
   backdrop: { backgroundColor: 'rgba(0, 0, 0, 0.4)' },
   card: { maxWidth: 420, maxHeight: '80%' },
+  title: {
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 16,
+  },
   body: { flexShrink: 1 },
 });

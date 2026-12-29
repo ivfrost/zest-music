@@ -1,12 +1,12 @@
-import { and, eq, inArray, like, notInArray, sql } from 'drizzle-orm';
-import type { drizzle } from 'drizzle-orm/expo-sqlite';
-import { randomUUID } from 'expo-crypto';
 import * as schema from '@/db/schema';
 import { nameCollator } from '@/lib/collator';
 import { artistMatchKey } from '@/lib/musicMetadata';
 import type { Artist } from '@/types/artists';
 import type { ReleaseSummary, ReleaseType } from '@/types/releases';
 import type { Song } from '@/types/songs';
+import { and, eq, inArray, like, notInArray, sql } from 'drizzle-orm';
+import type { drizzle } from 'drizzle-orm/expo-sqlite';
+import { randomUUID } from 'expo-crypto';
 
 export type LibraryDatabase = ReturnType<typeof drizzle>;
 
@@ -359,6 +359,28 @@ export async function deletePlaylist(
     .returning({ id: schema.playlists.id });
 
   return deleted.length > 0;
+}
+
+/**
+ * Sets or clears a playlist's custom cover preset.
+ *
+ * @returns `true` when the playlist exists and was updated.
+ */
+export async function updatePlaylistCover(
+  db: LibraryDatabase,
+  playlistId: string,
+  cover: { icon: string; color: string } | null,
+): Promise<boolean> {
+  const updated = await db
+    .update(schema.playlists)
+    .set({
+      coverIcon: cover?.icon ?? null,
+      coverColor: cover?.color ?? null,
+    })
+    .where(eq(schema.playlists.id, playlistId))
+    .returning({ id: schema.playlists.id });
+
+  return updated.length > 0;
 }
 
 /**

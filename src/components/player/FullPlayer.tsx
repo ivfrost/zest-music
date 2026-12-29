@@ -2,8 +2,8 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import {
-  Fragment,
   type ComponentRef,
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -16,8 +16,8 @@ import {
   PanResponder,
   Pressable,
   Text,
-  useWindowDimensions,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -30,22 +30,22 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { FilterDropdown } from '@/components/FilterDropdown';
+import { IconButton } from '@/components/IconButton';
+import { MarqueeText } from '@/components/MarqueeText';
+import { PlayButton } from '@/components/PlayButton';
+import { ICON_SIZES } from '@/hooks/materialPalette';
+import { useAudioProgress } from '@/hooks/useAudio';
+import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
+import { radius, spacing } from '@/theme';
+import { pressSpring } from '@/theme/motion';
+import type { RepeatMode } from '@/types/playback';
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { FilterDropdown } from '@/components/FilterDropdown';
-import { MarqueeText } from '@/components/MarqueeText';
-import { ICON_SIZES } from '@/hooks/materialPalette';
-import {
-  fixedItemLayout,
-  LIBRARY_LIST_PROPS,
-} from '@/lib/listVirtualization';
-import { useAudioProgress } from '@/hooks/useAudio';
-import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import { radius, spacing } from '@/theme';
-import type { RepeatMode } from '@/types/playback';
 
 type MaterialColors = ReturnType<typeof useMaterialTheme>['colors'];
 
@@ -148,6 +148,7 @@ function SeekBar({
   // Position ticks arrive about four times a second. Animate between them on
   // the UI thread so the bar creeps continuously instead of jumping, and use
   // the same value for scrubbing so the thumb tracks the finger live.
+  const reducedMotion = useReducedMotion();
   const animatedFraction = useSharedValue(displayedFraction);
   const lastTickAt = useRef(0);
   useEffect(() => {
@@ -160,8 +161,8 @@ function SeekBar({
     const elapsed = lastTickAt.current ? now - lastTickAt.current : 500;
     lastTickAt.current = now;
 
-    if (progress < animatedFraction.value) {
-      // A new track or a backwards seek: rewind immediately.
+    if (reducedMotion || progress < animatedFraction.value) {
+      // Reduced motion, a new track, or a backwards seek: snap immediately.
       animatedFraction.value = progress;
       return;
     }
@@ -170,13 +171,7 @@ function SeekBar({
       duration: Math.min(1000, Math.max(250, elapsed)),
       easing: Easing.linear,
     });
-  }, [animatedFraction, draftFraction, progress]);
-  const fillAnimatedStyle = useAnimatedStyle(() => ({
-    width: `${animatedFraction.value * 100}%`,
-  }));
-  const thumbAnimatedStyle = useAnimatedStyle(() => ({
-    left: `${animatedFraction.value * 100}%`,
-  }));
+  }, [animatedFraction, draftFraction, progress, reducedMotion]);
   const fineSpanSeconds = Math.min(FINE_WINDOW_SECONDS, durationSeconds);
   const fineSpanRef = useRef(fineSpanSeconds);
   fineSpanRef.current = fineSpanSeconds;
@@ -364,6 +359,20 @@ function SeekBar({
     onSeek(Math.min(durationSeconds, Math.max(0, positionSeconds + delta)));
   };
 
+  const thumbScale = useSharedValue(1);
+  const isScrubbing = draftFraction !== null;
+  useEffect(() => {
+    const target = isScrubbing ? 1.5 : 1;
+    thumbScale.value = reducedMotion ? target : withSpring(target, pressSpring);
+  }, [isScrubbing, reducedMotion, thumbScale]);
+  const fillAnimatedStyle = useAnimatedStyle(() => ({
+    width: `${animatedFraction.value * 100}%`,
+  }));
+  const thumbAnimatedStyle = useAnimatedStyle(() => ({
+    left: `${animatedFraction.value * 100}%`,
+    transform: [{ translateY: -8 }, { scale: thumbScale.value }],
+  }));
+
   return (
     <View className="mx-4 mt-7" style={{ alignSelf: 'stretch' }}>
       <View
@@ -407,7 +416,7 @@ function SeekBar({
           style={{
             top: '50%',
             transform: [{ translateY: -3 }],
-            backgroundColor: colors.surfaceContainerHigh,
+            backgroundColor: colors.surfaceContainerHighest,
           }}
         >
           <Animated.View
@@ -417,12 +426,11 @@ function SeekBar({
         </View>
         <Animated.View
           pointerEvents="none"
-          className="absolute h-3.5 w-3.5 rounded-md3-full"
+          className="absolute h-4 w-4 rounded-md3-full"
           style={[
             {
               top: '50%',
-              transform: [{ translateY: -6 }],
-              marginLeft: -7,
+              marginLeft: -8,
               backgroundColor: colors.primary,
               opacity: durationSeconds > 0 ? 1 : 0,
             },
@@ -498,14 +506,14 @@ function SeekBar({
         ) : null}
       </View>
       <View className="flex-row justify-between">
-        <Text className="text-body-small text-on-surface-variant">
+        <Text className="text-label-medium text-on-surface-variant">
           {formatTime(
             draftFraction === null
               ? positionSeconds
               : displayedFraction * durationSeconds,
           )}
         </Text>
-        <Text className="text-body-small text-on-surface-variant">
+        <Text className="text-label-medium text-on-surface-variant">
           {formatTime(durationSeconds)}
         </Text>
       </View>
@@ -914,27 +922,19 @@ export function FullPlayer({
         style={{ height: PLAYER_HEADER_HEIGHT }}
         className="flex-row items-center overflow-hidden px-4"
       >
-        <Pressable
-          accessibilityRole="button"
+        <IconButton
+          icon={{
+            ios: 'chevron.down',
+            android: 'keyboard_arrow_down',
+            web: 'keyboard_arrow_down',
+          }}
           accessibilityLabel="Collapse player"
           accessibilityHint="Swiping down also collapses the player"
           onPress={onCollapse}
-          style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-          className="h-12 w-12 items-center justify-center"
-        >
-          <SymbolView
-            name={{
-              ios: 'chevron.down',
-              android: 'keyboard_arrow_down',
-              web: 'keyboard_arrow_down',
-            }}
-            size={24}
-            tintColor={colors.onSurface}
-          />
-        </Pressable>
+        />
         <Text
           numberOfLines={1}
-          className="flex-1 text-center text-body-small font-medium text-on-surface-variant"
+          className="flex-1 text-center text-label-medium font-medium text-on-surface-variant"
         >
           {queueLabel
             ? isShuffling
@@ -942,7 +942,10 @@ export function FullPlayer({
               : queueLabel
             : ''}
         </Text>
-        <View className="h-12 w-12 items-center justify-center">
+        <View
+          style={{ width: 48, height: 48 }}
+          className="items-center justify-center"
+        >
           {onAddToPlaylist ? (
             <FilterDropdown
               label="More"
@@ -963,7 +966,7 @@ export function FullPlayer({
       >
         <GestureDetector gesture={coverPanGesture}>
           <Animated.View
-            className="overflow-hidden rounded-md3-xl bg-surface-container-high"
+            className="overflow-hidden rounded-md3-lg bg-surface-container-high"
             style={[
               { width: artworkSize, height: artworkSize },
               coverAnimatedStyle,
@@ -993,7 +996,7 @@ export function FullPlayer({
         </GestureDetector>
 
         <View className="mt-8 w-full">
-          <MarqueeText textClassName="text-headline-small font-semibold text-on-surface">
+          <MarqueeText textClassName="text-headline-medium font-bold tracking-tight text-on-surface">
             {title}
           </MarqueeText>
           <View className="mt-1">
@@ -1011,7 +1014,7 @@ export function FullPlayer({
                 artistLinks.map((linkedArtist, index) => (
                   <Fragment key={linkedArtist.id}>
                     {index > 0 ? (
-                      <Text className="text-title-medium text-on-surface-variant">
+                      <Text className="text-title-medium font-medium text-on-surface-variant">
                         {', '}
                       </Text>
                     ) : null}
@@ -1021,7 +1024,7 @@ export function FullPlayer({
                       onPress={() => onOpenArtist(linkedArtist.id)}
                     >
                       <Text
-                        className="text-title-medium text-on-surface-variant"
+                        className="text-title-medium font-medium text-on-surface-variant"
                         numberOfLines={1}
                       >
                         {linkedArtist.name}
@@ -1031,7 +1034,7 @@ export function FullPlayer({
                 ))
               ) : (
                 <Text
-                  className="text-title-medium text-on-surface-variant"
+                  className="text-title-medium font-medium text-on-surface-variant"
                   numberOfLines={1}
                 >
                   {artist}
@@ -1049,7 +1052,7 @@ export function FullPlayer({
                     onPress={() => onOpenAlbum(album.id as string)}
                   >
                     <Text
-                      className="w-full text-title-medium text-on-surface-variant"
+                      className="w-full text-title-medium font-medium text-on-surface-variant"
                       numberOfLines={1}
                       ellipsizeMode="tail"
                     >
@@ -1058,7 +1061,7 @@ export function FullPlayer({
                   </Pressable>
                 ) : (
                   <Text
-                    className="w-full text-title-medium text-on-surface-variant"
+                    className="w-full text-title-medium font-medium text-on-surface-variant"
                     numberOfLines={1}
                     ellipsizeMode="tail"
                   >
@@ -1071,191 +1074,73 @@ export function FullPlayer({
         </View>
 
         <View className="mt-8 w-full flex-row items-center">
-          <View className="flex-1 items-center">
-            <View
-              className="h-12 w-12 overflow-hidden rounded-md3-full"
-              style={{ borderRadius: radius.full, overflow: 'hidden' }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isShuffling ? 'Turn shuffle off' : 'Turn shuffle on'
-                }
-                accessibilityState={{ selected: isShuffling }}
-                onPress={onShuffle}
-                className="h-full w-full items-center justify-center rounded-md3-full"
-                style={{
-                  borderRadius: radius.full,
-                  backgroundColor: isShuffling
-                    ? colors.primaryContainer
-                    : 'transparent',
-                }}
-                android_ripple={{
-                  color: rippleColor,
-                  borderless: false,
-                  radius: 24,
-                }}
-              >
-                <SymbolView
-                  name={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
-                  size={ICON_SIZES.small}
-                  tintColor={
-                    isShuffling
-                      ? colors.onPrimaryContainer
-                      : colors.onSurfaceVariant
-                  }
-                />
-              </Pressable>
-            </View>
-          </View>
+          <IconButton
+            icon={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
+            variant={isShuffling ? 'active' : 'standard'}
+            selected={isShuffling}
+            accessibilityLabel={
+              isShuffling ? 'Turn shuffle off' : 'Turn shuffle on'
+            }
+            onPress={onShuffle}
+            iconSize={20}
+          />
 
-          <View className="flex flex-1 flex-row items-center justify-center gap-3">
-            <View
-              className="h-12 w-12 overflow-hidden rounded-md3-full"
-              style={{ borderRadius: radius.full, overflow: 'hidden' }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Previous track"
-                disabled={isLoading || isCoverTransitioning}
-                onPress={onPrevious}
-                className="h-full w-full items-center justify-center rounded-md3-full"
-                style={{
-                  borderRadius: radius.full,
-                  opacity: isLoading ? 0.38 : 1,
-                }}
-                android_ripple={{
-                  color: rippleColor,
-                  borderless: false,
-                  radius: 24,
-                }}
-              >
-                <SymbolView
-                  name={{
-                    ios: 'backward.end.fill',
-                    android: 'skip_previous',
-                    web: 'skip_previous',
-                  }}
-                  tintColor={colors.onSurfaceVariant}
-                />
-              </Pressable>
-            </View>
-
-            <View
-              className="h-16 w-16 overflow-hidden rounded-md3-full"
-              style={{ borderRadius: radius.full, overflow: 'hidden' }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isPlaying ? 'Pause playback' : 'Resume playback'
-                }
-                disabled={isLoading}
-                onPress={onToggle}
-                className="h-full w-full items-center justify-center rounded-md3-full bg-primary-container"
-                style={{
-                  borderRadius: radius.full,
-                  opacity: isLoading ? 0.38 : 1,
-                }}
-                android_ripple={{
-                  color: rippleColor,
-                  borderless: false,
-                  radius: 32,
-                }}
-              >
-                <SymbolView
-                  name={{
-                    ios: isPlaying ? 'pause.fill' : 'play.fill',
-                    android: isPlaying ? 'pause' : 'play_arrow',
-                    web: isPlaying ? 'pause' : 'play_arrow',
-                  }}
-                  size={ICON_SIZES.xlarge}
-                  tintColor={colors.onPrimaryContainer}
-                />
-              </Pressable>
-            </View>
-
-            <View
-              className="h-12 w-12 overflow-hidden rounded-md3-full"
-              style={{ borderRadius: radius.full, overflow: 'hidden' }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Next track"
-                disabled={isLoading || isCoverTransitioning}
-                onPress={onNext}
-                className="h-full w-full items-center justify-center rounded-md3-full"
-                style={{
-                  borderRadius: radius.full,
-                  opacity: isLoading ? 0.38 : 1,
-                }}
-                android_ripple={{
-                  color: rippleColor,
-                  borderless: false,
-                  radius: 24,
-                }}
-              >
-                <SymbolView
-                  name={{
-                    ios: 'forward.end.fill',
-                    android: 'skip_next',
-                    web: 'skip_next',
-                  }}
-                  tintColor={colors.onSurfaceVariant}
-                />
-              </Pressable>
-            </View>
+          <View className="flex-1 flex-row items-center justify-center gap-3">
+            <IconButton
+              icon={{
+                ios: 'backward.end.fill',
+                android: 'skip_previous',
+                web: 'skip_previous',
+              }}
+              variant="tonal"
+              accessibilityLabel="Previous track"
+              disabled={isLoading || isCoverTransitioning}
+              onPress={onPrevious}
+              iconSize={24}
+            />
+            <PlayButton
+              variant="circle"
+              tone="tonal"
+              size={64}
+              iconSize={ICON_SIZES.xlarge}
+              isPlaying={isPlaying}
+              disabled={isLoading}
+              onPress={onToggle}
+              accessibilityLabel={
+                isPlaying ? 'Pause playback' : 'Resume playback'
+              }
+            />
+            <IconButton
+              icon={{
+                ios: 'forward.end.fill',
+                android: 'skip_next',
+                web: 'skip_next',
+              }}
+              variant="tonal"
+              accessibilityLabel="Next track"
+              disabled={isLoading || isCoverTransitioning}
+              onPress={onNext}
+              iconSize={24}
+            />
           </View>
-          <View className="flex-1 items-center">
-            <View
-              className="h-12 w-12 overflow-hidden rounded-md3-full"
-              style={{ borderRadius: radius.full, overflow: 'hidden' }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  repeatMode === 'off'
-                    ? 'Repeat current track once'
-                    : repeatMode === 'one'
-                      ? 'Repeat all tracks'
-                      : 'Turn repeat off'
-                }
-                accessibilityState={{ selected: repeatMode !== 'off' }}
-                onPress={onLoop}
-                className="h-full w-full items-center justify-center rounded-md3-full"
-                style={{
-                  borderRadius: radius.full,
-                  backgroundColor:
-                    repeatMode !== 'off'
-                      ? colors.primaryContainer
-                      : 'transparent',
-                }}
-                android_ripple={{
-                  color: rippleColor,
-                  borderless: false,
-                  radius: 24,
-                }}
-              >
-                <SymbolView
-                  name={
-                    repeatMode === 'one'
-                      ? {
-                          ios: 'repeat.1',
-                          android: 'repeat_one',
-                          web: 'repeat_one',
-                        }
-                      : { ios: 'repeat', android: 'repeat', web: 'repeat' }
-                  }
-                  size={ICON_SIZES.small}
-                  tintColor={
-                    repeatMode !== 'off'
-                      ? colors.onPrimaryContainer
-                      : colors.onSurfaceVariant
-                  }
-                />
-              </Pressable>
-            </View>
-          </View>
+          <IconButton
+            icon={
+              repeatMode === 'one'
+                ? { ios: 'repeat.1', android: 'repeat_one', web: 'repeat_one' }
+                : { ios: 'repeat', android: 'repeat', web: 'repeat' }
+            }
+            variant={repeatMode !== 'off' ? 'active' : 'standard'}
+            selected={repeatMode !== 'off'}
+            accessibilityLabel={
+              repeatMode === 'off'
+                ? 'Repeat current track once'
+                : repeatMode === 'one'
+                  ? 'Repeat all tracks'
+                  : 'Turn repeat off'
+            }
+            onPress={onLoop}
+            iconSize={20}
+          />
         </View>
 
         <SeekBarWithProgress
@@ -1287,8 +1172,8 @@ export function FullPlayer({
               height: queueSheetHeight,
               elevation: 20,
               overflow: 'hidden',
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: radius.xl,
+              borderTopRightRadius: radius.xl,
               backgroundColor: colors.surfaceContainer,
             },
             queueSheetAnimatedStyle,
@@ -1305,31 +1190,37 @@ export function FullPlayer({
                 setIsQueueDragging(false);
                 setQueueSheetLevel(isQueueOpen ? 'closed' : 'peek');
               }}
-              className="h-full flex-row items-center justify-center gap-2"
+              className="h-full items-center justify-center"
               android_ripple={{ color: rippleColor }}
             >
-              <SymbolView
-                name={
-                  !isQueueOpen
-                    ? {
-                        ios: 'chevron.up',
-                        android: 'keyboard_arrow_up',
-                        web: 'keyboard_arrow_up',
-                      }
-                    : {
-                        ios: 'chevron.down',
-                        android: 'keyboard_arrow_down',
-                        web: 'keyboard_arrow_down',
-                      }
-                }
-                tintColor={colors.onSurfaceVariant}
+              <View
+                className="mb-1.5 h-1 w-9 rounded-md3-full"
+                style={{ backgroundColor: colors.outlineVariant }}
               />
-              <Text className="text-body-medium font-medium text-on-surface">
-                Up next
-              </Text>
-              <Text className="text-body-small text-on-surface-variant">
-                {queueTracks.length}
-              </Text>
+              <View className="flex-row items-center justify-center gap-2">
+                <SymbolView
+                  name={
+                    !isQueueOpen
+                      ? {
+                          ios: 'chevron.up',
+                          android: 'keyboard_arrow_up',
+                          web: 'keyboard_arrow_up',
+                        }
+                      : {
+                          ios: 'chevron.down',
+                          android: 'keyboard_arrow_down',
+                          web: 'keyboard_arrow_down',
+                        }
+                  }
+                  tintColor={colors.onSurfaceVariant}
+                />
+                <Text className="text-label-large font-semibold text-on-surface">
+                  Up next
+                </Text>
+                <Text className="text-label-medium text-on-surface-variant">
+                  {queueTracks.length}
+                </Text>
+              </View>
             </Pressable>
           </View>
           {isQueueOpen && queueTracks.length > 0 ? (
@@ -1365,7 +1256,11 @@ export function FullPlayer({
                   {track.artworkUri ? (
                     <Image
                       source={{ uri: track.artworkUri }}
-                      style={{ width: 40, height: 40, borderRadius: radius.sm }}
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: radius.sm,
+                      }}
                       contentFit="cover"
                       cachePolicy="memory-disk"
                     />
@@ -1384,20 +1279,20 @@ export function FullPlayer({
                   )}
                   <View className="flex-1">
                     <Text
-                      className="text-body-medium text-on-surface"
+                      className="text-body-medium font-medium text-on-surface"
                       numberOfLines={1}
                     >
                       {track.title}
                     </Text>
                     <Text
-                      className="mt-0.5 text-body-small leading-4 text-on-surface-variant opacity-70"
+                      className="mt-0.5 text-body-small leading-4 text-on-surface-variant"
                       numberOfLines={1}
                     >
                       {track.artist}
                     </Text>
                   </View>
                   {track.durationSeconds != null ? (
-                    <Text className="ml-3 text-body-small text-on-surface-variant opacity-70">
+                    <Text className="ml-3 text-label-medium text-on-surface-variant">
                       {formatTime(track.durationSeconds)}
                     </Text>
                   ) : null}

@@ -6,10 +6,9 @@ import {
   RNHostView,
 } from '@expo/ui/jetpack-compose';
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { Platform, View } from 'react-native';
+import { IconButton } from './IconButton';
 
 const MENU_ICON = {
   ios: 'ellipsis',
@@ -19,7 +18,6 @@ const MENU_ICON = {
 
 export function TabMenuButton() {
   const [isMenuExpanded, setIsMenuExpanded] = useState(false);
-  const { colors, rippleColor } = useMaterialTheme();
 
   const openSettings = () => {
     setIsMenuExpanded(false);
@@ -28,22 +26,17 @@ export function TabMenuButton() {
 
   if (Platform.OS !== 'android') {
     return (
-      <View className="h-12 w-12 overflow-hidden rounded-md3-full">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open settings"
-          onPress={openSettings}
-          style={({ pressed }) => (pressed ? { opacity: 0.6 } : undefined)}
-          className="h-full w-full items-center justify-center"
-        >
-          <SymbolView name={MENU_ICON} size={24} tintColor={colors.onSurface} />
-        </Pressable>
-      </View>
+      <IconButton
+        icon={MENU_ICON}
+        accessibilityLabel="Open settings"
+        onPress={openSettings}
+        size={40}
+      />
     );
   }
 
   return (
-    <View className="h-12 w-12 overflow-hidden rounded-md3-full">
+    <View style={{ width: 40, height: 40 }}>
       <Host matchContents>
         <DropdownMenu
           expanded={isMenuExpanded}
@@ -51,19 +44,12 @@ export function TabMenuButton() {
         >
           <DropdownMenu.Trigger>
             <RNHostView matchContents>
-              <Pressable
-                accessibilityRole="button"
+              <IconButton
+                icon={MENU_ICON}
                 accessibilityLabel="Open menu"
                 onPress={() => setIsMenuExpanded(true)}
-                android_ripple={{ color: rippleColor, borderless: true }}
-                className="h-12 w-12 items-center justify-center"
-              >
-                <SymbolView
-                  name={MENU_ICON}
-                  size={24}
-                  tintColor={colors.onSurface}
-                />
-              </Pressable>
+                size={40}
+              />
             </RNHostView>
           </DropdownMenu.Trigger>
           <DropdownMenu.Items>

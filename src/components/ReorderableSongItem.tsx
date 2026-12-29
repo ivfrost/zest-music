@@ -25,6 +25,7 @@ type ReorderableSongItemProps = {
   subtitle: string;
   artworkUri: string | null;
   durationSeconds?: number | null;
+  highlighted?: boolean;
   iconColor: string;
   rippleColor: string;
   background: string;
@@ -46,6 +47,7 @@ export function ReorderableSongItem({
   subtitle,
   artworkUri,
   durationSeconds,
+  highlighted = false,
   iconColor,
   rippleColor,
   background,
@@ -151,6 +153,7 @@ export function ReorderableSongItem({
         subtitle={subtitle}
         artworkUri={artworkUri}
         durationSeconds={durationSeconds}
+        highlighted={highlighted}
         iconColor={iconColor}
         rippleColor={rippleColor}
         dragHandle={handle}

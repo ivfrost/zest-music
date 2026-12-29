@@ -1,5 +1,5 @@
-import z from 'zod';
 import { releaseSelectSchema } from '@/db/selects';
+import z from 'zod';
 
 export const ReleaseSchema = releaseSelectSchema.extend({
   id: z.uuid(),

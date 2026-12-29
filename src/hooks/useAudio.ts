@@ -1,9 +1,9 @@
-import { useContext } from 'react';
 import {
   AudioActionsContext,
   AudioProgressContext,
   AudioReactContext,
 } from '@/audio/AudioProvider';
+import { useContext } from 'react';
 
 export function useAudio() {
   const context = useContext(AudioReactContext);

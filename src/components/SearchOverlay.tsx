@@ -1,6 +1,41 @@
+import {
+  createQueueFromSongList,
+  getSongDisplayInfo,
+} from '@/audio/trackHelpers';
+import { ActionSheet } from '@/components/ActionSheet';
+import { ArtistRow } from '@/components/ArtistRow';
+import { EmptyState } from '@/components/EmptyState';
+import { IconButton } from '@/components/IconButton';
+import { PlayButton } from '@/components/PlayButton';
+import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
+import RowSeparator, { useRowSeparator } from '@/components/RowSeparator';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
+import { SongRow } from '@/components/SongRow';
+import { useArtistImages } from '@/hooks/useArtistImages';
+import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import useMusicLocations from '@/hooks/useMusicLocation';
+import { type PlaylistSummary, usePlaylists } from '@/hooks/usePlaylists';
+import { usePreferences } from '@/hooks/usePreferences';
+import { setAlbumFilter } from '@/lib/albumFilter';
+import { artistImageUrl } from '@/lib/artistImages';
+import {
+  DENSE_ROW_HEIGHT,
+  DENSE_ROW_SINGLE_LINE_HEIGHT,
+  LIBRARY_LIST_PROPS,
+  LIBRARY_SEPARATOR_HEIGHT,
+  fixedItemLayout,
+} from '@/lib/listVirtualization';
+import { usePlayStats } from '@/lib/playStats';
+import { artistImageSource } from '@/lib/preferences';
+import { foldForSearch, scoreSearchMatch } from '@/lib/search';
+import type { Artist } from '@/types/artists';
+import type { ReleaseSummary } from '@/types/releases';
+import type { Song } from '@/types/songs';
 import { router, usePathname } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -13,38 +48,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  createQueueFromSongList,
-  getSongDisplayInfo,
-} from '@/audio/trackHelpers';
-import { ActionSheet } from '@/components/ActionSheet';
-import { ArtistRow } from '@/components/ArtistRow';
-import { EmptyState } from '@/components/EmptyState';
-import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
-import { useRowSeparator } from '@/components/RowSeparator';
-import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
-import { SongRow } from '@/components/SongRow';
-import { useArtistImages } from '@/hooks/useArtistImages';
-import { useAudioActions } from '@/hooks/useAudio';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import useMusicLocations from '@/hooks/useMusicLocation';
-import { type PlaylistSummary, usePlaylists } from '@/hooks/usePlaylists';
-import { usePreferences } from '@/hooks/usePreferences';
-import { setAlbumFilter } from '@/lib/albumFilter';
-import { artistImageUrl } from '@/lib/artistImages';
-import { usePlayStats } from '@/lib/playStats';
-import { artistImageSource } from '@/lib/preferences';
-import {
-  DENSE_ROW_HEIGHT,
-  DENSE_ROW_SINGLE_LINE_HEIGHT,
-  fixedItemLayout,
-  LIBRARY_LIST_PROPS,
-  LIBRARY_SEPARATOR_HEIGHT,
-} from '@/lib/listVirtualization';
-import { foldForSearch, scoreSearchMatch } from '@/lib/search';
-import type { Artist } from '@/types/artists';
-import type { ReleaseSummary } from '@/types/releases';
-import type { Song } from '@/types/songs';
 
 const TWO_LINE_ITEM_LAYOUT = fixedItemLayout(
   DENSE_ROW_HEIGHT + LIBRARY_SEPARATOR_HEIGHT,
@@ -117,7 +120,18 @@ export function SearchOverlay({
   const { songs, artists, releases, releaseById, artistNameById } =
     useMusicLocations();
   const playlists = usePlaylists();
+  const songArtworkById = useMemo(
+    () =>
+      new Map(
+        songs.map(song => [
+          song.id,
+          releaseById.get(song.releaseId)?.artworkUri ?? null,
+        ]),
+      ),
+    [songs, releaseById],
+  );
   const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
+  const { currentUri } = useAudio();
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const currentRoute = usePathname();
@@ -368,7 +382,19 @@ export function SearchOverlay({
               behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               className="flex-1"
             >
-              <View className="flex-row items-center gap-2 px-4 py-3">
+              <View className="h-12 flex-row items-center px-4">
+                <IconButton
+                  icon={{
+                    ios: 'chevron.down',
+                    android: 'keyboard_arrow_down',
+                    web: 'keyboard_arrow_down',
+                  }}
+                  accessibilityLabel="Close search"
+                  accessibilityHint="Closing search returns to your library"
+                  onPress={onClose}
+                />
+              </View>
+              <View className="flex-row items-center px-4 pb-3">
                 <View className="min-h-12 flex-1 flex-row items-center gap-2 rounded-md3-full bg-surface-container px-4">
                   <SymbolView
                     name={SEARCH_ICON}
@@ -410,63 +436,16 @@ export function SearchOverlay({
                     </Pressable>
                   ) : null}
                 </View>
-                <View className="h-12 w-12 overflow-hidden rounded-md3-full">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Close search"
-                    onPress={onClose}
-                    android_ripple={{ color: rippleColor, borderless: true }}
-                    style={({ pressed }) =>
-                      pressed ? { opacity: 0.7 } : undefined
-                    }
-                    className="h-full w-full items-center justify-center"
-                  >
-                    <SymbolView
-                      name={{ ios: 'xmark', android: 'close', web: 'close' }}
-                      size={24}
-                      tintColor={colors.onSurface}
-                    />
-                  </Pressable>
-                </View>
               </View>
 
-              <View className="mx-4 mb-2 flex-row gap-1 rounded-md3-full bg-surface-container p-1">
-                {SCOPES.map(option => {
-                  const selected = scope === option.value;
-                  return (
-                    <View
-                      key={option.value}
-                      className="flex-1 overflow-hidden rounded-md3-full"
-                    >
-                      <Pressable
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected }}
-                        onPress={() => setScope(option.value)}
-                        android_ripple={{
-                          color: rippleColor,
-                          borderless: true,
-                        }}
-                        style={({ pressed }) =>
-                          pressed ? { opacity: 0.7 } : undefined
-                        }
-                        className={`h-11 items-center justify-center rounded-md3-full ${
-                          selected ? 'bg-primary-container' : ''
-                        }`}
-                      >
-                        <Text
-                          numberOfLines={1}
-                          className={`text-body-medium font-medium ${
-                            selected
-                              ? 'text-on-primary-container'
-                              : 'text-on-surface-variant'
-                          }`}
-                        >
-                          {option.label}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  );
-                })}
+              <View className="mx-4 mb-2">
+                <SegmentedControl
+                  options={SCOPES}
+                  value={scope}
+                  onChange={setScope}
+                  role="tab"
+                  accessibilityLabel="Search scope"
+                />
               </View>
 
               {scope === 'songs' ? (
@@ -475,93 +454,62 @@ export function SearchOverlay({
                   {...LIBRARY_LIST_PROPS}
                   getItemLayout={TWO_LINE_ITEM_LAYOUT}
                   data={songResults}
+                  extraData={currentUri}
                   keyExtractor={song => song.uri}
                   keyboardShouldPersistTaps="handled"
                   contentContainerClassName="py-2"
-                  ItemSeparatorComponent={renderSeparator}
                   ListHeaderComponent={
                     songResults.length > 0 ? (
-                      <View className="flex-row items-center py-1 pl-4 pr-1">
-                        <Text className="flex-1 text-body-medium text-on-surface-variant">
+                      <View className="flex-row items-center py-1 pl-4 pr-2">
+                        <Text className="flex-1 text-label-large font-medium text-on-surface-variant">
                           {songResults.length}{' '}
                           {songResults.length === 1 ? 'song' : 'songs'}
                         </Text>
-                        <View className="overflow-hidden rounded-md3-full">
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Shuffle all, ${songResults.length} songs`}
-                            onPress={() => {
-                              const firstSong = songResults[0];
-                              if (!firstSong) return;
-                              void playTrack(
-                                firstSong.uri,
-                                {
-                                  currentRoute,
-                                  label: 'Search results',
-                                  queue: createQueueFromSongList(
-                                    songResults,
-                                    firstSong.uri,
-                                  ),
-                                },
-                                { shuffle: true },
-                              );
-                            }}
-                            android_ripple={{
-                              color: rippleColor,
-                              borderless: true,
-                            }}
-                            style={({ pressed }) =>
-                              pressed ? { opacity: 0.7 } : undefined
-                            }
-                            className="h-12 w-12 items-center justify-center"
-                          >
-                            <SymbolView
-                              name={{
-                                ios: 'shuffle',
-                                android: 'shuffle',
-                                web: 'shuffle',
-                              }}
-                              size={24}
-                              tintColor={colors.onSurfaceVariant}
-                            />
-                          </Pressable>
-                        </View>
-                        <View className="overflow-hidden rounded-md3-full">
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Play all, ${songResults.length} songs`}
-                            onPress={() => {
-                              const firstSong = songResults[0];
-                              if (!firstSong) return;
-                              void playTrack(firstSong.uri, {
+                        <IconButton
+                          icon={{
+                            ios: 'shuffle',
+                            android: 'shuffle',
+                            web: 'shuffle',
+                          }}
+                          accessibilityLabel={`Shuffle all, ${songResults.length} songs`}
+                          onPress={() => {
+                            const firstSong = songResults[0];
+                            if (!firstSong) return;
+                            void playTrack(
+                              firstSong.uri,
+                              {
                                 currentRoute,
                                 label: 'Search results',
                                 queue: createQueueFromSongList(
                                   songResults,
                                   firstSong.uri,
                                 ),
-                              });
-                            }}
-                            android_ripple={{
-                              color: rippleColor,
-                              borderless: true,
-                            }}
-                            style={({ pressed }) =>
-                              pressed ? { opacity: 0.7 } : undefined
-                            }
-                            className="h-12 w-12 items-center justify-center"
-                          >
-                            <SymbolView
-                              name={{
-                                ios: 'play.fill',
-                                android: 'play_arrow',
-                                web: 'play_arrow',
-                              }}
-                              size={24}
-                              tintColor={colors.onSurfaceVariant}
-                            />
-                          </Pressable>
-                        </View>
+                              },
+                              { shuffle: true },
+                            );
+                          }}
+                          size={40}
+                          iconSize={20}
+                        />
+                        <PlayButton
+                          variant="circle"
+                          tone="flat"
+                          size={40}
+                          iconSize={22}
+                          accessibilityLabel={`Play all, ${songResults.length} songs`}
+                          onPress={() => {
+                            const firstSong = songResults[0];
+                            if (!firstSong) return;
+                            void playTrack(firstSong.uri, {
+                              currentRoute,
+                              label: 'Search results',
+                              queue: createQueueFromSongList(
+                                songResults,
+                                firstSong.uri,
+                              ),
+                            });
+                          }}
+                        />
                       </View>
                     ) : undefined
                   }
@@ -573,7 +521,7 @@ export function SearchOverlay({
                       action={scopeSwitchAction}
                     />
                   }
-                  renderItem={({ item: song }) => {
+                  renderItem={({ item: song, index }) => {
                     const release = releaseById.get(song.releaseId);
                     const { title, artist } = getSongDisplayInfo(
                       song,
@@ -586,27 +534,44 @@ export function SearchOverlay({
                     const subtitle = [artist || 'Unknown Artist', albumTitle]
                       .filter(Boolean)
                       .join(' · ');
+                    const isCurrent = currentUri === song.uri;
+                    const nextIsCurrent =
+                      currentUri != null &&
+                      songResults[index + 1]?.uri === currentUri;
+                    const showSeparator =
+                      index < songResults.length - 1 &&
+                      !isCurrent &&
+                      !nextIsCurrent;
 
                     return (
-                      <SongRow
-                        title={title}
-                        subtitle={subtitle}
-                        artworkUri={release?.artworkUri ?? null}
-                        durationSeconds={song.duration}
-                        iconColor={colors.onSurfaceVariant}
-                        rippleColor={rippleColor}
-                        onPress={() =>
-                          void playTrack(song.uri, {
-                            currentRoute,
-                            label: 'Search results',
-                            queue: createQueueFromSongList(
-                              songResults,
-                              song.uri,
-                            ),
-                          })
-                        }
-                        onLongPress={() => setActionSong(song)}
-                      />
+                      <Fragment>
+                        <SongRow
+                          title={title}
+                          subtitle={subtitle}
+                          artworkUri={release?.artworkUri ?? null}
+                          durationSeconds={song.duration}
+                          highlighted={isCurrent}
+                          iconColor={colors.onSurfaceVariant}
+                          rippleColor={rippleColor}
+                          onPress={() =>
+                            void playTrack(song.uri, {
+                              currentRoute,
+                              label: 'Search results',
+                              queue: createQueueFromSongList(
+                                songResults,
+                                song.uri,
+                              ),
+                            })
+                          }
+                          onLongPress={() => setActionSong(song)}
+                        />
+                        {showSeparator ? (
+                          <RowSeparator
+                            dividerColor={dividerColor}
+                            insetStart={ROW_SEPARATOR_INSET}
+                          />
+                        ) : null}
+                      </Fragment>
                     );
                   }}
                 />
@@ -719,6 +684,13 @@ export function SearchOverlay({
                       subtitle={`${playlist.songCount} ${
                         playlist.songCount === 1 ? 'song' : 'songs'
                       }`}
+                      artworkUri={
+                        playlist.firstSongId
+                          ? (songArtworkById.get(playlist.firstSongId) ?? null)
+                          : null
+                      }
+                      coverIcon={playlist.coverIcon}
+                      coverColor={playlist.coverColor}
                       icon={{
                         ios: 'music.note.list',
                         android: 'queue_music',

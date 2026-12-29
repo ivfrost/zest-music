@@ -1,17 +1,17 @@
-import { usePathname } from 'expo-router';
-import { NativeTabs } from 'expo-router/native-tabs';
-import { useCallback, useMemo, useState } from 'react';
-import { Platform, View } from 'react-native';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
+import { SearchOverlay } from '@/components/SearchOverlay';
+import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import {
   MiniPlayerAccessory,
   PlayerLayer,
 } from '@/components/player/PlayerLayer';
-import { SearchOverlay } from '@/components/SearchOverlay';
-import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { TabBarContext } from '@/context/TabBarContext';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { closeSearch, useIsSearchOpen } from '@/lib/searchOverlay';
+import { usePathname } from 'expo-router';
+import { NativeTabs } from 'expo-router/native-tabs';
+import { useCallback, useMemo, useState } from 'react';
+import { Platform, View } from 'react-native';
 
 export default function TabsLayout() {
   const [isTabBarHidden, setIsTabBarHidden] = useState(false);

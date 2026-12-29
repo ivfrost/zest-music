@@ -1,6 +1,8 @@
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { formatDuration } from '@/lib/format';
+import { SymbolView } from 'expo-symbols';
 import type { ComponentProps, ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import { formatDuration } from '@/lib/format';
 import { LastPlayedLabel } from './LastPlayedLabel';
 import { Row } from './Row';
 
@@ -15,6 +17,7 @@ type SongRowProps = {
   durationSeconds?: number | null;
   lastPlayedAt?: number | null;
   highlighted?: boolean;
+  focused?: boolean;
   dragHandle?: ReactNode;
   onLayout?: ComponentProps<typeof Row>['onLayout'];
 };
@@ -23,35 +26,59 @@ export function SongRow({
   durationSeconds,
   lastPlayedAt,
   highlighted = false,
+  focused = false,
   dragHandle,
   ...props
 }: SongRowProps) {
-  const trailing =
-    dragHandle != null ? (
-      <View className="ml-2 flex-row items-center">
-        {lastPlayedAt != null ? (
-          <LastPlayedLabel timestamp={lastPlayedAt} />
-        ) : durationSeconds != null ? (
-          <Text className="text-body-medium text-on-surface-variant opacity-70">
-            {formatDuration(durationSeconds)}
-          </Text>
-        ) : null}
-        {dragHandle}
-      </View>
-    ) : lastPlayedAt != null ? (
-      <LastPlayedLabel timestamp={lastPlayedAt} />
-    ) : durationSeconds != null ? (
-      <Text className="ml-3 text-body-medium text-on-surface-variant opacity-70">
-        {formatDuration(durationSeconds)}
-      </Text>
-    ) : undefined;
+  const { colors } = useMaterialTheme();
+  const trailingColor = highlighted
+    ? colors.onSecondaryContainer
+    : colors.onSurfaceVariant;
+  const hasInfo =
+    highlighted || lastPlayedAt != null || durationSeconds != null;
+  const hasTrailing = hasInfo || dragHandle != null;
 
   return (
     <Row
       {...props}
-      dense
       highlighted={highlighted}
-      trailing={trailing}
+      focused={focused}
+      dense
+      trailing={
+        hasTrailing ? (
+          <View className="ml-3 flex-row items-center gap-2">
+            {highlighted ? (
+              <SymbolView
+                name={{
+                  ios: 'waveform',
+                  android: 'graphic_eq',
+                  web: 'graphic_eq',
+                }}
+                size={16}
+                tintColor={trailingColor}
+              />
+            ) : null}
+            {lastPlayedAt != null ? (
+              <LastPlayedLabel
+                timestamp={lastPlayedAt}
+                highlighted={highlighted}
+                inline
+              />
+            ) : durationSeconds != null ? (
+              <Text
+                className={`text-label-medium ${
+                  highlighted
+                    ? 'text-on-secondary-container'
+                    : 'text-on-surface-variant'
+                }`}
+              >
+                {formatDuration(durationSeconds)}
+              </Text>
+            ) : null}
+            {dragHandle}
+          </View>
+        ) : undefined
+      }
       icon={{ ios: 'music.note', android: 'music_note', web: 'music_note' }}
     />
   );

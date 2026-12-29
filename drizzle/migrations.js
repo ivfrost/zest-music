@@ -6,17 +6,18 @@ import m0002 from './20261109125131_glamorous_stone_men/migration.sql';
 import m0003 from './20261111125031_add_track_number/migration.sql';
 import m0004 from './20261111141959_mature_black_crow/migration.sql';
 import m0005 from './20261122111233_productive_tempest/migration.sql';
-import m0006 from './20261229165756_little_silver_samurai/migration.sql';
+import m0006 from './20261229165009_add_playlist_cover/migration.sql';
+import m0007 from './20261229165756_little_silver_samurai/migration.sql';
 
-  export default {
-    migrations: {
-      "20261108222257_giant_crystal": m0000,
-"20261108234507_slow_bedlam": m0001,
-"20261109125131_glamorous_stone_men": m0002,
-"20261111125031_add_track_number": m0003,
-"20261111141959_mature_black_crow": m0004,
-"20261122111233_productive_tempest": m0005,
-"20261229165756_little_silver_samurai": m0006
-}
-  }
-  
+export default {
+  migrations: {
+    '20261108222257_giant_crystal': m0000,
+    '20261108234507_slow_bedlam': m0001,
+    '20261109125131_glamorous_stone_men': m0002,
+    '20261111125031_add_track_number': m0003,
+    '20261111141959_mature_black_crow': m0004,
+    '20261122111233_productive_tempest': m0005,
+    '20261229165009_add_playlist_cover': m0006,
+    '20261229165756_little_silver_samurai': m0007,
+  },
+};

@@ -1,14 +1,14 @@
+import {
+  type LibraryDatabase,
+  findOrCreateArtists,
+  findOrCreateRelease,
+} from '@/db/library';
+import * as schema from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { parseFromTokenizer } from 'music-metadata';
 import { fromBlob } from 'strtok3';
-import {
-  findOrCreateArtists,
-  findOrCreateRelease,
-  type LibraryDatabase,
-} from '@/db/library';
-import * as schema from '@/db/schema';
 import { readAudioTags as readNativeAudioTags } from '../../modules/audio-tags';
 import { AudioFileBlob } from './audioFileBlob';
 import {

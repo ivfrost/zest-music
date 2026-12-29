@@ -3,20 +3,20 @@ import { type Directory, File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import {
   AudioContext,
-  AudioManager,
   type AudioDeviceList,
+  AudioManager,
   type AudioTagHandle,
-  getAudioDuration,
   type MediaElementAudioSourceNode,
+  getAudioDuration,
 } from 'react-native-audio-api';
 import {
   closeSafFileDescriptor,
   openSafFileDescriptor,
 } from '../../modules/saf-file-descriptor';
 import {
+  PARTIAL_SUFFIX,
   getCacheDirectory,
   maintainAudioCache,
-  PARTIAL_SUFFIX,
   touchCacheEntry,
 } from './audioCache';
 

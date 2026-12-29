@@ -1,12 +1,12 @@
+import { audioEngine } from '@/audio/audioEngine';
+import { getSongDisplayInfo } from '@/audio/trackHelpers';
+import { useAudioActions } from '@/hooks/useAudio';
+import useMusicLocations from '@/hooks/useMusicLocation';
 import { useCallback, useEffect, useRef } from 'react';
 import {
   AudioManager,
   PlaybackNotificationManager,
 } from 'react-native-audio-api';
-import { audioEngine } from '@/audio/audioEngine';
-import { getSongDisplayInfo } from '@/audio/trackHelpers';
-import { useAudioActions } from '@/hooks/useAudio';
-import useMusicLocations from '@/hooks/useMusicLocation';
 
 const PROGRESS_UPDATE_MS = 5000;
 

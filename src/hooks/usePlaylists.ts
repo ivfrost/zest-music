@@ -1,15 +1,17 @@
+import type { LibraryDatabase } from '@/db/library';
+import * as schema from '@/db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle, useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo } from 'react';
-import * as schema from '@/db/schema';
-import type { LibraryDatabase } from '@/db/library';
 
 export interface PlaylistSummary {
   id: string;
   title: string;
   songCount: number;
   firstSongId: string | null;
+  coverIcon: string | null;
+  coverColor: string | null;
 }
 
 /** The provider's connection, wrapped once per connection for Drizzle. */
@@ -28,7 +30,12 @@ export function usePlaylists(): PlaylistSummary[] {
 
   const { data: playlists } = useLiveQuery(
     db
-      .select({ id: schema.playlists.id, title: schema.playlists.title })
+      .select({
+        id: schema.playlists.id,
+        title: schema.playlists.title,
+        coverIcon: schema.playlists.coverIcon,
+        coverColor: schema.playlists.coverColor,
+      })
       .from(schema.playlists)
       .orderBy(schema.playlists.title),
     [db],

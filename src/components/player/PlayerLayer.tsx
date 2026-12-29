@@ -1,3 +1,18 @@
+import { getCurrentTrackInfo, getSongDisplayInfo } from '@/audio/trackHelpers';
+import { FullPlayer } from '@/components/player/FullPlayer';
+import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
+import { useAudio } from '@/hooks/useAudio';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import useMusicLocations from '@/hooks/useMusicLocation';
+import { setAlbumFilter } from '@/lib/albumFilter';
+import {
+  MINI_PLAYER_GAP,
+  MINI_PLAYER_HEIGHT,
+  TAB_BAR_HEIGHT,
+} from '@/lib/layout';
+import { requestLocateSong } from '@/lib/locateSong';
+import { openSearch } from '@/lib/searchOverlay';
+import { radius } from '@/theme';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -16,21 +31,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { getCurrentTrackInfo, getSongDisplayInfo } from '@/audio/trackHelpers';
-import { FullPlayer } from '@/components/player/FullPlayer';
-import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
-import { useAudio } from '@/hooks/useAudio';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import useMusicLocations from '@/hooks/useMusicLocation';
-import { setAlbumFilter } from '@/lib/albumFilter';
-import { requestLocateSong } from '@/lib/locateSong';
-import { openSearch } from '@/lib/searchOverlay';
-import {
-  MINI_PLAYER_GAP,
-  MINI_PLAYER_HEIGHT,
-  TAB_BAR_HEIGHT,
-} from '@/lib/layout';
-import { radius } from '@/theme';
 
 type PlayerLayerProps = {
   layoutHeight: number;
@@ -194,12 +194,12 @@ export function PlayerLayer({
         interpolate(progress, [0, 1], [MINI_PLAYER_HEIGHT, layoutHeight]),
       ),
       left: interpolate(progress, [0, 1], [8, 0]),
-      borderRadius: interpolate(progress, [0, 1], [radius.lg, 0]),
+      borderRadius: interpolate(progress, [0, 1], [radius.xl, 0]),
       overflow: 'hidden',
       backgroundColor: interpolateColor(
         progress,
         [0, 1],
-        [colors.surfaceContainer, colors.background],
+        [colors.surfaceContainerHigh, colors.background],
       ),
     };
   });

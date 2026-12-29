@@ -15,10 +15,10 @@ export const LIBRARY_LIST_PROPS = {
   removeClippedSubviews: Platform.OS === 'android',
 } as const;
 
-/** Dense Row with a title and subtitle; the text column defines the height. */
-export const DENSE_ROW_HEIGHT = 56.25;
-/** Dense Row without a subtitle: artwork height plus vertical padding. */
-export const DENSE_ROW_SINGLE_LINE_HEIGHT = 52.5;
+/** Dense Row height: 52dp artwork with py-1.5 around it. */
+export const DENSE_ROW_HEIGHT = 62.5;
+/** Same footprint with or without a subtitle; the artwork defines the height. */
+export const DENSE_ROW_SINGLE_LINE_HEIGHT = 62.5;
 export const LIBRARY_SEPARATOR_HEIGHT = 1;
 
 /**

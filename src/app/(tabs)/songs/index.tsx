@@ -1,11 +1,9 @@
 import { useIsFocused, usePathname } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Pressable,
   Text,
   View,
 } from 'react-native';
@@ -17,29 +15,28 @@ import {
 import { ActionSheet } from '@/components/ActionSheet';
 import { FilterChip } from '@/components/FilterChip';
 import {
-  FilterDropdown,
   FILTER_ICON,
+  FilterDropdown,
   SORT_ICON,
 } from '@/components/FilterDropdown';
+import { IconButton } from '@/components/IconButton';
 import { ListCard } from '@/components/ListCard';
+import { PlayButton } from '@/components/PlayButton';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
-import { useRowSeparator } from '@/components/RowSeparator';
+import RowSeparator from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
-import { useAudioActions } from '@/hooks/useAudio';
+import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useFocusHighlight } from '@/hooks/useFocusHighlight';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import { usePreferences } from '@/hooks/usePreferences';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
-import {
-  fixedItemLayout,
-  LIBRARY_LIST_PROPS,
-} from '@/lib/listVirtualization';
+import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { clearLocateSongRequest, useLocateSongRequest } from '@/lib/locateSong';
 import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
@@ -82,10 +79,10 @@ export default function SongsTab() {
   } = useMusicLocations();
   const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
     useAudioActions();
+  const { currentUri } = useAudio();
   const currentRoute = usePathname();
   const isFocused = useIsFocused();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
@@ -340,11 +337,11 @@ export default function SongsTab() {
     <TabScreen>
       <ListCard
         titleRow={
-          <View className="h-12 flex-row items-center gap-2">
+          <View className="h-14 flex-row items-center gap-2">
             <Text
               accessibilityRole="header"
               numberOfLines={1}
-              className="text-title-large font-medium text-on-surface"
+              className="text-headline-medium font-bold tracking-tight text-on-surface"
             >
               Songs
             </Text>
@@ -356,88 +353,47 @@ export default function SongsTab() {
         label={countLabel}
         actions={
           <>
-            <View className="overflow-hidden rounded-md3-full">
-              <FilterDropdown
-                label={MODE_LABELS[mode]}
-                options={MODE_OPTIONS}
-                selectedIndex={MODES.indexOf(mode)}
-                onSelect={index => {
-                  const next = MODES[index];
-                  if (next) setMode(next);
-                }}
-                accessibilityLabel={`Filter songs, ${MODE_LABELS[mode]}`}
-                icon={FILTER_ICON}
-                disabled={albumId !== null}
-              />
-            </View>
-            <View className="overflow-hidden rounded-md3-full">
-              <FilterDropdown
-                label={SORT_LABELS[sort]}
-                options={SORT_OPTIONS}
-                selectedIndex={SORTS.indexOf(sort)}
-                onSelect={index => {
-                  const next = SORTS[index];
-                  if (next) setSort(next);
-                }}
-                accessibilityLabel={`Sort songs, ${SORT_LABELS[sort]}`}
-                icon={SORT_ICON}
-                disabled={albumId === null && mode !== 'all'}
-              />
-            </View>
-            <View className="overflow-hidden rounded-md3-full">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Shuffle all, ${visibleSongs.length} songs`}
-                accessibilityState={{ disabled: visibleSongs.length === 0 }}
-                disabled={visibleSongs.length === 0}
-                onPress={playAllShuffled}
-                android_ripple={{
-                  color: rippleColor,
-                  borderless: true,
-                }}
-                style={({ pressed }) => ({
-                  opacity: visibleSongs.length === 0 ? 0.24 : pressed ? 0.7 : 1,
-                })}
-                className="h-12 w-12 items-center justify-center"
-              >
-                <SymbolView
-                  name={{
-                    ios: 'shuffle',
-                    android: 'shuffle',
-                    web: 'shuffle',
-                  }}
-                  size={20}
-                  tintColor={colors.onSurfaceVariant}
-                />
-              </Pressable>
-            </View>
-            <View className="overflow-hidden rounded-md3-full">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Play all, ${visibleSongs.length} songs`}
-                accessibilityState={{ disabled: visibleSongs.length === 0 }}
-                disabled={visibleSongs.length === 0}
-                onPress={playAll}
-                android_ripple={{
-                  color: rippleColor,
-                  borderless: true,
-                }}
-                style={({ pressed }) => ({
-                  opacity: visibleSongs.length === 0 ? 0.24 : pressed ? 0.7 : 1,
-                })}
-                className="h-12 w-12 items-center justify-center"
-              >
-                <SymbolView
-                  name={{
-                    ios: 'play.fill',
-                    android: 'play_arrow',
-                    web: 'play_arrow',
-                  }}
-                  size={24}
-                  tintColor={colors.onSurfaceVariant}
-                />
-              </Pressable>
-            </View>
+            <FilterDropdown
+              label={MODE_LABELS[mode]}
+              options={MODE_OPTIONS}
+              selectedIndex={MODES.indexOf(mode)}
+              onSelect={index => {
+                const next = MODES[index];
+                if (next) setMode(next);
+              }}
+              accessibilityLabel={`Filter songs, ${MODE_LABELS[mode]}`}
+              icon={FILTER_ICON}
+              disabled={albumId !== null}
+            />
+            <FilterDropdown
+              label={SORT_LABELS[sort]}
+              options={SORT_OPTIONS}
+              selectedIndex={SORTS.indexOf(sort)}
+              onSelect={index => {
+                const next = SORTS[index];
+                if (next) setSort(next);
+              }}
+              accessibilityLabel={`Sort songs, ${SORT_LABELS[sort]}`}
+              icon={SORT_ICON}
+              disabled={albumId === null && mode !== 'all'}
+            />
+            <IconButton
+              icon={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
+              accessibilityLabel={`Shuffle all, ${visibleSongs.length} songs`}
+              disabled={visibleSongs.length === 0}
+              onPress={playAllShuffled}
+              size={40}
+              iconSize={20}
+            />
+            <PlayButton
+              variant="circle"
+              tone="flat"
+              size={40}
+              iconSize={22}
+              accessibilityLabel={`Play all, ${visibleSongs.length} songs`}
+              disabled={visibleSongs.length === 0}
+              onPress={playAll}
+            />
           </>
         }
       >
@@ -452,11 +408,10 @@ export default function SongsTab() {
             scrollEventThrottle={16}
             onContentSizeChange={restoreOffset}
             onScrollToIndexFailed={handleScrollToIndexFailed}
-            extraData={`${mode}|${sort}|${albumId ?? ''}|${showLastPlayed}|${highlightedUri ?? ''}`}
+            extraData={`${currentUri}|${mode}|${sort}|${albumId ?? ''}|${showLastPlayed}|${highlightedUri ?? ''}`}
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
-            ItemSeparatorComponent={renderSeparator}
             ListEmptyComponent={
               <Text className="p-6 text-on-surface-variant">
                 {emptyMessage}
@@ -474,27 +429,42 @@ export default function SongsTab() {
               const lastPlayedAt = showLastPlayed
                 ? (played.lastPlayedAt[song.uri] ?? song.lastPlayedAt ?? null)
                 : null;
+              const isCurrent = currentUri === song.uri;
+              const nextIsCurrent =
+                currentUri != null &&
+                visibleSongs[index + 1]?.uri === currentUri;
+              const showSeparator =
+                index < visibleSongs.length - 1 && !isCurrent && !nextIsCurrent;
 
               return (
-                <SongRow
-                  title={songTitle}
-                  subtitle={subtitle}
-                  artworkUri={release?.artworkUri ?? null}
-                  durationSeconds={song.duration}
-                  lastPlayedAt={lastPlayedAt}
-                  highlighted={highlightedUri === song.uri}
-                  iconColor={colors.onSurfaceVariant}
-                  rippleColor={rippleColor}
-                  onPress={() =>
-                    void playTrack(song.uri, {
-                      currentRoute,
-                      label: queueLabel,
-                      queue: createQueueFromSongList(visibleSongs, song.uri),
-                    })
-                  }
-                  onLongPress={() => setActionSong(song)}
-                  onLayout={index === 0 ? onRowLayout : undefined}
-                />
+                <Fragment>
+                  <SongRow
+                    title={songTitle}
+                    subtitle={subtitle}
+                    artworkUri={release?.artworkUri ?? null}
+                    durationSeconds={song.duration}
+                    lastPlayedAt={lastPlayedAt}
+                    highlighted={isCurrent}
+                    focused={highlightedUri === song.uri}
+                    iconColor={colors.onSurfaceVariant}
+                    rippleColor={rippleColor}
+                    onPress={() =>
+                      void playTrack(song.uri, {
+                        currentRoute,
+                        label: queueLabel,
+                        queue: createQueueFromSongList(visibleSongs, song.uri),
+                      })
+                    }
+                    onLongPress={() => setActionSong(song)}
+                    onLayout={index === 0 ? onRowLayout : undefined}
+                  />
+                  {showSeparator ? (
+                    <RowSeparator
+                      dividerColor={dividerColor}
+                      insetStart={ROW_SEPARATOR_INSET}
+                    />
+                  ) : null}
+                </Fragment>
               );
             }}
           />

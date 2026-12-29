@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import {
   type ArtistImage,
   fetchArtistImage,
@@ -8,6 +7,7 @@ import {
 } from '@/lib/artistImages';
 import type { Artist } from '@/types/artists';
 import type { ArtistImageSource } from '@/types/preferences';
+import { useEffect, useState } from 'react';
 
 /** MusicBrainz allows one request per second. */
 const REQUEST_INTERVAL_MS = 1_200;

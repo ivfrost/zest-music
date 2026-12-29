@@ -1,12 +1,17 @@
+import { ICON_SIZES } from '@/hooks/materialPalette';
+import { imageSource } from '@/lib/http';
+import { getPlaylistCoverPreset } from '@/lib/playlistCovers';
+import { PRESS_SCALE_ROW } from '@/theme/motion';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { ICON_SIZES } from '@/hooks/materialPalette';
-import { imageSource } from '@/lib/http';
+import { Text, View } from 'react-native';
+import { PressableScale } from './PressableScale';
 
-/** Separator inset that lines up with dense-row text (16 + 48 + 16). */
-export const ROW_SEPARATOR_INSET = 80;
+/** Separator inset that lines up with row text (16 + 52 + 16). */
+export const ROW_SEPARATOR_INSET = 84;
+
+export const ROW_ARTWORK_SIZE = 52;
 
 type RowIcon = ComponentProps<typeof SymbolView>['name'];
 
@@ -21,9 +26,12 @@ type RowProps = {
   rippleColor: string;
   trailing?: ReactNode;
   showChevron?: boolean;
-  onLayout?: ComponentProps<typeof Pressable>['onLayout'];
+  onLayout?: ComponentProps<typeof PressableScale>['onLayout'];
   dense?: boolean;
   highlighted?: boolean;
+  focused?: boolean;
+  coverIcon?: string | null;
+  coverColor?: string | null;
 };
 
 export function Row({
@@ -40,26 +48,64 @@ export function Row({
   onLayout,
   dense = false,
   highlighted = false,
+  focused = false,
+  coverIcon,
+  coverColor,
 }: RowProps) {
+  const coverPreset = getPlaylistCoverPreset(coverIcon, coverColor);
+
   return (
-    <Pressable
+    <PressableScale
       onLayout={onLayout}
       accessibilityRole="button"
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      accessibilityLabel={[title, subtitle, highlighted ? 'now playing' : null]
+        .filter(Boolean)
+        .join(', ')}
+      accessibilityState={{ selected: highlighted || undefined }}
       onPress={onPress}
       onLongPress={onLongPress}
       android_ripple={{ color: rippleColor }}
-      style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-      className={`flex-row items-center gap-4 px-4 ${
-        dense ? 'py-1.5' : 'py-2'
-      } ${highlighted ? 'bg-surface-container-high' : ''}`}
+      pressedScale={PRESS_SCALE_ROW}
+      style={
+        highlighted
+          ? {
+              marginHorizontal: 4,
+              marginVertical: 4,
+              paddingHorizontal: 10,
+              paddingVertical: dense ? 1.75 : 3.5,
+              borderRadius: 24,
+              elevation: 4,
+              shadowColor: '#000000',
+              shadowOpacity: 0.2,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 3 },
+            }
+          : undefined
+      }
+      className={`flex-row items-center gap-4 ${
+        highlighted
+          ? 'bg-secondary-container'
+          : `px-4 ${dense ? 'py-1.5' : 'py-2'}`
+      } ${focused && !highlighted ? 'bg-surface-container-high' : ''}`}
     >
       <View
-        className={`overflow-hidden rounded-md3-sm bg-surface-variant ${
-          dense ? 'h-12 w-12' : 'h-14 w-14'
+        style={[
+          { width: ROW_ARTWORK_SIZE, height: ROW_ARTWORK_SIZE },
+          coverPreset ? { backgroundColor: coverPreset.background } : undefined,
+        ]}
+        className={`overflow-hidden rounded-md3-sm ${
+          coverPreset ? '' : 'bg-surface-variant'
         }`}
       >
-        {artworkUri ? (
+        {coverPreset ? (
+          <View className="h-full w-full items-center justify-center">
+            <SymbolView
+              name={coverPreset.icon}
+              size={ICON_SIZES.large}
+              tintColor={coverPreset.foreground}
+            />
+          </View>
+        ) : artworkUri ? (
           <Image
             accessible={false}
             source={imageSource(artworkUri)}
@@ -82,7 +128,11 @@ export function Row({
         <Text
           numberOfLines={1}
           ellipsizeMode="tail"
-          className="text-body-large text-on-surface"
+          className={`text-body-large ${
+            highlighted
+              ? 'font-semibold text-on-secondary-container'
+              : 'font-medium text-on-surface'
+          }`}
         >
           {title}
         </Text>
@@ -90,7 +140,11 @@ export function Row({
           <Text
             numberOfLines={1}
             ellipsizeMode="tail"
-            className="mt-0.5 text-body-medium text-on-surface-variant opacity-60"
+            className={`mt-0.5 text-body-medium ${
+              highlighted
+                ? 'text-on-secondary-container'
+                : 'text-on-surface-variant'
+            }`}
           >
             {subtitle}
           </Text>
@@ -110,6 +164,6 @@ export function Row({
           tintColor={iconColor}
         />
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }

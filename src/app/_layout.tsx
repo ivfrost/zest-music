@@ -1,11 +1,14 @@
+import { AudioProvider } from '@/audio/AudioProvider';
+import { PlayStatsSync } from '@/audio/PlayStatsSync';
+import { PlaybackNotificationSync } from '@/audio/PlaybackNotificationSync';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
 import { Stack } from 'expo-router';
 import {
-  openDatabaseSync,
   type SQLiteDatabase,
   SQLiteProvider,
+  openDatabaseSync,
   useSQLiteContext,
 } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
@@ -13,9 +16,6 @@ import * as SystemUI from 'expo-system-ui';
 import { Suspense, useEffect, useMemo } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { AudioProvider } from '@/audio/AudioProvider';
-import { PlaybackNotificationSync } from '@/audio/PlaybackNotificationSync';
-import { PlayStatsSync } from '@/audio/PlayStatsSync';
 import migrations from '../../drizzle/migrations';
 import './global.css';
 import { MusicLocationsProvider } from '@/context/MusicLocationContext';
