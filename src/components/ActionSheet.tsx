@@ -163,12 +163,16 @@ export function ActionSheet({
           }}
           className="px-3"
         >
-          <View className="overflow-hidden rounded-md3-xl bg-surface-container-low">
+          <View className="overflow-hidden rounded-md3-2xl bg-surface-container-high">
+            <View
+              className="mt-3 h-1 w-9 self-center rounded-md3-full"
+              style={{ backgroundColor: colors.outlineVariant }}
+            />
             {title || message ? (
-              <View className="bg-surface-container px-5 pb-4 pt-5">
+              <View className="px-6 pb-4 pt-4">
                 {title ? (
                   <Text
-                    className="text-body-large font-medium text-on-surface"
+                    className="text-title-large font-semibold text-on-surface"
                     numberOfLines={1}
                   >
                     {title}
@@ -193,22 +197,27 @@ export function ActionSheet({
                 onPress={() => onSelect(index)}
                 android_ripple={{ color: rippleColor }}
                 unstable_pressDelay={0}
-                className="h-14 justify-center px-5"
+                className="min-h-14 justify-center px-6"
               >
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-body-large text-on-surface">
+                <View className="flex-row items-center justify-between gap-3">
+                  <Text className="flex-1 text-body-large text-on-surface">
                     {option}
                   </Text>
                   {index === selectedIndex ? (
-                    <SymbolView
-                      name={{
-                        ios: 'checkmark',
-                        android: 'check',
-                        web: 'check',
-                      }}
-                      size={20}
-                      tintColor={colors.primary}
-                    />
+                    <View
+                      className="h-7 w-7 items-center justify-center rounded-md3-full"
+                      style={{ backgroundColor: colors.primaryContainer }}
+                    >
+                      <SymbolView
+                        name={{
+                          ios: 'checkmark',
+                          android: 'check',
+                          web: 'check',
+                        }}
+                        size={18}
+                        tintColor={colors.onPrimaryContainer}
+                      />
+                    </View>
                   ) : itemChevron ? (
                     <SymbolView
                       name={{

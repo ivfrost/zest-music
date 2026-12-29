@@ -6,8 +6,10 @@ import {
   usePlaylists,
 } from '@/hooks/usePlaylists';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { CenteredDialog } from './CenteredDialog';
+import { PressableScale } from './PressableScale';
+import { TextField } from './TextField';
 
 type PlaylistPickerProps = {
   visible: boolean;
@@ -77,6 +79,8 @@ export function PlaylistPicker({
     }
   };
 
+  const createDisabled = !name.trim() || isBusy;
+
   return (
     <CenteredDialog
       visible={visible}
@@ -84,47 +88,44 @@ export function PlaylistPicker({
       onClose={onClose}
     >
       {mode === 'create' ? (
-        <View className="px-5 pb-5">
-          <TextInput
+        <View className="px-6 pb-6">
+          <TextField
             value={name}
             onChangeText={setName}
             accessibilityLabel="Playlist name"
             placeholder="Playlist name"
-            placeholderTextColor={colors.onSurfaceVariant}
-            selectionColor={colors.primary}
             autoFocus
             maxLength={80}
             returnKeyType="done"
             onSubmitEditing={() => void createAndAdd()}
-            className="rounded-md3-sm bg-surface-container px-4 py-3 text-body-large"
-            style={{ color: colors.onSurface }}
           />
 
-          <View className="mt-4 flex-row justify-end gap-2">
-            <Pressable
+          <View className="mt-5 flex-row justify-end gap-2">
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Back to playlists"
               onPress={() => setMode('list')}
               android_ripple={{ color: rippleColor, borderless: true }}
-              style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
               className="min-h-12 items-center justify-center rounded-md3-full px-4"
             >
-              <Text className="text-label-large text-primary">Cancel</Text>
-            </Pressable>
-            <Pressable
+              <Text className="text-label-large font-semibold text-primary">
+                Cancel
+              </Text>
+            </PressableScale>
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Create playlist"
-              disabled={!name.trim() || isBusy}
-              accessibilityState={{ disabled: !name.trim() || isBusy }}
+              disabled={createDisabled}
+              accessibilityState={{ disabled: createDisabled }}
               onPress={() => void createAndAdd()}
-              android_ripple={{ color: rippleColor, borderless: true }}
-              className="min-h-12 items-center justify-center rounded-md3-full px-4"
-              style={({ pressed }) => ({
-                opacity: !name.trim() || isBusy ? 0.5 : pressed ? 0.7 : 1,
-              })}
+              android_ripple={{ color: rippleColor }}
+              className="min-h-12 items-center justify-center overflow-hidden rounded-md3-full bg-primary px-5"
+              style={{ opacity: createDisabled ? 0.38 : 1 }}
             >
-              <Text className="text-label-large text-primary">Create</Text>
-            </Pressable>
+              <Text className="text-label-large font-semibold text-on-primary">
+                Create
+              </Text>
+            </PressableScale>
           </View>
         </View>
       ) : (
@@ -133,7 +134,7 @@ export function PlaylistPicker({
           keyboardShouldPersistTaps="handled"
         >
           {playlists.length === 0 ? (
-            <Text className="px-5 pb-2 text-body-medium text-on-surface-variant">
+            <Text className="px-6 pb-3 text-body-medium text-on-surface-variant">
               No playlists yet
             </Text>
           ) : (
@@ -145,11 +146,11 @@ export function PlaylistPicker({
                 disabled={isBusy || !songId}
                 onPress={() => void addTo(playlist)}
                 android_ripple={{ color: rippleColor }}
-                className="px-5 py-3"
+                className="min-h-14 justify-center px-6 py-3"
               >
                 <Text
                   numberOfLines={1}
-                  className="text-body-large text-on-surface"
+                  className="text-body-large font-medium text-on-surface"
                 >
                   {playlist.title}
                 </Text>
@@ -166,13 +167,15 @@ export function PlaylistPicker({
             disabled={isBusy}
             onPress={() => setMode('create')}
             android_ripple={{ color: rippleColor }}
-            className="mt-1 px-5 py-4"
+            className="mt-1 px-6 py-4"
             style={{
               borderTopWidth: 1,
               borderTopColor: colors.outlineVariant,
             }}
           >
-            <Text className="text-body-large text-primary">New playlist</Text>
+            <Text className="text-body-large font-semibold text-primary">
+              New playlist
+            </Text>
           </Pressable>
         </ScrollView>
       )}

@@ -69,7 +69,7 @@ export function CenteredDialog({
           >
             <Text
               numberOfLines={1}
-              className="px-5 pb-2 pt-5 text-title-medium font-medium text-on-surface"
+              className="px-6 pb-4 pt-6 text-title-large font-semibold text-on-surface"
             >
               {title}
             </Text>

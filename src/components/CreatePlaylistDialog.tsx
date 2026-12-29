@@ -2,8 +2,10 @@ import { createPlaylist } from '@/db/library';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { useLibraryDatabase } from '@/hooks/usePlaylists';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { CenteredDialog } from './CenteredDialog';
+import { PressableScale } from './PressableScale';
+import { TextField } from './TextField';
 
 type CreatePlaylistDialogProps = {
   visible: boolean;
@@ -18,7 +20,7 @@ export function CreatePlaylistDialog({
   onCreated,
 }: CreatePlaylistDialogProps) {
   const db = useLibraryDatabase();
-  const { colors, rippleColor } = useMaterialTheme();
+  const { rippleColor } = useMaterialTheme();
   const [name, setName] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,10 +49,12 @@ export function CreatePlaylistDialog({
     }
   };
 
+  const createDisabled = !name.trim() || isBusy;
+
   return (
     <CenteredDialog visible={visible} title="New playlist" onClose={onClose}>
-      <View className="px-5 pb-5">
-        <TextInput
+      <View className="px-6 pb-6">
+        <TextField
           value={name}
           onChangeText={text => {
             setName(text);
@@ -58,45 +62,39 @@ export function CreatePlaylistDialog({
           }}
           accessibilityLabel="Playlist name"
           placeholder="Playlist name"
-          placeholderTextColor={colors.onSurfaceVariant}
-          selectionColor={colors.primary}
           autoFocus
           maxLength={80}
           returnKeyType="done"
           onSubmitEditing={() => void create()}
-          className="rounded-md3-sm bg-surface-container px-4 py-3 text-body-large"
-          style={{ color: colors.onSurface }}
+          error={error}
         />
 
-        {error ? (
-          <Text className="mt-2 text-body-medium text-error">{error}</Text>
-        ) : null}
-
-        <View className="mt-4 flex-row justify-end gap-2">
-          <Pressable
+        <View className="mt-5 flex-row justify-end gap-2">
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Cancel"
             onPress={onClose}
             android_ripple={{ color: rippleColor, borderless: true }}
-            style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
             className="min-h-12 items-center justify-center rounded-md3-full px-4"
           >
-            <Text className="text-label-large text-primary">Cancel</Text>
-          </Pressable>
-          <Pressable
+            <Text className="text-label-large font-semibold text-primary">
+              Cancel
+            </Text>
+          </PressableScale>
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Create playlist"
-            disabled={!name.trim() || isBusy}
-            accessibilityState={{ disabled: !name.trim() || isBusy }}
+            disabled={createDisabled}
+            accessibilityState={{ disabled: createDisabled }}
             onPress={() => void create()}
-            android_ripple={{ color: rippleColor, borderless: true }}
-            className="min-h-12 items-center justify-center rounded-md3-full px-4"
-            style={({ pressed }) => ({
-              opacity: !name.trim() || isBusy ? 0.5 : pressed ? 0.7 : 1,
-            })}
+            android_ripple={{ color: rippleColor }}
+            className="min-h-12 items-center justify-center overflow-hidden rounded-md3-full bg-primary px-5"
+            style={{ opacity: createDisabled ? 0.38 : 1 }}
           >
-            <Text className="text-label-large text-primary">Create</Text>
-          </Pressable>
+            <Text className="text-label-large font-semibold text-on-primary">
+              Create
+            </Text>
+          </PressableScale>
         </View>
       </View>
     </CenteredDialog>
