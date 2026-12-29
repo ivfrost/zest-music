@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export const STORAGE_KEYS = {
   musicLocations: '@zestmusic/musicLocations',
   musicScanTimes: '@zestmusic/musicScanTimes',
+  releaseYearBackfill: '@zestmusic/releaseYearBackfill',
   librarySnapshot: '@zestmusic/librarySnapshot',
   audioCacheIndex: '@zestmusic/audioCacheIndex',
   playbackSession: '@zestmusic/playbackSession',

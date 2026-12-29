@@ -29,6 +29,7 @@ type AudioTags = {
   trackNumber: number | null;
   duration: number | null;
   releaseTypes: string[];
+  releaseYear: number | null;
   musicBrainzAlbumId: string | null;
   musicBrainzReleaseGroupId: string | null;
   musicBrainzRecordingId: string | null;
@@ -62,6 +63,7 @@ async function readTags(file: LibraryAudioFile): Promise<AudioTags> {
       duration:
         native.durationSeconds > 0 ? Math.round(native.durationSeconds) : null,
       releaseTypes: native.releaseType,
+      releaseYear: native.releaseYear > 0 ? native.releaseYear : null,
       musicBrainzAlbumId: native.musicBrainzAlbumId || null,
       musicBrainzReleaseGroupId: native.musicBrainzReleaseGroupId || null,
       musicBrainzRecordingId: native.musicBrainzRecordingId || null,
@@ -95,6 +97,12 @@ async function readTagsWithMusicMetadata(
   const tags = metadata.common;
   const rawDuration = metadata.format.duration;
   const releaseTypes = tagValues(tags.releasetype);
+  const rawYear =
+    tags.year ?? (tags.date ? Number(tags.date.slice(0, 4)) : undefined);
+  const releaseYear =
+    typeof rawYear === 'number' && Number.isInteger(rawYear) && rawYear > 0
+      ? rawYear
+      : null;
   const musicBrainzAlbumId = firstTagValue(tags.musicbrainz_albumid);
   const artworkKey = artworkReleaseKey({
     albumId: musicBrainzAlbumId,
@@ -113,6 +121,7 @@ async function readTagsWithMusicMetadata(
         ? Math.round(rawDuration)
         : null,
     releaseTypes,
+    releaseYear,
     musicBrainzAlbumId,
     musicBrainzReleaseGroupId: firstTagValue(tags.musicbrainz_releasegroupid),
     musicBrainzRecordingId: firstTagValue(tags.musicbrainz_recordingid),
@@ -163,6 +172,7 @@ async function writeAudioFile(
     musicBrainzId: tags.musicBrainzAlbumId,
     musicBrainzReleaseGroupId: tags.musicBrainzReleaseGroupId,
     artworkUri: tags.artworkUri,
+    releaseYear: tags.releaseYear,
   });
   const artistIds = await findOrCreateArtists(db, names, artistMusicBrainzIds);
 

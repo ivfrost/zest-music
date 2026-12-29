@@ -14,4 +14,5 @@ export type ReleaseSummary = {
   id: string;
   title: string;
   artworkUri: string | null;
+  releaseYear: number | null;
 };

@@ -92,6 +92,9 @@ class AudioTagsResult : Record {
     var releaseType: List<String> = emptyList()
 
     @Field
+    var releaseYear = 0
+
+    @Field
     var musicBrainzAlbumId = ""
 
     @Field
@@ -174,6 +177,7 @@ class AudioTagsModule : Module() {
                         trackNumber = trackNumber(tag)
                         durationSeconds = header?.preciseTrackLength ?: 0.0
                         releaseType = allMatching(tag, RELEASE_TYPE_KEYS)
+                        releaseYear = releaseYear(tag)
                         musicBrainzAlbumId = firstMatching(tag, ALBUM_ID_KEYS)
                         musicBrainzReleaseGroupId = firstMatching(tag, RELEASE_GROUP_ID_KEYS)
                         musicBrainzRecordingId = firstMatching(tag, RECORDING_ID_KEYS)
@@ -232,6 +236,11 @@ class AudioTagsModule : Module() {
     private fun trackNumber(tag: Tag?): Int {
         val raw = first(tag, FieldKey.TRACK) ?: return 0
         return raw.substringBefore('/').trim().toIntOrNull() ?: 0
+    }
+
+    private fun releaseYear(tag: Tag?): Int {
+        val raw = first(tag, FieldKey.YEAR) ?: return 0
+        return Regex("""\b(1[5-9]\d{2}|20\d{2})\b""").find(raw)?.value?.toIntOrNull() ?: 0
     }
 
     private fun cachedArtwork(key: String): String? {
