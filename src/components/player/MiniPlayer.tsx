@@ -95,7 +95,7 @@ export function MiniPlayerContent({
 }: MiniPlayerProps) {
   const trackLabel = (
     <View className="flex-1 flex-row items-center">
-      <View className="mr-3 h-11 w-11 items-center justify-center overflow-hidden rounded-md3-lg bg-surface-container-highest">
+      <View className="mr-3 h-11 w-11 items-center justify-center overflow-hidden rounded-md3-sm bg-surface-container-highest">
         {artworkUri ? (
           <Image
             accessible={false}

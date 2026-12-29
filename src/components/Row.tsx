@@ -63,7 +63,7 @@ export function Row({
               marginHorizontal: 4,
               marginVertical: 4,
               paddingHorizontal: 10,
-              borderRadius: 28,
+              borderRadius: 24,
               elevation: 4,
               shadowColor: '#000000',
               shadowOpacity: 0.2,
@@ -78,7 +78,7 @@ export function Row({
     >
       <View
         style={{ width: ROW_ARTWORK_SIZE, height: ROW_ARTWORK_SIZE }}
-        className="overflow-hidden rounded-md3-lg bg-surface-variant"
+        className="overflow-hidden rounded-md3-sm bg-surface-variant"
       >
         {artworkUri ? (
           <Image

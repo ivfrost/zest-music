@@ -939,7 +939,7 @@ export function FullPlayer({
       >
         <GestureDetector gesture={coverPanGesture}>
           <Animated.View
-            className="overflow-hidden rounded-md3-2xl bg-surface-container-high"
+            className="overflow-hidden rounded-md3-lg bg-surface-container-high"
             style={[
               { width: artworkSize, height: artworkSize },
               coverAnimatedStyle,
@@ -1232,13 +1232,13 @@ export function FullPlayer({
                       style={{
                         width: 40,
                         height: 40,
-                        borderRadius: radius.md,
+                        borderRadius: radius.sm,
                       }}
                       contentFit="cover"
                       cachePolicy="memory-disk"
                     />
                   ) : (
-                    <View className="h-10 w-10 items-center justify-center rounded-md3-md bg-surface-container-high">
+                    <View className="h-10 w-10 items-center justify-center rounded-md3-sm bg-surface-container-high">
                       <SymbolView
                         name={{
                           ios: 'music.note',

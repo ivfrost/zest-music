@@ -29,7 +29,7 @@ export function AlbumRow({
       pressedScale={PRESS_SCALE_ROW}
       className="w-36"
     >
-      <View className="aspect-square w-36 overflow-hidden rounded-md3-lg bg-surface-variant">
+      <View className="aspect-square w-36 overflow-hidden rounded-md3-md bg-surface-variant">
         {artworkUri ? (
           <Image
             accessible={false}
