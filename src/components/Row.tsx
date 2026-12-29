@@ -57,8 +57,22 @@ export function Row({
       onLongPress={onLongPress}
       android_ripple={{ color: rippleColor }}
       pressedScale={PRESS_SCALE_ROW}
-      className={`flex-row items-center gap-4 px-4 ${
-        highlighted ? 'bg-primary-container' : ''
+      style={
+        highlighted
+          ? {
+              marginHorizontal: 4,
+              paddingHorizontal: 10,
+              borderRadius: 28,
+              elevation: 3,
+              shadowColor: '#000000',
+              shadowOpacity: 0.18,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 2 },
+            }
+          : undefined
+      }
+      className={`flex-row items-center gap-4 ${
+        highlighted ? 'bg-primary-container' : 'px-4'
       } ${dense ? 'py-1.5' : 'py-2'}`}
     >
       <View

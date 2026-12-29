@@ -140,7 +140,7 @@ export default function PlaylistDetailScreen() {
       <Stack.Screen options={{ title: playlist?.title ?? 'Playlist' }} />
 
       <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
-        <View className="min-h-14 flex-row items-center py-1 pl-5 pr-2">
+        <View className="min-h-12 flex-row items-center py-1 pl-5 pr-3">
           <Text className="flex-1 text-label-large font-medium text-on-surface-variant">
             {songLabel(playlistSongs.length)}
           </Text>
@@ -149,11 +149,13 @@ export default function PlaylistDetailScreen() {
             accessibilityLabel={`Shuffle playlist, ${playlistSongs.length} songs`}
             disabled={!hasSongs}
             onPress={() => playFirst(true)}
+            size={40}
             iconSize={20}
           />
           <PlayButton
-            variant="pill"
-            label="Play"
+            variant="circle"
+            size={40}
+            iconSize={22}
             accessibilityLabel={`Play playlist, ${playlistSongs.length} songs`}
             disabled={!hasSongs}
             onPress={() => playFirst(false)}

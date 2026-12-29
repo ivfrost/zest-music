@@ -31,6 +31,7 @@ export function IconButton({
   iconSize = 24,
 }: IconButtonProps) {
   const { colors, rippleColor } = useMaterialTheme();
+  const hitSlop = size < 48 ? (48 - size) / 2 : 0;
   const isSelected =
     selected === true && (variant === 'standard' || variant === 'tonal');
   const effectiveVariant = isSelected ? 'active' : variant;
@@ -71,6 +72,7 @@ export function IconButton({
         }}
         disabled={disabled}
         onPress={onPress}
+        hitSlop={hitSlop > 0 ? hitSlop : undefined}
         android_ripple={{ color: ripple, borderless: true }}
         pressedScale={PRESS_SCALE_BUTTON}
         style={{

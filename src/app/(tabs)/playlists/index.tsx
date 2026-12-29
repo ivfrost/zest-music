@@ -146,6 +146,7 @@ export default function PlaylistTab() {
               icon={PLUS_ICON}
               accessibilityLabel="New playlist"
               onPress={() => setIsCreating(true)}
+              size={40}
             />
           </>
         }

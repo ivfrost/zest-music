@@ -316,11 +316,13 @@ export default function SongsTab() {
               accessibilityLabel={`Shuffle all, ${visibleSongs.length} songs`}
               disabled={visibleSongs.length === 0}
               onPress={playAllShuffled}
+              size={40}
               iconSize={20}
             />
             <PlayButton
-              variant="pill"
-              label="Play"
+              variant="circle"
+              size={40}
+              iconSize={22}
               accessibilityLabel={`Play all, ${visibleSongs.length} songs`}
               disabled={visibleSongs.length === 0}
               onPress={playAll}

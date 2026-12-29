@@ -30,12 +30,13 @@ export function TabMenuButton() {
         icon={MENU_ICON}
         accessibilityLabel="Open settings"
         onPress={openSettings}
+        size={40}
       />
     );
   }
 
   return (
-    <View style={{ width: 48, height: 48 }}>
+    <View style={{ width: 40, height: 40 }}>
       <Host matchContents>
         <DropdownMenu
           expanded={isMenuExpanded}
@@ -47,6 +48,7 @@ export function TabMenuButton() {
                 icon={MENU_ICON}
                 accessibilityLabel="Open menu"
                 onPress={() => setIsMenuExpanded(true)}
+                size={40}
               />
             </RNHostView>
           </DropdownMenu.Trigger>

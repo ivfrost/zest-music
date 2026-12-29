@@ -40,7 +40,7 @@ export function ListCard({
       >
         {showHeader && (
           <View
-            className="min-h-12 flex-row items-center py-1 pl-5 pr-2"
+            className="min-h-12 flex-row items-center py-1 pl-5 pr-3"
             onLayout={onHeaderLayout}
           >
             <Text
@@ -49,7 +49,7 @@ export function ListCard({
             >
               {label}
             </Text>
-            <View className="flex-row items-center gap-1">{actions}</View>
+            <View className="flex-row items-center">{actions}</View>
           </View>
         )}
         {children({ listMaxHeight, onRowLayout })}

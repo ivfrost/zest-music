@@ -58,6 +58,7 @@ export function PlayButton({
   const contentColor =
     tone === 'tonal' ? colors.onPrimaryContainer : colors.onPrimary;
   const radius = isCircle ? size / 2 : 24;
+  const hitSlop = isCircle && size < 48 ? (48 - size) / 2 : 0;
   const iconScale = useSharedValue(1);
   const iconOpacity = useSharedValue(1);
 
@@ -86,6 +87,7 @@ export function PlayButton({
         accessibilityState={{ disabled: disabled || undefined }}
         disabled={disabled}
         onPress={onPress}
+        hitSlop={hitSlop > 0 ? hitSlop : undefined}
         android_ripple={{
           color: withAlpha(contentColor, 0.24),
           borderless: true,

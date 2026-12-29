@@ -66,17 +66,17 @@ export function FilterDropdown({
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const triggerStyle: ViewStyle = icon
     ? {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
       }
     : {
-        height: 48,
-        borderRadius: 24,
-        paddingHorizontal: 12,
+        height: 40,
+        borderRadius: 20,
+        paddingHorizontal: 10,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
@@ -127,6 +127,7 @@ export function FilterDropdown({
           accessibilityLabel={accessibilityLabel}
           onPress={() => setIsSheetOpen(true)}
           style={triggerStyle}
+          hitSlop={4}
           android_ripple={{ color: rippleColor, borderless: true }}
         >
           {content}
@@ -148,7 +149,7 @@ export function FilterDropdown({
   }
 
   return (
-    <View style={{ height: 48, width: icon ? 48 : undefined }}>
+    <View style={{ height: 40, width: icon ? 40 : undefined }}>
       <Host matchContents>
         <DropdownMenu
           expanded={isExpanded}
@@ -161,6 +162,7 @@ export function FilterDropdown({
                 accessibilityLabel={accessibilityLabel}
                 onPress={() => setIsExpanded(true)}
                 style={triggerStyle}
+                hitSlop={4}
                 android_ripple={{ color: rippleColor, borderless: true }}
               >
                 {content}

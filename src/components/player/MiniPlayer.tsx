@@ -153,6 +153,7 @@ export function MiniPlayerContent({
       />
       <PlayButton
         variant="circle"
+        tone="tonal"
         size={44}
         iconSize={22}
         isPlaying={isPlaying}

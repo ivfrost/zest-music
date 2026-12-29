@@ -1065,6 +1065,7 @@ export function FullPlayer({
                 android: 'skip_previous',
                 web: 'skip_previous',
               }}
+              variant="tonal"
               accessibilityLabel="Previous track"
               disabled={isLoading || isCoverTransitioning}
               onPress={onPrevious}
@@ -1088,6 +1089,7 @@ export function FullPlayer({
                 android: 'skip_next',
                 web: 'skip_next',
               }}
+              variant="tonal"
               accessibilityLabel="Next track"
               disabled={isLoading || isCoverTransitioning}
               onPress={onNext}
