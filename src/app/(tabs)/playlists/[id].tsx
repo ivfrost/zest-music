@@ -1,7 +1,9 @@
+import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import {
   createQueueFromSongList,
   getSongDisplayInfo,
@@ -9,11 +11,11 @@ import {
 import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
+import { ReorderableSongItem } from '@/components/ReorderableSongItem';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
-import { SongRow } from '@/components/SongRow';
-import { removeSongFromPlaylist } from '@/db/library';
+import { removeSongFromPlaylist, reorderPlaylistSongs } from '@/db/library';
 import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
@@ -59,6 +61,8 @@ export default function PlaylistDetailScreen() {
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [rowHeight, setRowHeight] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
 
   const playlist =
     playlists.find(candidate => candidate.id === playlistId) ?? null;
@@ -66,17 +70,67 @@ export default function PlaylistDetailScreen() {
     () => new Map(songs.map(song => [song.id, song])),
     [songs],
   );
+  const orderedSongIds = useMemo(() => {
+    if (!pendingOrder) return songIds;
+    const available = new Set(songIds);
+    const ordered = pendingOrder.filter(id => available.has(id));
+    for (const id of songIds) {
+      if (!ordered.includes(id)) ordered.push(id);
+    }
+    return ordered;
+  }, [pendingOrder, songIds]);
   const playlistSongs = useMemo(
     () =>
-      songIds.flatMap(songId => {
+      orderedSongIds.flatMap(songId => {
         const song = songsById.get(songId);
         return song ? [song] : [];
       }),
-    [songIds, songsById],
+    [orderedSongIds, songsById],
   );
+
+  useEffect(() => {
+    if (!pendingOrder) return;
+    if (
+      pendingOrder.length === songIds.length &&
+      pendingOrder.every((id, index) => songIds[index] === id)
+    ) {
+      setPendingOrder(null);
+    }
+  }, [pendingOrder, songIds]);
 
   const hasSongs = playlistSongs.length > 0;
   const rowPitch = (rowHeight || DENSE_ROW_HEIGHT) + SEPARATOR_HEIGHT;
+  const dragFrom = useSharedValue(-1);
+  const dragTo = useSharedValue(-1);
+  const dragY = useSharedValue(0);
+  const dragPitch = useSharedValue(rowPitch);
+
+  useEffect(() => {
+    dragPitch.value = rowPitch;
+  }, [dragPitch, rowPitch]);
+
+  const handleDragStart = () => {
+    setIsDragging(true);
+    void Haptics.selectionAsync();
+  };
+
+  const commitReorder = (from: number, to: number) => {
+    setIsDragging(false);
+    if (from === to) return;
+    const ids = playlistSongs.map(song => song.id);
+    if (from < 0 || from >= ids.length || to < 0 || to >= ids.length) return;
+    const next = [...ids];
+    const [moved] = next.splice(from, 1);
+    if (!moved) return;
+    next.splice(to, 0, moved);
+    setPendingOrder(next);
+    void Haptics.selectionAsync();
+    void reorderPlaylistSongs(db, playlistId, next).catch(error => {
+      console.warn('[Playlists] Could not reorder playlist', error);
+      setPendingOrder(null);
+      setSnackbar({ id: Date.now(), text: 'Could not reorder playlist' });
+    });
+  };
 
   const playFirst = (shuffle: boolean) => {
     const firstSong = playlistSongs[0];
@@ -199,6 +253,8 @@ export default function PlaylistDetailScreen() {
         <FlatList
           className="flex-1"
           {...LIBRARY_LIST_PROPS}
+          removeClippedSubviews={false}
+          scrollEnabled={!isDragging}
           getItemLayout={fixedItemLayout(rowPitch)}
           data={playlistSongs}
           keyExtractor={song => song.id}
@@ -225,17 +281,25 @@ export default function PlaylistDetailScreen() {
               .join(' · ');
 
             return (
-              <SongRow
+              <ReorderableSongItem
+                index={index}
+                count={playlistSongs.length}
                 title={title}
                 subtitle={subtitle}
                 artworkUri={release?.artworkUri ?? null}
                 durationSeconds={song.duration}
                 iconColor={colors.onSurfaceVariant}
                 rippleColor={rippleColor}
+                background={colors.surfaceContainerLow}
+                dragFrom={dragFrom}
+                dragTo={dragTo}
+                dragY={dragY}
+                dragPitch={dragPitch}
+                onDragStart={handleDragStart}
+                onDragEnd={commitReorder}
                 onLayout={
                   index === 0
-                    ? event =>
-                        setRowHeight(event.nativeEvent.layout.height)
+                    ? event => setRowHeight(event.nativeEvent.layout.height)
                     : undefined
                 }
                 onPress={() =>

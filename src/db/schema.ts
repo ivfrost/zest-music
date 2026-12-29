@@ -65,6 +65,7 @@ export const songPlaylists = sqliteTable(
     playlistId: text('playlist_id')
       .notNull()
       .references(() => playlists.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull().default(0),
   },
   t => [primaryKey({ columns: [t.songId, t.playlistId] })],
 );
