@@ -1,6 +1,6 @@
 import type { LibraryDatabase } from '@/db/library';
 import * as schema from '@/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { drizzle, useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo } from 'react';
@@ -12,6 +12,7 @@ export interface PlaylistSummary {
   firstSongId: string | null;
   coverIcon: string | null;
   coverColor: string | null;
+  isFavorites: boolean;
 }
 
 /** The provider's connection, wrapped once per connection for Drizzle. */
@@ -35,9 +36,10 @@ export function usePlaylists(): PlaylistSummary[] {
         title: schema.playlists.title,
         coverIcon: schema.playlists.coverIcon,
         coverColor: schema.playlists.coverColor,
+        isFavorites: schema.playlists.isFavorites,
       })
       .from(schema.playlists)
-      .orderBy(schema.playlists.title),
+      .orderBy(desc(schema.playlists.isFavorites), schema.playlists.title),
     [db],
   );
 
@@ -68,6 +70,7 @@ export function usePlaylists(): PlaylistSummary[] {
 
     return playlists.map(playlist => ({
       ...playlist,
+      isFavorites: playlist.isFavorites === 1,
       songCount: counts.get(playlist.id) ?? 0,
       firstSongId: firstSongIds.get(playlist.id) ?? null,
     }));

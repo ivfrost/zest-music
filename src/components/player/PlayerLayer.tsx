@@ -1,9 +1,13 @@
+import * as Haptics from 'expo-haptics';
 import { getCurrentTrackInfo, getSongDisplayInfo } from '@/audio/trackHelpers';
 import { FullPlayer } from '@/components/player/FullPlayer';
 import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
+import { addSongToPlaylist, removeSongFromPlaylist } from '@/db/library';
 import { useAudio } from '@/hooks/useAudio';
+import { useFavorites } from '@/hooks/useFavorites';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { useLibraryDatabase } from '@/hooks/usePlaylists';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import {
   MINI_PLAYER_GAP,
@@ -79,6 +83,9 @@ export function PlayerLayer({
     removeMissingSong,
   } = useMusicLocations();
   const { colors, rippleColor } = useMaterialTheme();
+  const db = useLibraryDatabase();
+  const { playlistId: favoritesPlaylistId, songIds: favoriteSongIds } =
+    useFavorites();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -125,6 +132,31 @@ export function PlayerLayer({
     hasTrack &&
     queueIndex >= 0 &&
     (queueIndex < queueUris.length - 1 || repeatMode === 'all');
+  const isFavorite = Boolean(
+    currentSong && favoriteSongIds.has(currentSong.id),
+  );
+  const toggleFavorite =
+    currentSong && favoritesPlaylistId
+      ? () => {
+          const songId = currentSong.id;
+          const nextFavorite = !favoriteSongIds.has(songId);
+          void (async () => {
+            try {
+              if (nextFavorite) {
+                await addSongToPlaylist(db, songId, favoritesPlaylistId);
+                onSnackbar(`${playingTitle} added to Favorites`);
+              } else {
+                await removeSongFromPlaylist(db, songId, favoritesPlaylistId);
+                onSnackbar(`${playingTitle} removed from Favorites`);
+              }
+              void Haptics.selectionAsync();
+            } catch (error) {
+              console.warn('[Favorites] Could not update favorite', error);
+              onSnackbar('Could not update Favorites');
+            }
+          })();
+        }
+      : undefined;
   const songByUri = useMemo(
     () => new Map(songs.map(song => [song.uri, song])),
     [songs],
@@ -429,6 +461,8 @@ export function PlayerLayer({
           onAddToPlaylist={
             currentSong ? () => onAddToPlaylist(currentSong.id) : undefined
           }
+          isFavorite={isFavorite}
+          onToggleFavorite={toggleFavorite}
           onOpenArtist={openArtist}
           onOpenAlbum={openAlbum}
           queueTracks={queueTracks}
