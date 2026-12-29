@@ -31,7 +31,7 @@ Audio files and the SQLite database stay on the device. An account is not requir
 - Long library, playlist, search and up-next lists keep only a window of rows around the viewport mounted. Fixed item layouts, eager batch prefetch during flings and stable scrollbars prevent empty spots.
 - Background playback shows a media notification with play/pause, next/previous and a scrubber. Playback pauses when the last wired, USB or Bluetooth output disappears.
 - Settings control the tap action for the current song and last played time in Recent lists. They also set the artist image source and music folders.
-- The interface uses a Material 3 palette in light and dark mode and follows the system setting.
+- The interface uses Material 3 Expressive surfaces, motion and palette in light and dark mode. It follows the system setting.
 
 ## Stack
 
