@@ -11,10 +11,11 @@ import { SearchOverlay } from '@/components/SearchOverlay';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { TabBarContext } from '@/context/TabBarContext';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { closeSearch, useIsSearchOpen } from '@/lib/searchOverlay';
 
 export default function TabsLayout() {
   const [isTabBarHidden, setIsTabBarHidden] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const isSearchOpen = useIsSearchOpen();
   const [playlistSongId, setPlaylistSongId] = useState<string | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [layoutHeight, setLayoutHeight] = useState(0);
@@ -26,8 +27,6 @@ export default function TabsLayout() {
     (text: string) => setSnackbar({ id: Date.now(), text }),
     [],
   );
-  const openSearch = useCallback(() => setIsSearchOpen(true), []);
-  const closeSearch = useCallback(() => setIsSearchOpen(false), []);
 
   return (
     <View
@@ -39,7 +38,7 @@ export default function TabsLayout() {
           <NativeTabs hidden={isTabBarHidden}>
             {Platform.OS === 'ios' ? (
               <NativeTabs.BottomAccessory>
-                <MiniPlayerAccessory onOpenSearch={openSearch} />
+                <MiniPlayerAccessory />
               </NativeTabs.BottomAccessory>
             ) : null}
             <NativeTabs.Trigger name="(artists)" accessibilityLabel="Artists">
@@ -76,7 +75,6 @@ export default function TabsLayout() {
       <PlayerLayer
         layoutHeight={layoutHeight}
         isTabBarHidden={isTabBarHidden}
-        onOpenSearch={openSearch}
         onAddToPlaylist={setPlaylistSongId}
         onSnackbar={showSnackbar}
       />
@@ -98,7 +96,9 @@ export default function TabsLayout() {
               ? 'artists'
               : path.startsWith('/albums')
                 ? 'albums'
-                : 'songs'
+                : path.startsWith('/playlists')
+                  ? 'playlists'
+                  : 'songs'
           }
           onClose={closeSearch}
           onAddToPlaylist={songId => setPlaylistSongId(songId)}

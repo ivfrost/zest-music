@@ -20,8 +20,11 @@ type MiniPlayerProps = {
   hasTrack: boolean;
   durationSeconds: number;
   onToggle: () => void;
+  onNext: () => void;
+  canSkipNext: boolean;
   onSearch: () => void;
   onExpand?: () => void;
+  onLocate?: () => void;
   iconColor: string;
   rippleColor: string;
 };
@@ -83,8 +86,11 @@ export function MiniPlayerContent({
   hasTrack,
   durationSeconds,
   onToggle,
+  onNext,
+  canSkipNext,
   onSearch,
   onExpand,
+  onLocate,
   iconColor,
   rippleColor,
 }: MiniPlayerProps) {
@@ -126,20 +132,30 @@ export function MiniPlayerContent({
 
   return (
     <View className="flex-1 flex-row items-center px-4">
-      {onExpand && hasTrack ? (
+      {hasTrack && (onExpand || onLocate) ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Expand player: ${title} by ${artist}`}
+          accessibilityLabel={
+            onExpand
+              ? `Expand player: ${title} by ${artist}`
+              : `${title} by ${artist}`
+          }
+          accessibilityHint={
+            onLocate ? 'Long press to locate in Songs' : undefined
+          }
           onPress={onExpand}
+          onLongPress={onLocate}
           className="flex-1"
-          android_ripple={{ color: rippleColor, borderless: false }}
+          android_ripple={
+            onExpand ? { color: rippleColor, borderless: false } : undefined
+          }
         >
           {trackLabel}
         </Pressable>
       ) : (
         <View className="flex-1">{trackLabel}</View>
       )}
-      <View className="ml-1 h-12 w-12 overflow-hidden rounded-md3-full">
+      <View className="h-12 w-12 overflow-hidden rounded-md3-full">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Search library"
@@ -173,6 +189,33 @@ export function MiniPlayerContent({
               android: isPlaying ? 'pause' : 'play_arrow',
               web: isPlaying ? 'pause' : 'play_arrow',
             }}
+            tintColor={iconColor}
+          />
+        </Pressable>
+      </View>
+      <View
+        className={`h-12 w-12 overflow-hidden rounded-md3-full ${
+          hasTrack && canSkipNext ? '' : 'opacity-40'
+        }`}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Next track"
+          accessibilityState={{
+            disabled: !hasTrack || !canSkipNext || isLoading,
+          }}
+          disabled={!hasTrack || !canSkipNext || isLoading}
+          onPress={onNext}
+          className="h-full w-full items-center justify-center"
+          android_ripple={{ color: rippleColor, borderless: true }}
+        >
+          <SymbolView
+            name={{
+              ios: 'forward.end.fill',
+              android: 'skip_next',
+              web: 'skip_next',
+            }}
+            size={24}
             tintColor={iconColor}
           />
         </Pressable>
