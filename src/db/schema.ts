@@ -18,6 +18,7 @@ export const releases = sqliteTable('releases', {
   artworkUri: text('artwork_uri'),
   musicBrainzId: text('musicbrainz_id'),
   musicBrainzReleaseGroupId: text('musicbrainz_release_group_id'),
+  releaseYear: integer('release_year'),
 });
 
 export const songs = sqliteTable('songs', {

@@ -16,6 +16,7 @@ export interface ReleaseInput {
   musicBrainzId: string | null;
   musicBrainzReleaseGroupId: string | null;
   artworkUri: string | null;
+  releaseYear: number | null;
 }
 
 /** Returns the id of the matching release, creating it when absent. */
@@ -23,8 +24,14 @@ export async function findOrCreateRelease(
   db: LibraryDatabase,
   input: ReleaseInput,
 ): Promise<string> {
-  const { title, type, musicBrainzId, musicBrainzReleaseGroupId, artworkUri } =
-    input;
+  const {
+    title,
+    type,
+    musicBrainzId,
+    musicBrainzReleaseGroupId,
+    artworkUri,
+    releaseYear,
+  } = input;
 
   const byMusicBrainzId = musicBrainzId
     ? await db
@@ -46,13 +53,19 @@ export async function findOrCreateRelease(
     )[0];
 
   if (existing) {
-    if (musicBrainzId || musicBrainzReleaseGroupId || artworkUri) {
+    if (
+      musicBrainzId ||
+      musicBrainzReleaseGroupId ||
+      artworkUri ||
+      releaseYear != null
+    ) {
       await db
         .update(schema.releases)
         .set({
           musicBrainzId,
           musicBrainzReleaseGroupId,
           ...(artworkUri ? { artworkUri } : {}),
+          ...(releaseYear != null ? { releaseYear } : {}),
         })
         .where(eq(schema.releases.id, existing.id));
     }
@@ -67,6 +80,7 @@ export async function findOrCreateRelease(
     artworkUri,
     musicBrainzId,
     musicBrainzReleaseGroupId,
+    releaseYear,
   });
   if (__DEV__)
     console.info('[MusicLibrary] Created release', {
@@ -76,6 +90,7 @@ export async function findOrCreateRelease(
       artworkUri,
       musicBrainzId,
       musicBrainzReleaseGroupId,
+      releaseYear,
     });
   return id;
 }
@@ -458,6 +473,7 @@ export async function readLibrary(
         id: schema.releases.id,
         title: schema.releases.title,
         artworkUri: schema.releases.artworkUri,
+        releaseYear: schema.releases.releaseYear,
       })
       .from(schema.releases),
   ]);

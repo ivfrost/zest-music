@@ -10,6 +10,7 @@ export type NativeAudioTags = {
   trackNumber: number;
   durationSeconds: number;
   releaseType: string[];
+  releaseYear: number;
   musicBrainzAlbumId: string;
   musicBrainzReleaseGroupId: string;
   musicBrainzRecordingId: string;

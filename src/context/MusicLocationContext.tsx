@@ -255,6 +255,8 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
 
       clearStoredArtworkCache();
       clearAudioTagsArtworkCache();
+      const needsReleaseYearBackfill =
+        (await storage.getItem(STORAGE_KEYS.releaseYearBackfill)) !== '1';
 
       // Rows indexed before mtime was stored have a null marker and match on size
       // alone. An upgrade therefore does not rescan the whole library once.
@@ -263,6 +265,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       const pending: LibraryAudioFile[] = [];
       let didChange = false;
       const changed = (file: LibraryAudioFile) => {
+        if (needsReleaseYearBackfill) return true;
         const entry = indexed.get(file.uri);
         return (
           entry?.size !== file.size ||
@@ -337,6 +340,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
 
       if (isCancelled()) return [];
 
+      let allLocationsWalked = true;
       try {
         for (const location of savedLocations) {
           if (isCancelled()) return [];
@@ -368,6 +372,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
             await flush();
             if (isCancelled()) return [];
             if (!complete) {
+              allLocationsWalked = false;
               console.warn(
                 `Skipping missing-song cleanup for ${location.uri}: walk incomplete`,
               );
@@ -393,6 +398,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
             lastScannedAt.current.set(location.uri, Date.now());
             void saveMusicScanTimes(lastScannedAt.current);
           } catch (error) {
+            allLocationsWalked = false;
             console.warn(`Could not scan music folder ${location.uri}:`, error);
           }
         }
@@ -407,6 +413,9 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       }
 
       if (isCancelled()) return [];
+      if (needsReleaseYearBackfill && allLocationsWalked) {
+        await storage.setItem(STORAGE_KEYS.releaseYearBackfill, '1');
+      }
       await pruneArtwork();
       // Publish the new library once after the walk instead of in batches.
       if (!didChange) return songsRef.current;
@@ -455,11 +464,13 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       .catch(() => {});
     void (async () => {
       try {
-        const [loaded, savedTimes] = await Promise.all([
+        const [loaded, savedTimes, releaseYearBackfill] = await Promise.all([
           refresh('app-boot', false),
           loadMusicScanTimes(),
+          storage.getItem(STORAGE_KEYS.releaseYearBackfill),
         ]);
         if (cancelled) return;
+        const needsReleaseYearBackfill = releaseYearBackfill !== '1';
 
         const known = new Set(loaded.map(location => location.uri));
         lastScannedAt.current = new Map(
@@ -469,8 +480,9 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
         const now = Date.now();
         const stale = loaded.filter(
           location =>
+            needsReleaseYearBackfill ||
             now - (lastScannedAt.current.get(location.uri) ?? 0) >=
-            RESCAN_WINDOW_MS,
+              RESCAN_WINDOW_MS,
         );
         if (stale.length === 0) return;
 

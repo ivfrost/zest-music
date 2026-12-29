@@ -11,6 +11,7 @@ import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { artistImageUrl } from '@/lib/artistImages';
+import { nameCollator } from '@/lib/collator';
 import { imageSource } from '@/lib/http';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import {
@@ -54,41 +55,35 @@ export default function ArtistDetailScreen() {
   const albums = useMemo(() => {
     if (!artist) return [];
 
-    const stats = new Map<
-      string,
-      { lastPlayedAt: number; songCount: number }
-    >();
+    const songCountByRelease = new Map<string, number>();
     for (const song of songs) {
       if (!artist.releaseIds.includes(song.releaseId)) continue;
-      const current = stats.get(song.releaseId) ?? {
-        lastPlayedAt: 0,
-        songCount: 0,
-      };
-      current.lastPlayedAt = Math.max(
-        current.lastPlayedAt,
-        song.lastPlayedAt ?? 0,
+      songCountByRelease.set(
+        song.releaseId,
+        (songCountByRelease.get(song.releaseId) ?? 0) + 1,
       );
-      current.songCount += 1;
-      stats.set(song.releaseId, current);
     }
 
     return artist.releaseIds
       .flatMap(releaseId => {
         const release = releaseById.get(releaseId);
         if (!release) return [];
-        const stat = stats.get(releaseId) ?? {
-          lastPlayedAt: 0,
-          songCount: 0,
-        };
-        return [{ release, ...stat }];
+        return [
+          {
+            release,
+            songCount: songCountByRelease.get(releaseId) ?? 0,
+          },
+        ];
       })
       .sort((a, b) => {
-        const aPlayed = a.lastPlayedAt > 0;
-        const bPlayed = b.lastPlayedAt > 0;
-        if (aPlayed && bPlayed) return b.lastPlayedAt - a.lastPlayedAt;
-        if (aPlayed) return -1;
-        if (bPlayed) return 1;
-        return a.release.title.localeCompare(b.release.title);
+        const yearA = a.release.releaseYear;
+        const yearB = b.release.releaseYear;
+        if (yearA != null && yearB != null && yearA !== yearB) {
+          return yearB - yearA;
+        }
+        if (yearA != null && yearB == null) return -1;
+        if (yearA == null && yearB != null) return 1;
+        return nameCollator.compare(a.release.title, b.release.title);
       });
   }, [artist, songs, releaseById]);
 
