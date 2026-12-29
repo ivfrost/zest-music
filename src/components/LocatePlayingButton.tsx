@@ -2,9 +2,9 @@ import { useAudio } from '@/hooks/useAudio';
 import { HeaderIconButton } from './HeaderIconButton';
 
 const LOCATE_ICON = {
-  ios: 'scope',
-  android: 'gps_not_fixed',
-  web: 'gps_not_fixed',
+  ios: 'target',
+  android: 'target',
+  web: 'target',
 } as const;
 
 type LocatePlayingButtonProps = {
