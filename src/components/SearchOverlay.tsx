@@ -34,7 +34,7 @@ import { artistImageUrl } from '@/lib/artistImages';
 import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
 import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
-import { foldForSearch } from '@/lib/search';
+import { foldForSearch, scoreSearchMatch } from '@/lib/search';
 import type { Artist } from '@/types/artists';
 import type { ReleaseSummary } from '@/types/releases';
 import type { Song } from '@/types/songs';
@@ -120,35 +120,63 @@ export function SearchOverlay({
   const songResults = useMemo(() => {
     if (!normalized) return [];
     return songs
-      .filter(song => {
-        if (foldForSearch(song.title).includes(normalized)) return true;
+      .flatMap(song => {
         const { artist } = getSongDisplayInfo(song, artistNameById);
-        return foldForSearch(artist).includes(normalized);
+        const titleScore = scoreSearchMatch(
+          normalized,
+          foldForSearch(song.title),
+        );
+        const artistScore = scoreSearchMatch(normalized, foldForSearch(artist));
+        const score =
+          titleScore === null
+            ? artistScore
+            : artistScore === null
+              ? titleScore
+              : Math.min(titleScore, artistScore);
+        return score === null ? [] : [{ song, score }];
       })
       .sort(
         (a, b) =>
-          (songPlayCounts.get(b.uri) ?? 0) - (songPlayCounts.get(a.uri) ?? 0),
-      );
+          a.score - b.score ||
+          (songPlayCounts.get(b.song.uri) ?? 0) -
+            (songPlayCounts.get(a.song.uri) ?? 0),
+      )
+      .map(entry => entry.song);
   }, [songs, artistNameById, normalized, songPlayCounts]);
 
   const artistResults = useMemo(() => {
     if (!normalized) return [];
     return artists
-      .filter(artist => foldForSearch(artist.name).includes(normalized))
+      .flatMap(artist => {
+        const score = scoreSearchMatch(normalized, foldForSearch(artist.name));
+        return score === null ? [] : [{ artist, score }];
+      })
       .sort(
         (a, b) =>
-          (artistPlayCounts.get(b.id) ?? 0) - (artistPlayCounts.get(a.id) ?? 0),
-      );
+          a.score - b.score ||
+          (artistPlayCounts.get(b.artist.id) ?? 0) -
+            (artistPlayCounts.get(a.artist.id) ?? 0),
+      )
+      .map(entry => entry.artist);
   }, [artists, normalized, artistPlayCounts]);
 
   const albumResults = useMemo(() => {
     if (!normalized) return [];
     return releases
-      .filter(release => foldForSearch(release.title).includes(normalized))
+      .flatMap(release => {
+        const score = scoreSearchMatch(
+          normalized,
+          foldForSearch(release.title),
+        );
+        return score === null ? [] : [{ release, score }];
+      })
       .sort(
         (a, b) =>
-          (albumPlayCounts.get(b.id) ?? 0) - (albumPlayCounts.get(a.id) ?? 0),
-      );
+          a.score - b.score ||
+          (albumPlayCounts.get(b.release.id) ?? 0) -
+            (albumPlayCounts.get(a.release.id) ?? 0),
+      )
+      .map(entry => entry.release);
   }, [releases, normalized, albumPlayCounts]);
 
   const { preferences } = usePreferences();
