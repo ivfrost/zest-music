@@ -1,4 +1,4 @@
-import { addSongToPlaylist, createPlaylist } from '@/db/library';
+import { addSongsToPlaylist, createPlaylist } from '@/db/library';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import {
@@ -15,7 +15,7 @@ import { TextField } from './TextField';
 
 type PlaylistPickerProps = {
   visible: boolean;
-  songId: string | null;
+  songIds: readonly string[] | null;
   onClose: () => void;
   /** Called with the transient message to show once the dialog is done. */
   onResult: (message: string) => void;
@@ -24,10 +24,18 @@ type PlaylistPickerProps = {
 const songLabel = (count: number) =>
   count === 1 ? '1 song' : `${count} songs`;
 
-/** Centered picker for adding one song to a playlist, creating one if needed. */
+function addResultMessage(added: number, total: number, title: string) {
+  if (total <= 1)
+    return added > 0 ? `Added to ${title}` : `Already in ${title}`;
+  if (added === total) return `Added ${total} songs to ${title}`;
+  if (added === 0) return `Already in ${title}`;
+  return `Added ${added} of ${total} songs to ${title}`;
+}
+
+/** Centered picker for adding songs to a playlist, creating one if needed. */
 export function PlaylistPicker({
   visible,
-  songId,
+  songIds,
   onClose,
   onResult,
 }: PlaylistPickerProps) {
@@ -47,6 +55,7 @@ export function PlaylistPicker({
   );
   const [mode, setMode] = useState<'list' | 'create'>('list');
   const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
   useEffect(() => {
@@ -54,6 +63,7 @@ export function PlaylistPicker({
 
     setMode('list');
     setName('');
+    setError(null);
     setIsBusy(false);
   }, [visible]);
 
@@ -62,15 +72,16 @@ export function PlaylistPicker({
     onClose();
   };
 
+  const songsToAdd = songIds ?? [];
+  const canAdd = songsToAdd.length > 0;
+
   const addTo = async (playlist: PlaylistSummary) => {
-    if (!songId || isBusy) return;
+    if (!canAdd || isBusy) return;
 
     setIsBusy(true);
     try {
-      const added = await addSongToPlaylist(db, songId, playlist.id);
-      finish(
-        added ? `Added to ${playlist.title}` : `Already in ${playlist.title}`,
-      );
+      const added = await addSongsToPlaylist(db, songsToAdd, playlist.id);
+      finish(addResultMessage(added, songsToAdd.length, playlist.title));
     } catch (error) {
       console.warn('[Playlists] Could not add song', error);
       finish('Could not add to playlist');
@@ -79,16 +90,22 @@ export function PlaylistPicker({
 
   const createAndAdd = async () => {
     const title = name.trim();
-    if (!songId || !title || isBusy) return;
+    if (!canAdd || !title || isBusy) return;
 
     setIsBusy(true);
     try {
-      const playlistId = await createPlaylist(db, title);
-      const added = await addSongToPlaylist(db, songId, playlistId);
-      finish(added ? `Added to ${title}` : `Already in ${title}`);
+      const result = await createPlaylist(db, title);
+      if (result.status === 'duplicate') {
+        setError('A playlist with that name already exists');
+        setIsBusy(false);
+        return;
+      }
+      const added = await addSongsToPlaylist(db, songsToAdd, result.id);
+      finish(addResultMessage(added, songsToAdd.length, title));
     } catch (error) {
       console.warn('[Playlists] Could not create playlist', error);
-      finish('Could not create playlist');
+      setError('Could not create playlist');
+      setIsBusy(false);
     }
   };
 
@@ -104,13 +121,17 @@ export function PlaylistPicker({
         <View className="px-6 pb-6">
           <TextField
             value={name}
-            onChangeText={setName}
+            onChangeText={text => {
+              setName(text);
+              if (error) setError(null);
+            }}
             accessibilityLabel="Playlist name"
             placeholder="Playlist name"
             autoFocus
             maxLength={80}
             returnKeyType="done"
             onSubmitEditing={() => void createAndAdd()}
+            error={error}
           />
 
           <View className="mt-5 flex-row justify-end gap-2">
@@ -156,7 +177,7 @@ export function PlaylistPicker({
                 key={playlist.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${playlist.title}, ${songLabel(playlist.songCount)}`}
-                disabled={isBusy || !songId}
+                disabled={isBusy || !canAdd}
                 onPress={() => void addTo(playlist)}
                 android_ripple={{ color: rippleColor }}
                 className="min-h-14 flex-row items-center gap-3 px-6 py-3"
@@ -165,8 +186,9 @@ export function PlaylistPicker({
                   iconKey={playlist.coverIcon}
                   colorKey={playlist.coverColor}
                   artworkUri={
-                    playlist.firstSongId
-                      ? (artworkBySongId.get(playlist.firstSongId) ?? null)
+                    playlist.coverArtworkSongId
+                      ? (artworkBySongId.get(playlist.coverArtworkSongId) ??
+                        null)
                       : null
                   }
                   size={40}

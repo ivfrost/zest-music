@@ -482,7 +482,7 @@ export default function SongsTab() {
 
       <PlaylistPicker
         visible={pickerSong !== null}
-        songId={pickerSong?.id ?? null}
+        songIds={pickerSong ? [pickerSong.id] : null}
         onClose={() => setPickerSong(null)}
         onResult={text => setSnackbar({ id: Date.now(), text })}
       />

@@ -10,6 +10,10 @@ export interface PlaylistSummary {
   title: string;
   songCount: number;
   firstSongId: string | null;
+  /** Song whose artwork supplies the automatic cover; null when empty. */
+  coverArtworkSongId: string | null;
+  /** Explicitly chosen cover song, if it is still in the playlist. */
+  coverSongId: string | null;
   coverIcon: string | null;
   coverColor: string | null;
   isFavorites: boolean;
@@ -36,6 +40,7 @@ export function usePlaylists(): PlaylistSummary[] {
         title: schema.playlists.title,
         coverIcon: schema.playlists.coverIcon,
         coverColor: schema.playlists.coverColor,
+        coverSongId: schema.playlists.coverSongId,
         isFavorites: schema.playlists.isFavorites,
       })
       .from(schema.playlists)
@@ -61,19 +66,36 @@ export function usePlaylists(): PlaylistSummary[] {
   return useMemo(() => {
     const counts = new Map<string, number>();
     const firstSongIds = new Map<string, string>();
+    const memberSongIds = new Map<string, Set<string>>();
     for (const row of memberships) {
       counts.set(row.playlistId, (counts.get(row.playlistId) ?? 0) + 1);
       if (!firstSongIds.has(row.playlistId)) {
         firstSongIds.set(row.playlistId, row.songId);
       }
+      let members = memberSongIds.get(row.playlistId);
+      if (!members) {
+        members = new Set();
+        memberSongIds.set(row.playlistId, members);
+      }
+      members.add(row.songId);
     }
 
-    return playlists.map(playlist => ({
-      ...playlist,
-      isFavorites: playlist.isFavorites === 1,
-      songCount: counts.get(playlist.id) ?? 0,
-      firstSongId: firstSongIds.get(playlist.id) ?? null,
-    }));
+    return playlists.map(playlist => {
+      const firstSongId = firstSongIds.get(playlist.id) ?? null;
+      const coverSongId =
+        playlist.coverSongId &&
+        memberSongIds.get(playlist.id)?.has(playlist.coverSongId)
+          ? playlist.coverSongId
+          : null;
+      return {
+        ...playlist,
+        isFavorites: playlist.isFavorites === 1,
+        songCount: counts.get(playlist.id) ?? 0,
+        firstSongId,
+        coverSongId,
+        coverArtworkSongId: coverSongId ?? firstSongId,
+      };
+    });
   }, [playlists, memberships]);
 }
 

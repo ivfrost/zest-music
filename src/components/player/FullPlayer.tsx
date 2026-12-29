@@ -38,7 +38,9 @@ import { PlayButton } from '@/components/PlayButton';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useAudioProgress } from '@/hooks/useAudio';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { openExternalSearch } from '@/lib/externalSearch';
 import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
+import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
 import { radius, spacing } from '@/theme';
 import { pressSpring } from '@/theme/motion';
 import type { RepeatMode } from '@/types/playback';
@@ -654,6 +656,9 @@ export function FullPlayer({
   colors,
   rippleColor,
 }: FullPlayerProps) {
+  const youtubeQuery = [title, artist]
+    .filter(value => value && value !== 'Unknown Artist')
+    .join(' ');
   const [queueSheetLevel, setQueueSheetLevel] = useState<QueueLevel>('closed');
   const [isQueueDragging, setIsQueueDragging] = useState(false);
   // The list only mounts while the sheet is open, so a collapsed sheet can
@@ -1161,10 +1166,22 @@ export function FullPlayer({
         <View className="mt-8 w-full">
           <View className="flex-row items-center gap-2">
             <View className="flex-1">
-              <MarqueeText textClassName="text-headline-medium font-bold tracking-tight text-on-surface">
+              <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
                 {title}
               </MarqueeText>
             </View>
+            <IconButton
+              icon={{
+                ios: 'play.rectangle',
+                android: 'smart_display',
+                web: 'smart_display',
+              }}
+              variant="standard"
+              tintColor={colors.onSurfaceVariant}
+              accessibilityLabel="Search on YouTube"
+              accessibilityHint="Opens a YouTube search for the current song"
+              onPress={() => void openExternalSearch(youtubeQuery)}
+            />
             {onToggleFavorite ? (
               <IconButton
                 icon={{
@@ -1173,6 +1190,7 @@ export function FullPlayer({
                   web: isFavorite ? 'star' : 'star_border',
                 }}
                 variant="standard"
+                weight={isFavorite ? FILLED_SYMBOL_WEIGHT : undefined}
                 tintColor={
                   isFavorite ? colors.primary : colors.onSurfaceVariant
                 }

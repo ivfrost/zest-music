@@ -18,6 +18,7 @@ type IconButtonProps = {
   size?: number;
   iconSize?: number;
   tintColor?: string;
+  weight?: SymbolViewProps['weight'];
 };
 
 export function IconButton({
@@ -31,6 +32,7 @@ export function IconButton({
   size = 48,
   iconSize = 24,
   tintColor,
+  weight,
 }: IconButtonProps) {
   const { colors, rippleColor } = useMaterialTheme();
   const hitSlop = size < 48 ? (48 - size) / 2 : 0;
@@ -86,7 +88,12 @@ export function IconButton({
           opacity: disabled ? 0.38 : 1,
         }}
       >
-        <SymbolView name={icon} size={iconSize} tintColor={iconColor} />
+        <SymbolView
+          name={icon}
+          weight={weight}
+          size={iconSize}
+          tintColor={iconColor}
+        />
       </PressableScale>
     </View>
   );

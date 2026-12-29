@@ -11,6 +11,7 @@ import {
   isPlaylistCoverColorKey,
   isPlaylistCoverIconKey,
 } from '@/lib/playlistCovers';
+import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
@@ -26,10 +27,16 @@ type PlaylistCoverDialogProps = {
   onResult: (message: string) => void;
 };
 
-const COLOR_ROWS = [
-  PLAYLIST_COVER_COLORS.slice(0, 4),
-  PLAYLIST_COVER_COLORS.slice(4),
-];
+function rowsOf<T>(items: readonly T[], size: number): T[][] {
+  const rows: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    rows.push(items.slice(index, index + size));
+  }
+  return rows;
+}
+
+const ICON_ROWS = rowsOf(PLAYLIST_COVER_ICONS, 6);
+const COLOR_ROWS = rowsOf(PLAYLIST_COVER_COLORS, 6);
 
 export function PlaylistCoverDialog({
   visible,
@@ -39,7 +46,7 @@ export function PlaylistCoverDialog({
   onResult,
 }: PlaylistCoverDialogProps) {
   const db = useLibraryDatabase();
-  const { colors, rippleColor } = useMaterialTheme();
+  const { colors, isDark, rippleColor } = useMaterialTheme();
   const [isAutomatic, setIsAutomatic] = useState(true);
   const [iconKey, setIconKey] = useState<PlaylistCoverIconKey>(
     DEFAULT_PLAYLIST_COVER.icon,
@@ -51,6 +58,7 @@ export function PlaylistCoverDialog({
   const [error, setError] = useState<string | null>(null);
 
   const isFavorites = Boolean(playlist?.isFavorites);
+  const hasChosenCoverSong = Boolean(playlist?.coverSongId);
 
   useEffect(() => {
     if (!visible) return;
@@ -90,7 +98,7 @@ export function PlaylistCoverDialog({
     setIsBusy(true);
     try {
       await updatePlaylistCover(db, playlist.id, cover);
-      onResult(cover ? 'Cover updated' : 'Automatic cover set');
+      onResult(cover ? 'Cover updated' : 'Cover set to song artwork');
       onClose();
     } catch (cause) {
       console.warn('[Playlists] Could not update cover', cause);
@@ -124,7 +132,9 @@ export function PlaylistCoverDialog({
             </Text>
             <Text className="mt-1 text-body-medium text-on-surface-variant">
               {isAutomatic
-                ? 'Automatic'
+                ? hasChosenCoverSong
+                  ? 'Song artwork (chosen song)'
+                  : 'Song artwork (first song)'
                 : `${activeIcon?.label} · ${activeColor?.label}`}
             </Text>
           </View>
@@ -136,14 +146,16 @@ export function PlaylistCoverDialog({
         >
           <View className="flex-1">
             <Text className="text-body-large text-on-surface">
-              Automatic cover
+              Song artwork
             </Text>
             <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-              Use the first song's artwork
+              {hasChosenCoverSong
+                ? 'Use the artwork of the song chosen as cover'
+                : "Use the first song's artwork"}
             </Text>
           </View>
           <Switch
-            accessibilityLabel="Automatic cover"
+            accessibilityLabel="Song artwork"
             value={isAutomatic}
             disabled={isBusy}
             onValueChange={setIsAutomatic}
@@ -161,43 +173,52 @@ export function PlaylistCoverDialog({
             >
               Icon
             </Text>
-            <View
-              className="flex-row flex-wrap"
-              style={{ marginBottom: 20, rowGap: 8, columnGap: 8 }}
-            >
-              {PLAYLIST_COVER_ICONS.map(item => {
-                const selected = item.key === iconKey;
-                return (
-                  <PressableScale
-                    key={item.key}
-                    accessibilityRole="radio"
-                    accessibilityLabel={item.label}
-                    accessibilityState={{ checked: selected }}
-                    disabled={isBusy}
-                    hitSlop={2}
-                    onPress={() => setIconKey(item.key)}
-                    android_ripple={{ color: rippleColor, borderless: true }}
-                    className="items-center justify-center rounded-md3-full"
-                    style={{
-                      width: 44,
-                      height: 44,
-                      backgroundColor: selected
-                        ? colors.primaryContainer
-                        : colors.surfaceContainerHigh,
-                    }}
-                  >
-                    <SymbolView
-                      name={item.icon}
-                      size={22}
-                      tintColor={
-                        selected
-                          ? colors.onPrimaryContainer
-                          : colors.onSurfaceVariant
-                      }
-                    />
-                  </PressableScale>
-                );
-              })}
+            <View style={{ marginBottom: 20, rowGap: 8 }}>
+              {ICON_ROWS.map(row => (
+                <View key={row[0].key} className="flex-row justify-between">
+                  {row.map(item => {
+                    const selected = item.key === iconKey;
+                    return (
+                      <PressableScale
+                        key={item.key}
+                        accessibilityRole="radio"
+                        accessibilityLabel={item.label}
+                        accessibilityState={{ checked: selected }}
+                        disabled={isBusy}
+                        hitSlop={2}
+                        onPress={() => setIconKey(item.key)}
+                        android_ripple={{
+                          color: rippleColor,
+                          borderless: true,
+                        }}
+                        className="items-center justify-center rounded-md3-full"
+                        style={{
+                          width: 44,
+                          height: 44,
+                          backgroundColor: selected
+                            ? colors.primaryContainer
+                            : colors.surfaceContainerHigh,
+                        }}
+                      >
+                        <SymbolView
+                          name={item.icon}
+                          weight={
+                            item.key === 'star'
+                              ? FILLED_SYMBOL_WEIGHT
+                              : undefined
+                          }
+                          size={22}
+                          tintColor={
+                            selected
+                              ? colors.onPrimaryContainer
+                              : colors.onSurfaceVariant
+                          }
+                        />
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+              ))}
             </View>
 
             <Text
@@ -208,13 +229,10 @@ export function PlaylistCoverDialog({
             </Text>
             <View style={{ marginBottom: 20, rowGap: 10 }}>
               {COLOR_ROWS.map(row => (
-                <View
-                  key={row[0].key}
-                  className="flex-row"
-                  style={{ columnGap: 12 }}
-                >
+                <View key={row[0].key} className="flex-row justify-between">
                   {row.map(color => {
                     const selected = color.key === colorKey;
+                    const palette = isDark ? color.dark : color.light;
                     return (
                       <PressableScale
                         key={color.key}
@@ -232,7 +250,7 @@ export function PlaylistCoverDialog({
                         style={{
                           width: 44,
                           height: 44,
-                          backgroundColor: color.background,
+                          backgroundColor: palette.background,
                           borderWidth: selected ? 2 : 0,
                           borderColor: colors.primary,
                         }}
@@ -245,7 +263,7 @@ export function PlaylistCoverDialog({
                               web: 'check',
                             }}
                             size={20}
-                            tintColor={color.foreground}
+                            tintColor={palette.foreground}
                           />
                         ) : null}
                       </PressableScale>

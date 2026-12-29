@@ -8,13 +8,19 @@ import { IconButton } from '@/components/IconButton';
 import { PlayButton } from '@/components/PlayButton';
 import { PlaylistCover } from '@/components/PlaylistCover';
 import { PlaylistCoverDialog } from '@/components/PlaylistCoverDialog';
+import { PlaylistNameDialog } from '@/components/PlaylistNameDialog';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { PressableScale } from '@/components/PressableScale';
 import { ReorderableSongItem } from '@/components/ReorderableSongItem';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import RowSeparator from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
-import { removeSongFromPlaylist, reorderPlaylistSongs } from '@/db/library';
+import {
+  deletePlaylist,
+  removeSongFromPlaylist,
+  reorderPlaylistSongs,
+  setPlaylistCoverSong,
+} from '@/db/library';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
@@ -30,13 +36,15 @@ import {
   LIBRARY_LIST_PROPS,
   fixedItemLayout,
 } from '@/lib/listVirtualization';
+import { uniqueCopyTitle } from '@/lib/playlistNames';
+import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 import * as Haptics from 'expo-haptics';
-import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
+import { Stack, router, useLocalSearchParams, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { Alert, FlatList, Text, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 
 const songLabel = (count: number) =>
@@ -47,6 +55,7 @@ const SONG_ACTIONS = [
   'Enqueue',
   'Play Next',
   'Play Now',
+  'Use as playlist cover',
   'Remove from playlist',
 ];
 
@@ -63,8 +72,14 @@ export default function PlaylistDetailScreen() {
   const playlists = usePlaylists();
   const songIds = usePlaylistSongIds(playlistId);
   const [actionSong, setActionSong] = useState<Song | null>(null);
-  const [pickerSong, setPickerSong] = useState<Song | null>(null);
+  const [pickerSongIds, setPickerSongIds] = useState<readonly string[] | null>(
+    null,
+  );
   const [coverEditorOpen, setCoverEditorOpen] = useState(false);
+  const [nameDialog, setNameDialog] = useState<'rename' | 'duplicate' | null>(
+    null,
+  );
+  const [menuOpen, setMenuOpen] = useState(false);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
@@ -104,8 +119,11 @@ export default function PlaylistDetailScreen() {
   }, [pendingOrder, songIds]);
 
   const hasSongs = playlistSongs.length > 0;
-  const firstArtworkUri = playlistSongs[0]
-    ? (releaseById.get(playlistSongs[0].releaseId)?.artworkUri ?? null)
+  const coverSong =
+    playlistSongs.find(song => song.id === playlist?.coverArtworkSongId) ??
+    playlistSongs[0];
+  const coverArtworkUri = coverSong
+    ? (releaseById.get(coverSong.releaseId)?.artworkUri ?? null)
     : null;
   const rowPitch = DENSE_ROW_HEIGHT + SEPARATOR_HEIGHT;
   const dragFrom = useSharedValue(-1);
@@ -161,7 +179,7 @@ export default function PlaylistDetailScreen() {
 
     switch (SONG_ACTIONS[index]) {
       case 'Add to playlist':
-        setPickerSong(song);
+        setPickerSongIds([song.id]);
         break;
       case 'Enqueue': {
         queueEnqueue(song.uri, currentRoute);
@@ -178,9 +196,26 @@ export default function PlaylistDetailScreen() {
       case 'Play Now':
         queuePlayNow(song.uri, currentRoute);
         break;
+      case 'Use as playlist cover':
+        void useAsCover(song);
+        break;
       case 'Remove from playlist':
         void removeFromPlaylist(song);
         break;
+    }
+  };
+
+  const useAsCover = async (song: Song) => {
+    try {
+      const saved = await setPlaylistCoverSong(db, playlistId, song.id);
+      const { title } = getSongDisplayInfo(song, artistNameById);
+      setSnackbar({
+        id: Date.now(),
+        text: saved ? `Using ${title} as cover` : 'Could not set cover',
+      });
+    } catch (error) {
+      console.warn('[Playlists] Could not set cover song', error);
+      setSnackbar({ id: Date.now(), text: 'Could not set cover' });
     }
   };
 
@@ -200,12 +235,108 @@ export default function PlaylistDetailScreen() {
     }
   };
 
+  const playlistMenuOptions = [
+    ...(hasSongs
+      ? ['Play all next', 'Add all to queue', 'Add all to playlist']
+      : []),
+    ...(playlist?.isFavorites
+      ? ['Duplicate playlist']
+      : ['Rename playlist', 'Duplicate playlist', 'Delete playlist']),
+  ];
+
+  const confirmDeletePlaylist = () => {
+    if (!playlist || playlist.isFavorites) return;
+    Alert.alert(
+      'Delete playlist?',
+      `“${playlist.title}” will be removed. Its songs stay in your library.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                const deleted = await deletePlaylist(db, playlist.id);
+                if (deleted) {
+                  router.replace('/playlists');
+                } else {
+                  setSnackbar({ id: Date.now(), text: 'Playlist not found' });
+                }
+              } catch (error) {
+                console.warn('[Playlists] Could not delete playlist', error);
+                setSnackbar({
+                  id: Date.now(),
+                  text: 'Could not delete playlist',
+                });
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
+  const handlePlaylistAction = (index: number) => {
+    switch (playlistMenuOptions[index]) {
+      case 'Play all next':
+      case 'Add all to queue': {
+        const position =
+          playlistMenuOptions[index] === 'Play all next' ? 'next' : 'end';
+        const count = queueSongs(
+          playlistSongs,
+          position,
+          Boolean(currentUri),
+          { queueEnqueue, queuePlayNext },
+          currentRoute,
+        );
+        if (count > 0) {
+          setSnackbar({
+            id: Date.now(),
+            text: queuedSongsMessage(count, position),
+          });
+        }
+        break;
+      }
+      case 'Add all to playlist':
+        setPickerSongIds(playlistSongs.map(song => song.id));
+        break;
+      case 'Rename playlist':
+        setNameDialog('rename');
+        break;
+      case 'Duplicate playlist':
+        setNameDialog('duplicate');
+        break;
+      case 'Delete playlist':
+        confirmDeletePlaylist();
+        break;
+    }
+  };
+
   return (
     <View
       style={{ flex: 1, paddingBottom: MINI_PLAYER_CLEARANCE }}
       className="bg-background"
     >
-      <Stack.Screen options={{ title: '' }} />
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: playlist
+            ? () => (
+                <IconButton
+                  icon={{
+                    ios: 'ellipsis',
+                    android: 'more_vert',
+                    web: 'more_vert',
+                  }}
+                  accessibilityLabel="Playlist actions"
+                  tintColor={colors.onBackground}
+                  onPress={() => setMenuOpen(true)}
+                />
+              )
+            : undefined,
+        }}
+      />
 
       <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
         <FlatList
@@ -239,7 +370,7 @@ export default function PlaylistDetailScreen() {
                 <PlaylistCover
                   iconKey={playlist?.coverIcon}
                   colorKey={playlist?.coverColor}
-                  artworkUri={firstArtworkUri}
+                  artworkUri={coverArtworkUri}
                   size={160}
                   radius={20}
                 />
@@ -383,6 +514,17 @@ export default function PlaylistDetailScreen() {
       </View>
 
       <ActionSheet
+        visible={menuOpen && playlist !== null}
+        title={playlist?.title}
+        message={playlist ? songLabel(playlist.songCount) : undefined}
+        options={playlistMenuOptions}
+        onSelect={index => {
+          setMenuOpen(false);
+          handlePlaylistAction(index);
+        }}
+        onCancel={() => setMenuOpen(false)}
+      />
+      <ActionSheet
         visible={actionSong !== null}
         title={
           actionSong
@@ -395,17 +537,49 @@ export default function PlaylistDetailScreen() {
         onCancel={() => setActionSong(null)}
       />
       <PlaylistPicker
-        visible={pickerSong !== null}
-        songId={pickerSong?.id ?? null}
-        onClose={() => setPickerSong(null)}
+        visible={pickerSongIds !== null}
+        songIds={pickerSongIds}
+        onClose={() => setPickerSongIds(null)}
         onResult={text => setSnackbar({ id: Date.now(), text })}
       />
       <PlaylistCoverDialog
         visible={coverEditorOpen && playlist !== null}
         playlist={playlist}
-        artworkUri={firstArtworkUri}
+        artworkUri={coverArtworkUri}
         onClose={() => setCoverEditorOpen(false)}
         onResult={text => setSnackbar({ id: Date.now(), text })}
+      />
+      <PlaylistNameDialog
+        visible={nameDialog !== null}
+        playlist={
+          nameDialog === 'rename' && playlist
+            ? { id: playlist.id, title: playlist.title }
+            : null
+        }
+        duplicateOf={
+          nameDialog === 'duplicate' && playlist
+            ? { id: playlist.id, title: playlist.title }
+            : null
+        }
+        initialName={
+          nameDialog === 'duplicate' && playlist
+            ? uniqueCopyTitle(
+                playlists.map(candidate => candidate.title),
+                playlist.title,
+              )
+            : undefined
+        }
+        onClose={() => setNameDialog(null)}
+        onSaved={(title, savedId) => {
+          if (nameDialog === 'rename') {
+            setSnackbar({ id: Date.now(), text: `Renamed to ${title}` });
+            return;
+          }
+          router.replace({
+            pathname: '/playlists/[id]',
+            params: { id: savedId },
+          } as never);
+        }}
       />
       <Snackbar message={snackbar} onDismiss={() => setSnackbar(null)} />
     </View>

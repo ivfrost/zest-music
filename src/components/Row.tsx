@@ -2,6 +2,7 @@ import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { imageSource } from '@/lib/http';
 import { getPlaylistCoverPreset } from '@/lib/playlistCovers';
+import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
 import { PRESS_SCALE_ROW } from '@/theme/motion';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
@@ -62,10 +63,10 @@ export function Row({
   coverIcon,
   coverColor,
 }: RowProps) {
-  const { colors } = useMaterialTheme();
+  const { colors, isDark } = useMaterialTheme();
   const reducedMotion = useReducedMotion();
   const highlightProgress = useSharedValue(highlighted ? 1 : 0);
-  const coverPreset = getPlaylistCoverPreset(coverIcon, coverColor);
+  const coverPreset = getPlaylistCoverPreset(coverIcon, coverColor, isDark);
 
   useEffect(() => {
     const target = highlighted ? 1 : 0;
@@ -140,6 +141,11 @@ export function Row({
           <View className="h-full w-full items-center justify-center">
             <SymbolView
               name={coverPreset.icon}
+              weight={
+                coverPreset.iconKey === 'star'
+                  ? FILLED_SYMBOL_WEIGHT
+                  : undefined
+              }
               size={ICON_SIZES.large}
               tintColor={coverPreset.foreground}
             />

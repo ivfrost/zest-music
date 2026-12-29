@@ -4,6 +4,7 @@ import { IconButton } from '@/components/IconButton';
 import { ListCard } from '@/components/ListCard';
 import { PlaylistCoverDialog } from '@/components/PlaylistCoverDialog';
 import { PlaylistNameDialog } from '@/components/PlaylistNameDialog';
+import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { PressableScale } from '@/components/PressableScale';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
@@ -11,17 +12,20 @@ import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { deletePlaylist } from '@/db/library';
+import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import {
   type PlaylistSummary,
   useLibraryDatabase,
+  usePlaylistSongIds,
   usePlaylists,
 } from '@/hooks/usePlaylists';
 import { nameCollator } from '@/lib/collator';
 import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
+import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { spacing } from '@/theme';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
 
@@ -42,6 +46,17 @@ const songLabel = (count: number) =>
 
 const SORT_OPTIONS = ['Name A–Z', 'Name Z–A'];
 
+const QUEUE_ACTIONS = ['Play all next', 'Add all to queue', 'Add to playlist'];
+
+function playlistActions(playlist: PlaylistSummary | null): string[] {
+  if (!playlist) return [];
+  const actions: string[] = [];
+  if (playlist.songCount > 0) actions.push(...QUEUE_ACTIONS);
+  if (playlist.isFavorites) actions.push('Change cover');
+  else actions.push('Rename playlist', 'Change cover', 'Delete playlist');
+  return actions;
+}
+
 export default function PlaylistTab() {
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
@@ -58,6 +73,9 @@ export default function PlaylistTab() {
     [songs, releaseById],
   );
   const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
+  const currentRoute = usePathname();
+  const { queueEnqueue, queuePlayNext } = useAudioActions();
+  const { currentUri } = useAudio();
   const [isCreating, setIsCreating] = useState(false);
   const [isDescending, setIsDescending] = useState(false);
   const [actionPlaylist, setActionPlaylist] = useState<PlaylistSummary | null>(
@@ -68,7 +86,18 @@ export default function PlaylistTab() {
   );
   const [renamingPlaylist, setRenamingPlaylist] =
     useState<PlaylistSummary | null>(null);
+  const [pickerSongIds, setPickerSongIds] = useState<readonly string[] | null>(
+    null,
+  );
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
+  const actionSongIds = usePlaylistSongIds(actionPlaylist?.id ?? '');
+  const actionSongs = useMemo(() => {
+    const songsById = new Map(songs.map(song => [song.id, song]));
+    return actionSongIds.flatMap(songId => {
+      const song = songsById.get(songId);
+      return song ? [song] : [];
+    });
+  }, [actionSongIds, songs]);
   const sortedPlaylists = useMemo(
     () =>
       [...playlists].sort(
@@ -191,8 +220,8 @@ export default function PlaylistTab() {
                 title={playlist.title}
                 subtitle={songLabel(playlist.songCount)}
                 artworkUri={
-                  playlist.firstSongId
-                    ? (artworkBySongId.get(playlist.firstSongId) ?? null)
+                  playlist.coverArtworkSongId
+                    ? (artworkBySongId.get(playlist.coverArtworkSongId) ?? null)
                     : null
                 }
                 coverIcon={playlist.coverIcon}
@@ -216,32 +245,53 @@ export default function PlaylistTab() {
         message={
           actionPlaylist ? songLabel(actionPlaylist.songCount) : undefined
         }
-        options={
-          actionPlaylist?.isFavorites
-            ? ['Change cover']
-            : ['Rename playlist', 'Change cover', 'Delete playlist']
-        }
+        options={playlistActions(actionPlaylist)}
         onSelect={index => {
           const playlist = actionPlaylist;
+          const action = playlistActions(playlist)[index];
           setActionPlaylist(null);
-          if (!playlist) return;
-          if (playlist.isFavorites) {
-            setCoverPlaylist(playlist);
+          if (!playlist || !action) return;
+          if (action === 'Play all next' || action === 'Add all to queue') {
+            const position = action === 'Play all next' ? 'next' : 'end';
+            const count = queueSongs(
+              actionSongs,
+              position,
+              Boolean(currentUri),
+              { queueEnqueue, queuePlayNext },
+              currentRoute,
+            );
+            if (count > 0) {
+              setSnackbar({
+                id: Date.now(),
+                text: queuedSongsMessage(count, position),
+              });
+            }
             return;
           }
-          if (index === 0) setRenamingPlaylist(playlist);
-          else if (index === 1) setCoverPlaylist(playlist);
-          else confirmDelete(playlist);
+          if (action === 'Add to playlist') {
+            setPickerSongIds(actionSongIds);
+            return;
+          }
+          if (action === 'Rename playlist') setRenamingPlaylist(playlist);
+          else if (action === 'Change cover') setCoverPlaylist(playlist);
+          else if (action === 'Delete playlist') confirmDelete(playlist);
         }}
         onCancel={() => setActionPlaylist(null)}
+      />
+
+      <PlaylistPicker
+        visible={pickerSongIds !== null}
+        songIds={pickerSongIds}
+        onClose={() => setPickerSongIds(null)}
+        onResult={text => setSnackbar({ id: Date.now(), text })}
       />
 
       <PlaylistCoverDialog
         visible={coverPlaylist !== null}
         playlist={coverPlaylist}
         artworkUri={
-          coverPlaylist?.firstSongId
-            ? (artworkBySongId.get(coverPlaylist.firstSongId) ?? null)
+          coverPlaylist?.coverArtworkSongId
+            ? (artworkBySongId.get(coverPlaylist.coverArtworkSongId) ?? null)
             : null
         }
         onClose={() => setCoverPlaylist(null)}

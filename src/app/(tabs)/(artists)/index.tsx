@@ -1,3 +1,4 @@
+import { ActionSheet } from '@/components/ActionSheet';
 import { ArtistRow } from '@/components/ArtistRow';
 import {
   FILTER_ICON,
@@ -6,22 +7,27 @@ import {
 } from '@/components/FilterDropdown';
 import { LastPlayedLabel } from '@/components/LastPlayedLabel';
 import { ListCard } from '@/components/ListCard';
+import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
+import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useArtistImages } from '@/hooks/useArtistImages';
+import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
 import { artistImageUrl } from '@/lib/artistImages';
+import { artistSongs as songsForArtist } from '@/lib/artistSongs';
 import { nameCollator } from '@/lib/collator';
 import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
+import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { spacing } from '@/theme';
 import type { Artist } from '@/types/artists';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
@@ -37,6 +43,8 @@ const MODE_LABELS: Record<Mode, string> = {
 const MODE_OPTIONS = MODES.map(option => MODE_LABELS[option]);
 
 const SORT_OPTIONS = ['Name A–Z', 'Name Z–A'];
+
+const ARTIST_ACTIONS = ['Play all next', 'Add all to queue', 'Add to playlist'];
 
 export default function ArtistTab() {
   const { artists, songs, isScanning: isLibraryLoading } = useMusicLocations();
@@ -123,6 +131,51 @@ export default function ArtistTab() {
     visibleIds,
   );
   const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
+  const currentRoute = usePathname();
+  const { queueEnqueue, queuePlayNext } = useAudioActions();
+  const { currentUri } = useAudio();
+  const [actionArtist, setActionArtist] = useState<Artist | null>(null);
+  const [pickerSongIds, setPickerSongIds] = useState<readonly string[] | null>(
+    null,
+  );
+  const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
+  const actionSongs = useMemo(
+    () => (actionArtist ? songsForArtist(songs, actionArtist) : []),
+    [actionArtist, songs],
+  );
+
+  const openArtistActions = (artist: Artist) => {
+    if (songsForArtist(songs, artist).length === 0) return;
+    setActionArtist(artist);
+  };
+
+  const runArtistAction = (index: number) => {
+    const artist = actionArtist;
+    setActionArtist(null);
+    if (!artist) return;
+
+    const action = ARTIST_ACTIONS[index];
+    if (action === 'Play all next' || action === 'Add all to queue') {
+      const position = action === 'Play all next' ? 'next' : 'end';
+      const count = queueSongs(
+        actionSongs,
+        position,
+        Boolean(currentUri),
+        { queueEnqueue, queuePlayNext },
+        currentRoute,
+      );
+      if (count > 0) {
+        setSnackbar({
+          id: Date.now(),
+          text: queuedSongsMessage(count, position),
+        });
+      }
+      return;
+    }
+    if (action === 'Add to playlist') {
+      setPickerSongIds(actionSongs.map(song => song.id));
+    }
+  };
 
   const listRef = useRef<FlatList<Artist>>(null);
   const countLabel = `${mode === 'all' ? '' : `${MODE_LABELS[mode]} · `}${
@@ -221,6 +274,7 @@ export default function ArtistTab() {
                       params: { id: artist.id },
                     })
                   }
+                  onLongPress={() => openArtistActions(artist)}
                   onLayout={index === 0 ? onRowLayout : undefined}
                 />
               );
@@ -228,6 +282,29 @@ export default function ArtistTab() {
           />
         )}
       </ListCard>
+      <ActionSheet
+        visible={actionArtist !== null}
+        title={actionArtist?.name}
+        message={
+          actionArtist
+            ? `${actionArtist.releaseIds.length} ${
+                actionArtist.releaseIds.length === 1 ? 'album' : 'albums'
+              } · ${actionSongs.length} ${
+                actionSongs.length === 1 ? 'song' : 'songs'
+              }`
+            : undefined
+        }
+        options={ARTIST_ACTIONS}
+        onSelect={runArtistAction}
+        onCancel={() => setActionArtist(null)}
+      />
+      <PlaylistPicker
+        visible={pickerSongIds !== null}
+        songIds={pickerSongIds}
+        onClose={() => setPickerSongIds(null)}
+        onResult={text => setSnackbar({ id: Date.now(), text })}
+      />
+      <Snackbar message={snackbar} onDismiss={() => setSnackbar(null)} />
     </TabScreen>
   );
 }

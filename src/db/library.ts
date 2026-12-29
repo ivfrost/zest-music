@@ -250,26 +250,141 @@ export async function mergeDuplicateArtists(
 export async function createPlaylist(
   db: LibraryDatabase,
   title: string,
-): Promise<string> {
+): Promise<{ status: 'created'; id: string } | { status: 'duplicate' }> {
+  const normalizedTitle = title.trim().toLocaleLowerCase();
   const existing = (
     await db
-      .select({
-        id: schema.playlists.id,
-      })
+      .select({ id: schema.playlists.id, title: schema.playlists.title })
       .from(schema.playlists)
-      .where(eq(schema.playlists.title, title))
-      .limit(1)
-  )[0];
-  if (existing) return existing.id;
+  ).find(
+    playlist => playlist.title.trim().toLocaleLowerCase() === normalizedTitle,
+  );
+  if (existing) return { status: 'duplicate' };
 
   const id = randomUUID();
-  await db.insert(schema.playlists).values({ id, title });
+  await db.insert(schema.playlists).values({ id, title: title.trim() });
   if (__DEV__)
     console.info('[MusicLibrary] Created playlist', {
       id,
       title,
     });
-  return id;
+  return { status: 'created', id };
+}
+
+/**
+ * Copies a playlist into a new independent playlist. The copy gets the same
+ * songs in the same order and the same cover, but is always a normal playlist,
+ * never Favorites.
+ */
+export async function duplicatePlaylist(
+  db: LibraryDatabase,
+  sourceId: string,
+  title: string,
+): Promise<
+  | { status: 'created'; id: string }
+  | { status: 'duplicate' }
+  | { status: 'missing' }
+> {
+  const normalizedTitle = title.trim().toLocaleLowerCase();
+  const existing = (
+    await db
+      .select({ id: schema.playlists.id, title: schema.playlists.title })
+      .from(schema.playlists)
+  ).find(
+    playlist => playlist.title.trim().toLocaleLowerCase() === normalizedTitle,
+  );
+  if (existing) return { status: 'duplicate' };
+
+  const source = (
+    await db
+      .select({
+        coverIcon: schema.playlists.coverIcon,
+        coverColor: schema.playlists.coverColor,
+        coverSongId: schema.playlists.coverSongId,
+      })
+      .from(schema.playlists)
+      .where(eq(schema.playlists.id, sourceId))
+  )[0];
+  if (!source) return { status: 'missing' };
+
+  const id = randomUUID();
+  const trimmedTitle = title.trim();
+  // The expo-sqlite driver is synchronous inside transactions.
+  db.transaction(tx => {
+    const songs = tx
+      .select({
+        songId: schema.songPlaylists.songId,
+        position: schema.songPlaylists.position,
+      })
+      .from(schema.songPlaylists)
+      .where(eq(schema.songPlaylists.playlistId, sourceId))
+      .orderBy(schema.songPlaylists.position, sql`rowid`)
+      .all();
+    const copiedSongIds = new Set(songs.map(song => song.songId));
+    tx.insert(schema.playlists)
+      .values({
+        id,
+        title: trimmedTitle,
+        coverIcon: source.coverIcon,
+        coverColor: source.coverColor,
+        coverSongId:
+          source.coverSongId && copiedSongIds.has(source.coverSongId)
+            ? source.coverSongId
+            : null,
+      })
+      .run();
+    if (songs.length > 0) {
+      tx.insert(schema.songPlaylists)
+        .values(
+          songs.map(song => ({
+            songId: song.songId,
+            playlistId: id,
+            position: song.position,
+          })),
+        )
+        .run();
+    }
+  });
+
+  return { status: 'created', id };
+}
+
+/**
+ * Adds several songs to the end of a playlist in the given order. Songs that
+ * are already in the playlist are skipped.
+ *
+ * @returns how many associations were inserted.
+ */
+export async function addSongsToPlaylist(
+  db: LibraryDatabase,
+  songIds: readonly string[],
+  playlistId: string,
+): Promise<number> {
+  if (songIds.length === 0) return 0;
+
+  const nextPosition = (
+    await db
+      .select({
+        value: sql<number>`coalesce(max(${schema.songPlaylists.position}), -1) + 1`,
+      })
+      .from(schema.songPlaylists)
+      .where(eq(schema.songPlaylists.playlistId, playlistId))
+  )[0]?.value;
+  const start = nextPosition ?? 0;
+
+  const inserted = await db
+    .insert(schema.songPlaylists)
+    .values(
+      songIds.map((songId, index) => ({
+        songId,
+        playlistId,
+        position: start + index,
+      })),
+    )
+    .onConflictDoNothing()
+    .returning({ songId: schema.songPlaylists.songId });
+
+  return inserted.length;
 }
 
 /**
@@ -337,20 +452,21 @@ export async function renamePlaylist(
   playlistId: string,
   title: string,
 ): Promise<'renamed' | 'duplicate' | 'missing'> {
+  const normalizedTitle = title.trim().toLocaleLowerCase();
   const duplicate = (
     await db
-      .select({ id: schema.playlists.id })
+      .select({ id: schema.playlists.id, title: schema.playlists.title })
       .from(schema.playlists)
-      .where(eq(schema.playlists.title, title))
-      .limit(1)
-  )[0];
-  if (duplicate) {
-    return duplicate.id === playlistId ? 'renamed' : 'duplicate';
-  }
+  ).find(
+    playlist =>
+      playlist.id !== playlistId &&
+      playlist.title.trim().toLocaleLowerCase() === normalizedTitle,
+  );
+  if (duplicate) return 'duplicate';
 
   const updated = await db
     .update(schema.playlists)
-    .set({ title })
+    .set({ title: title.trim() })
     .where(eq(schema.playlists.id, playlistId))
     .returning({ id: schema.playlists.id });
 
@@ -384,7 +500,8 @@ export async function deletePlaylist(
 }
 
 /**
- * Sets or clears a playlist's custom cover preset.
+ * Sets or clears a playlist's custom cover preset. When `coverSongId` is
+ * given, it also sets which song's artwork supplies the automatic cover.
  *
  * @returns `true` when the playlist exists and was updated.
  */
@@ -392,13 +509,51 @@ export async function updatePlaylistCover(
   db: LibraryDatabase,
   playlistId: string,
   cover: { icon: string; color: string } | null,
+  coverSongId?: string | null,
 ): Promise<boolean> {
   const updated = await db
     .update(schema.playlists)
     .set({
       coverIcon: cover?.icon ?? null,
       coverColor: cover?.color ?? null,
+      ...(coverSongId !== undefined ? { coverSongId } : {}),
     })
+    .where(eq(schema.playlists.id, playlistId))
+    .returning({ id: schema.playlists.id });
+
+  return updated.length > 0;
+}
+
+/**
+ * Makes a song's artwork the playlist cover and clears any custom preset so
+ * the artwork is visible. Pass `null` to return to the first song's artwork.
+ *
+ * @returns `true` when a playlist was updated; a song that is not in the
+ * playlist is rejected.
+ */
+export async function setPlaylistCoverSong(
+  db: LibraryDatabase,
+  playlistId: string,
+  songId: string | null,
+): Promise<boolean> {
+  if (songId !== null) {
+    const member = (
+      await db
+        .select({ songId: schema.songPlaylists.songId })
+        .from(schema.songPlaylists)
+        .where(
+          and(
+            eq(schema.songPlaylists.playlistId, playlistId),
+            eq(schema.songPlaylists.songId, songId),
+          ),
+        )
+    )[0];
+    if (!member) return false;
+  }
+
+  const updated = await db
+    .update(schema.playlists)
+    .set({ coverSongId: songId, coverIcon: null, coverColor: null })
     .where(eq(schema.playlists.id, playlistId))
     .returning({ id: schema.playlists.id });
 
@@ -425,6 +580,18 @@ export async function removeSongFromPlaylist(
       ),
     )
     .returning({ songId: schema.songPlaylists.songId });
+
+  if (removed.length > 0) {
+    await db
+      .update(schema.playlists)
+      .set({ coverSongId: null })
+      .where(
+        and(
+          eq(schema.playlists.id, playlistId),
+          eq(schema.playlists.coverSongId, songId),
+        ),
+      );
+  }
 
   return removed.length > 0;
 }

@@ -6,6 +6,7 @@ type ArtistRowProps = {
   subtitle?: string;
   artworkUri?: string | null;
   onPress: () => void;
+  onLongPress?: () => void;
   iconColor: string;
   rippleColor: string;
   trailing?: ReactNode;
@@ -17,6 +18,7 @@ export function ArtistRow({
   subtitle,
   artworkUri,
   onPress,
+  onLongPress,
   iconColor,
   rippleColor,
   trailing,
@@ -30,6 +32,7 @@ export function ArtistRow({
       artworkUri={artworkUri}
       icon={{ ios: 'music.mic', android: 'person', web: 'person' }}
       onPress={onPress}
+      onLongPress={onLongPress}
       iconColor={iconColor}
       rippleColor={rippleColor}
       trailing={trailing}

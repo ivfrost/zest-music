@@ -220,6 +220,7 @@ export function useMaterialTheme() {
 
   return {
     colors,
+    isDark: scheme === 'dark',
     vars: themeVars,
     rippleColor: withAlpha(colors.onSurface, 0.2),
     dividerColor: colors.outlineVariant,

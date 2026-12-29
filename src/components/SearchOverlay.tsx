@@ -21,6 +21,7 @@ import { type PlaylistSummary, usePlaylists } from '@/hooks/usePlaylists';
 import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { artistImageUrl } from '@/lib/artistImages';
+import { openExternalSearch } from '@/lib/externalSearch';
 import {
   DENSE_ROW_HEIGHT,
   DENSE_ROW_SINGLE_LINE_HEIGHT,
@@ -103,6 +104,12 @@ const SEARCH_ICON = {
   ios: 'magnifyingglass',
   android: 'search',
   web: 'search',
+} as const;
+
+const OPEN_EXTERNAL_ICON = {
+  ios: 'arrow.up.right.square',
+  android: 'open_in_new',
+  web: 'open_in_new',
 } as const;
 
 const SONG_ACTIONS = ['Add to playlist', 'Enqueue', 'Play Next'];
@@ -370,6 +377,43 @@ export function SearchOverlay({
       </View>
     ) : undefined;
 
+  const trimmedQuery = query.trim();
+  const youtubeAction = normalized ? (
+    <View className="overflow-hidden rounded-md3-full">
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={`Search YouTube for ${trimmedQuery}`}
+        accessibilityHint="Opens a YouTube search outside the app"
+        onPress={() => void openExternalSearch(trimmedQuery)}
+        android_ripple={{ color: rippleColor }}
+        hitSlop={{ top: 4, bottom: 4 }}
+        className="flex-row items-center justify-center rounded-md3-full bg-surface-container-high"
+        style={{ minHeight: 40, paddingHorizontal: 16, columnGap: 8 }}
+      >
+        <SymbolView
+          name={OPEN_EXTERNAL_ICON}
+          size={18}
+          tintColor={colors.onSurfaceVariant}
+        />
+        <Text
+          numberOfLines={2}
+          style={{ flexShrink: 1 }}
+          className="text-label-large font-medium text-on-surface"
+        >
+          Search YouTube for “{trimmedQuery}”
+        </Text>
+      </PressableScale>
+    </View>
+  ) : null;
+
+  const emptyStateAction =
+    scopeSwitchAction || youtubeAction ? (
+      <View className="items-center" style={{ rowGap: 12 }}>
+        {scopeSwitchAction}
+        {youtubeAction}
+      </View>
+    ) : undefined;
+
   return (
     <>
       <Modal
@@ -525,7 +569,7 @@ export function SearchOverlay({
                       title={emptyTitle}
                       description={emptyDescription}
                       icon={SEARCH_ICON}
-                      action={scopeSwitchAction}
+                      action={emptyStateAction}
                     />
                   }
                   renderItem={({ item: song, index }) => {
@@ -599,7 +643,7 @@ export function SearchOverlay({
                       title={emptyTitle}
                       description={emptyDescription}
                       icon={SEARCH_ICON}
-                      action={scopeSwitchAction}
+                      action={emptyStateAction}
                     />
                   }
                   renderItem={({ item: artist }) => {
@@ -641,7 +685,7 @@ export function SearchOverlay({
                       title={emptyTitle}
                       description={emptyDescription}
                       icon={SEARCH_ICON}
-                      action={scopeSwitchAction}
+                      action={emptyStateAction}
                     />
                   }
                   renderItem={({ item: release }) => (
@@ -681,7 +725,7 @@ export function SearchOverlay({
                       title={emptyTitle}
                       description={emptyDescription}
                       icon={SEARCH_ICON}
-                      action={scopeSwitchAction}
+                      action={emptyStateAction}
                     />
                   }
                   renderItem={({ item: playlist }) => (
@@ -692,8 +736,9 @@ export function SearchOverlay({
                         playlist.songCount === 1 ? 'song' : 'songs'
                       }`}
                       artworkUri={
-                        playlist.firstSongId
-                          ? (songArtworkById.get(playlist.firstSongId) ?? null)
+                        playlist.coverArtworkSongId
+                          ? (songArtworkById.get(playlist.coverArtworkSongId) ??
+                            null)
                           : null
                       }
                       coverIcon={playlist.coverIcon}

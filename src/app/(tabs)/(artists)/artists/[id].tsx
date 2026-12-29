@@ -1,17 +1,22 @@
 import { createQueueFromSongList } from '@/audio/trackHelpers';
+import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { PlayButton } from '@/components/PlayButton';
+import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
+import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { useArtistImages } from '@/hooks/useArtistImages';
-import { useAudioActions } from '@/hooks/useAudio';
+import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { artistImageUrl } from '@/lib/artistImages';
+import { artistSongs as songsForArtist } from '@/lib/artistSongs';
 import { nameCollator } from '@/lib/collator';
+import { openExternalSearch } from '@/lib/externalSearch';
 import { imageSource } from '@/lib/http';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import {
@@ -21,11 +26,12 @@ import {
   fixedItemLayout,
 } from '@/lib/listVirtualization';
 import { artistImageSource } from '@/lib/preferences';
+import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { spacing } from '@/theme';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams, usePathname } from 'expo-router';
+import { Stack, router, useLocalSearchParams, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
 const ARTIST_HERO_SIZE = 160;
@@ -41,7 +47,11 @@ export default function ArtistDetailScreen() {
   const { artists, songs, releaseById } = useMusicLocations();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const { preferences } = usePreferences();
-  const { playTrack } = useAudioActions();
+  const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
+  const { currentUri } = useAudio();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const artist = artists.find(candidate => candidate.id === id);
 
   const artistList = useMemo(() => (artist ? [artist] : []), [artist]);
@@ -87,11 +97,10 @@ export default function ArtistDetailScreen() {
       });
   }, [artist, songs, releaseById]);
 
-  const artistSongs = useMemo(() => {
-    if (!artist) return [];
-    const releaseIds = new Set(artist.releaseIds);
-    return songs.filter(song => releaseIds.has(song.releaseId));
-  }, [artist, songs]);
+  const artistSongs = useMemo(
+    () => (artist ? songsForArtist(songs, artist) : []),
+    [artist, songs],
+  );
 
   const hasSongs = artistSongs.length > 0;
   const countLabel = `${albums.length} ${
@@ -103,6 +112,48 @@ export default function ArtistDetailScreen() {
   const openAlbum = (releaseId: string) => {
     setAlbumFilter(releaseId);
     router.navigate('/songs');
+  };
+
+  const artistMenuOptions = hasSongs
+    ? [
+        'Search on YouTube',
+        'Play all next',
+        'Add all to queue',
+        'Add all to playlist',
+      ]
+    : ['Search on YouTube'];
+
+  const queueAll = (position: 'next' | 'end') => {
+    const count = queueSongs(
+      artistSongs,
+      position,
+      Boolean(currentUri),
+      { queueEnqueue, queuePlayNext },
+      currentRoute,
+    );
+    if (count > 0) {
+      setSnackbar({
+        id: Date.now(),
+        text: queuedSongsMessage(count, position),
+      });
+    }
+  };
+
+  const handleArtistAction = (index: number) => {
+    switch (artistMenuOptions[index]) {
+      case 'Search on YouTube':
+        if (artist) void openExternalSearch(artist.name);
+        break;
+      case 'Play all next':
+        queueAll('next');
+        break;
+      case 'Add all to queue':
+        queueAll('end');
+        break;
+      case 'Add all to playlist':
+        setPickerOpen(true);
+        break;
+    }
   };
 
   const playFirst = (shuffle: boolean) => {
@@ -124,6 +175,25 @@ export default function ArtistDetailScreen() {
       style={{ flex: 1, paddingBottom: MINI_PLAYER_CLEARANCE }}
       className="bg-background"
     >
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: artist
+            ? () => (
+                <IconButton
+                  icon={{
+                    ios: 'ellipsis',
+                    android: 'more_vert',
+                    web: 'more_vert',
+                  }}
+                  accessibilityLabel="Artist actions"
+                  tintColor={colors.onBackground}
+                  onPress={() => setMenuOpen(true)}
+                />
+              )
+            : undefined,
+        }}
+      />
       <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
         <FlatList
           className="flex-1"
@@ -238,6 +308,24 @@ export default function ArtistDetailScreen() {
           style={{ height: LIBRARY_SEPARATOR_HEIGHT + 1 }}
         />
       </View>
+      <ActionSheet
+        visible={menuOpen && artist !== undefined}
+        title={artist?.name}
+        message={countLabel}
+        options={artistMenuOptions}
+        onSelect={index => {
+          setMenuOpen(false);
+          handleArtistAction(index);
+        }}
+        onCancel={() => setMenuOpen(false)}
+      />
+      <PlaylistPicker
+        visible={pickerOpen}
+        songIds={pickerOpen ? artistSongs.map(song => song.id) : null}
+        onClose={() => setPickerOpen(false)}
+        onResult={text => setSnackbar({ id: Date.now(), text })}
+      />
+      <Snackbar message={snackbar} onDismiss={() => setSnackbar(null)} />
     </View>
   );
 }

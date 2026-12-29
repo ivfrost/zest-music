@@ -43,6 +43,8 @@ export const playlists = sqliteTable('playlists', {
   title: text('title').notNull(),
   coverIcon: text('cover_icon'),
   coverColor: text('cover_color'),
+  // Null means the first song supplies the automatic artwork.
+  coverSongId: text('cover_song_id'),
   isFavorites: integer('is_favorites').notNull().default(0),
 });
 

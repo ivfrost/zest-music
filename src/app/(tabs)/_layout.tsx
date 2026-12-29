@@ -76,7 +76,7 @@ export default function TabsLayout() {
       {playlistSongId ? (
         <PlaylistPicker
           visible
-          songId={playlistSongId}
+          songIds={[playlistSongId]}
           onClose={() => setPlaylistSongId(null)}
           onResult={showSnackbar}
         />

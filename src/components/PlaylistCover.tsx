@@ -1,6 +1,7 @@
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { imageSource } from '@/lib/http';
 import { getPlaylistCoverPreset } from '@/lib/playlistCovers';
+import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
 import { Image } from 'expo-image';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { View } from 'react-native';
@@ -30,9 +31,9 @@ export function PlaylistCover({
   iconSize,
   fallbackIcon,
 }: PlaylistCoverProps) {
-  const { colors } = useMaterialTheme();
+  const { colors, isDark } = useMaterialTheme();
   const rounded = radius ?? Math.round(size * 0.16);
-  const preset = getPlaylistCoverPreset(iconKey, colorKey);
+  const preset = getPlaylistCoverPreset(iconKey, colorKey, isDark);
 
   if (preset) {
     return (
@@ -48,6 +49,7 @@ export function PlaylistCover({
       >
         <SymbolView
           name={preset.icon}
+          weight={preset.iconKey === 'star' ? FILLED_SYMBOL_WEIGHT : undefined}
           size={iconSize ?? Math.round(size * 0.5)}
           tintColor={preset.foreground}
         />

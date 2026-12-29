@@ -3,6 +3,10 @@ import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
+import {
+  effectiveExternalSearchTarget,
+  externalSearchTargets,
+} from '@/lib/externalSearch';
 import type { MusicLocation } from '@/types/musicLocation';
 import type { TapBehavior } from '@/types/preferences';
 import { pickDirectory } from '@react-native-documents/picker';
@@ -11,6 +15,7 @@ import { type ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   Switch,
@@ -52,6 +57,55 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         {title}
       </Text>
       {children}
+    </View>
+  );
+}
+
+function RadioGroup<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const { rippleColor } = useMaterialTheme();
+  return (
+    <View className="mt-4 flex-row gap-1 rounded-md3-md bg-surface-container-high p-1">
+      {options.map(option => {
+        const selected = value === option.value;
+        return (
+          <View
+            key={option.value}
+            className="flex-1 overflow-hidden rounded-md3-sm"
+          >
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              onPress={() => onChange(option.value)}
+              android_ripple={{
+                color: rippleColor,
+                borderless: true,
+              }}
+              className={`h-11 items-center justify-center rounded-md3-sm ${
+                selected ? 'bg-primary-container' : ''
+              }`}
+            >
+              <Text
+                numberOfLines={1}
+                className={`text-body-medium font-medium ${
+                  selected
+                    ? 'text-on-primary-container'
+                    : 'text-on-surface-variant'
+                }`}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -122,48 +176,38 @@ export default function SettingsScreen() {
                   Choose what happens when you tap the song that is already
                   playing.
                 </Text>
-                <View className="mt-4 flex-row gap-1 rounded-md3-md bg-surface-container-high p-1">
-                  {TAP_OPTIONS.map(option => {
-                    const selected =
-                      preferences.currentPlayingTapBehavior === option.value;
-                    return (
-                      <View
-                        key={option.value}
-                        className="flex-1 overflow-hidden rounded-md3-sm"
-                      >
-                        <Pressable
-                          accessibilityRole="radio"
-                          accessibilityState={{ checked: selected }}
-                          onPress={() =>
-                            void updatePreferences({
-                              currentPlayingTapBehavior: option.value,
-                            })
-                          }
-                          android_ripple={{
-                            color: rippleColor,
-                            borderless: true,
-                          }}
-                          className={`h-11 items-center justify-center rounded-md3-sm ${
-                            selected ? 'bg-primary-container' : ''
-                          }`}
-                        >
-                          <Text
-                            numberOfLines={1}
-                            className={`text-body-medium font-medium ${
-                              selected
-                                ? 'text-on-primary-container'
-                                : 'text-on-surface-variant'
-                            }`}
-                          >
-                            {option.label}
-                          </Text>
-                        </Pressable>
-                      </View>
-                    );
-                  })}
-                </View>
+                <RadioGroup
+                  options={TAP_OPTIONS}
+                  value={preferences.currentPlayingTapBehavior}
+                  onChange={value =>
+                    void updatePreferences({ currentPlayingTapBehavior: value })
+                  }
+                />
               </View>
             </Section>
+
+            {Platform.OS === 'web' ? null : (
+              <Section title="External search">
+                <View className="rounded-md3-xl bg-surface-container p-4">
+                  <Text className="text-body-large text-on-surface leading-tight">
+                    Search on YouTube
+                  </Text>
+                  <Text className="mt-1 text-body-medium text-on-surface-variant">
+                    App that opens when you search for a song that is not in
+                    your library.
+                  </Text>
+                  <RadioGroup
+                    options={externalSearchTargets()}
+                    value={effectiveExternalSearchTarget(
+                      preferences.externalSearchTarget,
+                    )}
+                    onChange={value =>
+                      void updatePreferences({ externalSearchTarget: value })
+                    }
+                  />
+                </View>
+              </Section>
+            )}
 
             <Section title="Lists">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">
