@@ -1,7 +1,7 @@
+import { SEPARATOR_HEIGHT, useWholeRowList } from '@/hooks/useWholeRowList';
 import type { ReactNode } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import { Text, View } from 'react-native';
-import { SEPARATOR_HEIGHT, useWholeRowList } from '@/hooks/useWholeRowList';
 
 type ListCardLayout = {
   listMaxHeight: number | undefined;
@@ -40,12 +40,12 @@ export function ListCard({
       >
         {showHeader && (
           <View
-            className="flex-row items-center py-1 pl-5 pr-3"
+            className="min-h-12 flex-row items-center py-1 pl-5 pr-2"
             onLayout={onHeaderLayout}
           >
             <Text
               numberOfLines={1}
-              className="flex-1 text-body-medium text-on-surface-variant"
+              className="flex-1 text-label-large font-medium text-on-surface-variant"
             >
               {label}
             </Text>

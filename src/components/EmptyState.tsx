@@ -1,8 +1,8 @@
+import { ICON_SIZES } from '@/hooks/materialPalette';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import { ICON_SIZES } from '@/hooks/materialPalette';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 
 type EmptyStateProps = {
   title: string;
@@ -21,17 +21,17 @@ export function EmptyState({
   const { colors } = useMaterialTheme();
 
   return (
-    <View className="items-center px-8 py-8">
+    <View className="items-center px-8 py-10">
       {icon ? (
-        <View className="mb-3 h-12 w-12 items-center justify-center rounded-md3-full bg-surface-container-high">
+        <View className="mb-4 h-16 w-16 items-center justify-center rounded-md3-2xl bg-primary-container">
           <SymbolView
             name={icon}
-            size={ICON_SIZES.medium}
-            tintColor={colors.onSurfaceVariant}
+            size={ICON_SIZES.large}
+            tintColor={colors.onPrimaryContainer}
           />
         </View>
       ) : null}
-      <Text className="text-center text-body-large font-medium text-on-surface">
+      <Text className="text-center text-title-large font-semibold text-on-surface">
         {title}
       </Text>
       {description ? (

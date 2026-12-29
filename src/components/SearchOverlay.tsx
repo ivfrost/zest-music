@@ -1,3 +1,26 @@
+import {
+  createQueueFromSongList,
+  getSongDisplayInfo,
+} from '@/audio/trackHelpers';
+import { ActionSheet } from '@/components/ActionSheet';
+import { ArtistRow } from '@/components/ArtistRow';
+import { EmptyState } from '@/components/EmptyState';
+import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
+import { useRowSeparator } from '@/components/RowSeparator';
+import { SongRow } from '@/components/SongRow';
+import { useArtistImages } from '@/hooks/useArtistImages';
+import { useAudio } from '@/hooks/useAudio';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import useMusicLocations from '@/hooks/useMusicLocation';
+import { usePreferences } from '@/hooks/usePreferences';
+import { setAlbumFilter } from '@/lib/albumFilter';
+import { artistImageUrl } from '@/lib/artistImages';
+import { usePlayStats } from '@/lib/playStats';
+import { artistImageSource } from '@/lib/preferences';
+import { foldForSearch } from '@/lib/search';
+import type { Artist } from '@/types/artists';
+import type { ReleaseSummary } from '@/types/releases';
+import type { Song } from '@/types/songs';
 import { router, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useRef, useState } from 'react';
@@ -13,29 +36,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  createQueueFromSongList,
-  getSongDisplayInfo,
-} from '@/audio/trackHelpers';
-import { ActionSheet } from '@/components/ActionSheet';
-import { ArtistRow } from '@/components/ArtistRow';
-import { EmptyState } from '@/components/EmptyState';
-import { Row } from '@/components/Row';
-import { useRowSeparator } from '@/components/RowSeparator';
-import { SONG_ROW_SEPARATOR_INSET, SongRow } from '@/components/SongRow';
-import { useArtistImages } from '@/hooks/useArtistImages';
-import { useAudio } from '@/hooks/useAudio';
-import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import useMusicLocations from '@/hooks/useMusicLocation';
-import { usePreferences } from '@/hooks/usePreferences';
-import { setAlbumFilter } from '@/lib/albumFilter';
-import { artistImageUrl } from '@/lib/artistImages';
-import { usePlayStats } from '@/lib/playStats';
-import { artistImageSource } from '@/lib/preferences';
-import { foldForSearch } from '@/lib/search';
-import type { Artist } from '@/types/artists';
-import type { ReleaseSummary } from '@/types/releases';
-import type { Song } from '@/types/songs';
 
 type SearchScope = 'songs' | 'artists' | 'albums';
 
@@ -77,11 +77,7 @@ export function SearchOverlay({
     rippleColor,
     dividerColor,
   } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(dividerColor, 88);
-  const renderSongSeparator = useRowSeparator(
-    dividerColor,
-    SONG_ROW_SEPARATOR_INSET,
-  );
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>(initialScope);
   const searchInputRef = useRef<TextInputInstance>(null);
@@ -348,7 +344,7 @@ export function SearchOverlay({
                   keyExtractor={song => song.uri}
                   keyboardShouldPersistTaps="handled"
                   contentContainerClassName="py-2"
-                  ItemSeparatorComponent={renderSongSeparator}
+                  ItemSeparatorComponent={renderSeparator}
                   ListHeaderComponent={
                     songResults.length > 0 ? (
                       <View className="flex-row items-center py-1 pl-4 pr-1">

@@ -1,13 +1,11 @@
-import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
 import { ArtistRow } from '@/components/ArtistRow';
 import {
-  FilterDropdown,
   FILTER_ICON,
+  FilterDropdown,
   SORT_ICON,
 } from '@/components/FilterDropdown';
 import { ListCard } from '@/components/ListCard';
+import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
@@ -22,6 +20,9 @@ import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
 import { spacing } from '@/theme';
 import type { Artist } from '@/types/artists';
+import { router } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
+import { FlatList, Text, View } from 'react-native';
 
 const MODES = ['all', 'recent', 'most'] as const;
 type Mode = (typeof MODES)[number];
@@ -120,7 +121,7 @@ export default function ArtistTab() {
     artistImageSource(preferences),
     visibleIds,
   );
-  const renderSeparator = useRowSeparator(dividerColor, 88);
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
 
   const listRef = useRef<FlatList<Artist>>(null);
   const countLabel = `${mode === 'all' ? '' : `${MODE_LABELS[mode]} · `}${
@@ -131,11 +132,11 @@ export default function ArtistTab() {
     <TabScreen>
       <ListCard
         titleRow={
-          <View className="h-12 flex-row items-center gap-2">
+          <View className="h-14 flex-row items-center gap-2">
             <Text
               accessibilityRole="header"
               numberOfLines={1}
-              className="text-title-large font-medium text-on-surface"
+              className="text-headline-medium font-bold tracking-tight text-on-surface"
             >
               Artists
             </Text>
@@ -146,30 +147,26 @@ export default function ArtistTab() {
         label={countLabel}
         actions={
           <>
-            <View className="overflow-hidden rounded-md3-full">
-              <FilterDropdown
-                label={MODE_LABELS[mode]}
-                options={MODE_OPTIONS}
-                selectedIndex={MODES.indexOf(mode)}
-                onSelect={index => {
-                  const next = MODES[index];
-                  if (next) setMode(next);
-                }}
-                accessibilityLabel={`Filter artists, ${MODE_LABELS[mode]}`}
-                icon={FILTER_ICON}
-              />
-            </View>
-            <View className="overflow-hidden rounded-md3-full">
-              <FilterDropdown
-                label={SORT_OPTIONS[isDescending ? 1 : 0] ?? ''}
-                options={SORT_OPTIONS}
-                selectedIndex={isDescending ? 1 : 0}
-                onSelect={index => setIsDescending(index === 1)}
-                accessibilityLabel={`Sort artists, ${SORT_OPTIONS[isDescending ? 1 : 0]}`}
-                icon={SORT_ICON}
-                disabled={mode !== 'all'}
-              />
-            </View>
+            <FilterDropdown
+              label={MODE_LABELS[mode]}
+              options={MODE_OPTIONS}
+              selectedIndex={MODES.indexOf(mode)}
+              onSelect={index => {
+                const next = MODES[index];
+                if (next) setMode(next);
+              }}
+              accessibilityLabel={`Filter artists, ${MODE_LABELS[mode]}`}
+              icon={FILTER_ICON}
+            />
+            <FilterDropdown
+              label={SORT_OPTIONS[isDescending ? 1 : 0] ?? ''}
+              options={SORT_OPTIONS}
+              selectedIndex={isDescending ? 1 : 0}
+              onSelect={index => setIsDescending(index === 1)}
+              accessibilityLabel={`Sort artists, ${SORT_OPTIONS[isDescending ? 1 : 0]}`}
+              icon={SORT_ICON}
+              disabled={mode !== 'all'}
+            />
           </>
         }
       >

@@ -1,17 +1,16 @@
-import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
 import {
   createQueueFromSongList,
   getSongDisplayInfo,
 } from '@/audio/trackHelpers';
 import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
+import { IconButton } from '@/components/IconButton';
+import { PlayButton } from '@/components/PlayButton';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
+import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
-import { SONG_ROW_SEPARATOR_INSET, SongRow } from '@/components/SongRow';
+import { SongRow } from '@/components/SongRow';
 import { removeSongFromPlaylist } from '@/db/library';
 import { useAudio } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -25,6 +24,9 @@ import { SEPARATOR_HEIGHT } from '@/hooks/useWholeRowList';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
+import { Stack, useLocalSearchParams, usePathname } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { FlatList, Text, View } from 'react-native';
 
 const songLabel = (count: number) =>
   count === 1 ? '1 song' : `${count} songs`;
@@ -42,12 +44,10 @@ export default function PlaylistDetailScreen() {
   const playlistId = typeof id === 'string' ? id : '';
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(
-    dividerColor,
-    SONG_ROW_SEPARATOR_INSET,
-  );
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const { songs, releaseById, artistNameById } = useMusicLocations();
-  const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } = useAudio();
+  const { playTrack, currentUri, queueEnqueue, queuePlayNext, queuePlayNow } =
+    useAudio();
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
   const songIds = usePlaylistSongIds(playlistId);
@@ -140,59 +140,31 @@ export default function PlaylistDetailScreen() {
       <Stack.Screen options={{ title: playlist?.title ?? 'Playlist' }} />
 
       <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
-        <View className="flex-row items-center py-1 pl-5 pr-3">
-          <Text className="flex-1 text-body-medium text-on-surface-variant">
+        <View className="min-h-14 flex-row items-center py-1 pl-5 pr-2">
+          <Text className="flex-1 text-label-large font-medium text-on-surface-variant">
             {songLabel(playlistSongs.length)}
           </Text>
-          <View className="overflow-hidden rounded-md3-full">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Shuffle playlist, ${playlistSongs.length} songs`}
-              accessibilityState={{ disabled: !hasSongs }}
-              disabled={!hasSongs}
-              onPress={() => playFirst(true)}
-              android_ripple={{ color: rippleColor, borderless: true }}
-              style={({ pressed }) => ({
-                opacity: !hasSongs ? 0.24 : pressed ? 0.7 : 1,
-              })}
-              className="h-12 w-12 items-center justify-center"
-            >
-              <SymbolView
-                name={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
-                size={20}
-                tintColor={colors.onSurfaceVariant}
-              />
-            </Pressable>
-          </View>
-          <View className="overflow-hidden rounded-md3-full">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Play playlist, ${playlistSongs.length} songs`}
-              accessibilityState={{ disabled: !hasSongs }}
-              disabled={!hasSongs}
-              onPress={() => playFirst(false)}
-              android_ripple={{ color: rippleColor, borderless: true }}
-              style={({ pressed }) => ({
-                opacity: !hasSongs ? 0.24 : pressed ? 0.7 : 1,
-              })}
-              className="h-12 w-12 items-center justify-center"
-            >
-              <SymbolView
-                name={{
-                  ios: 'play.fill',
-                  android: 'play_arrow',
-                  web: 'play_arrow',
-                }}
-                size={24}
-                tintColor={colors.onSurfaceVariant}
-              />
-            </Pressable>
-          </View>
+          <IconButton
+            icon={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
+            variant="tonal"
+            accessibilityLabel={`Shuffle playlist, ${playlistSongs.length} songs`}
+            disabled={!hasSongs}
+            onPress={() => playFirst(true)}
+            iconSize={20}
+          />
+          <PlayButton
+            variant="pill"
+            label="Play"
+            accessibilityLabel={`Play playlist, ${playlistSongs.length} songs`}
+            disabled={!hasSongs}
+            onPress={() => playFirst(false)}
+          />
         </View>
 
         <FlatList
           className="flex-1"
           data={playlistSongs}
+          extraData={currentUri}
           keyExtractor={song => song.id}
           ItemSeparatorComponent={renderSeparator}
           contentContainerStyle={{ paddingBottom: spacing.sm }}
@@ -222,6 +194,7 @@ export default function PlaylistDetailScreen() {
                 subtitle={subtitle}
                 artworkUri={release?.artworkUri ?? null}
                 durationSeconds={song.duration}
+                highlighted={currentUri === song.uri}
                 iconColor={colors.onSurfaceVariant}
                 rippleColor={rippleColor}
                 onPress={() =>

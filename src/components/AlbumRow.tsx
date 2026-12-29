@@ -1,8 +1,10 @@
-import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Pressable, Text, View } from 'react-native';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { imageSource } from '@/lib/http';
+import { PRESS_SCALE_ROW } from '@/theme/motion';
+import { Image } from 'expo-image';
+import { SymbolView } from 'expo-symbols';
+import { Text, View } from 'react-native';
+import { PressableScale } from './PressableScale';
 
 type AlbumRowProps = {
   title: string;
@@ -20,14 +22,14 @@ export function AlbumRow({
   iconColor,
 }: AlbumRowProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       onPress={onPress}
-      style={({ pressed }) => (pressed ? { opacity: 0.6 } : undefined)}
+      pressedScale={PRESS_SCALE_ROW}
       className="w-36"
     >
-      <View className="aspect-square w-36 overflow-hidden rounded-md3-md bg-surface-variant">
+      <View className="aspect-square w-36 overflow-hidden rounded-md3-lg bg-surface-variant">
         {artworkUri ? (
           <Image
             accessible={false}
@@ -49,7 +51,7 @@ export function AlbumRow({
       <Text
         numberOfLines={1}
         ellipsizeMode="tail"
-        className="mt-2 text-body-large text-on-surface"
+        className="mt-2 text-title-medium font-medium text-on-surface"
       >
         {title}
       </Text>
@@ -57,11 +59,11 @@ export function AlbumRow({
         <Text
           numberOfLines={1}
           ellipsizeMode="tail"
-          className="mt-0.5 text-body-medium text-on-surface-variant opacity-60"
+          className="mt-0.5 text-body-medium text-on-surface-variant"
         >
           {subtitle}
         </Text>
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }

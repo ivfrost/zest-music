@@ -1,20 +1,11 @@
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FlatList,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Text,
-  View,
-} from 'react-native';
 import { getSongDisplayInfo } from '@/audio/trackHelpers';
 import {
-  FilterDropdown,
   FILTER_ICON,
+  FilterDropdown,
   SORT_ICON,
 } from '@/components/FilterDropdown';
 import { ListCard } from '@/components/ListCard';
-import { Row } from '@/components/Row';
+import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
@@ -26,6 +17,15 @@ import { usePlayStats } from '@/lib/playStats';
 import { spacing } from '@/theme';
 import type { ReleaseSummary } from '@/types/releases';
 import type { Song } from '@/types/songs';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FlatList,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Text,
+  View,
+} from 'react-native';
 
 const MODES = ['all', 'recent', 'most'] as const;
 type Mode = (typeof MODES)[number];
@@ -56,7 +56,7 @@ export default function AlbumsTab() {
     isScanning: isLibraryLoading,
   } = useMusicLocations();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(dividerColor, 88);
+  const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [mode, setMode] = useState<Mode>('all');
   const [isDescending, setIsDescending] = useState(false);
   const played = usePlayStats();
@@ -155,11 +155,11 @@ export default function AlbumsTab() {
     <TabScreen>
       <ListCard
         titleRow={
-          <View className="h-12 flex-row items-center gap-2">
+          <View className="h-14 flex-row items-center gap-2">
             <Text
               accessibilityRole="header"
               numberOfLines={1}
-              className="text-title-large font-medium text-on-surface"
+              className="text-headline-medium font-bold tracking-tight text-on-surface"
             >
               Albums
             </Text>
@@ -170,30 +170,26 @@ export default function AlbumsTab() {
         label={countLabel}
         actions={
           <>
-            <View className="overflow-hidden rounded-md3-full">
-              <FilterDropdown
-                label={MODE_LABELS[mode]}
-                options={MODE_OPTIONS}
-                selectedIndex={MODES.indexOf(mode)}
-                onSelect={index => {
-                  const next = MODES[index];
-                  if (next) setMode(next);
-                }}
-                accessibilityLabel={`Filter albums, ${MODE_LABELS[mode]}`}
-                icon={FILTER_ICON}
-              />
-            </View>
-            <View className="overflow-hidden rounded-md3-full">
-              <FilterDropdown
-                label={SORT_OPTIONS[isDescending ? 1 : 0] ?? ''}
-                options={SORT_OPTIONS}
-                selectedIndex={isDescending ? 1 : 0}
-                onSelect={index => setIsDescending(index === 1)}
-                accessibilityLabel={`Sort albums, ${SORT_OPTIONS[isDescending ? 1 : 0]}`}
-                icon={SORT_ICON}
-                disabled={mode !== 'all'}
-              />
-            </View>
+            <FilterDropdown
+              label={MODE_LABELS[mode]}
+              options={MODE_OPTIONS}
+              selectedIndex={MODES.indexOf(mode)}
+              onSelect={index => {
+                const next = MODES[index];
+                if (next) setMode(next);
+              }}
+              accessibilityLabel={`Filter albums, ${MODE_LABELS[mode]}`}
+              icon={FILTER_ICON}
+            />
+            <FilterDropdown
+              label={SORT_OPTIONS[isDescending ? 1 : 0] ?? ''}
+              options={SORT_OPTIONS}
+              selectedIndex={isDescending ? 1 : 0}
+              onSelect={index => setIsDescending(index === 1)}
+              accessibilityLabel={`Sort albums, ${SORT_OPTIONS[isDescending ? 1 : 0]}`}
+              icon={SORT_ICON}
+              disabled={mode !== 'all'}
+            />
           </>
         }
       >
