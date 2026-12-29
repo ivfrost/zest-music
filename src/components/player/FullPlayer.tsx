@@ -1133,7 +1133,9 @@ export function FullPlayer({
                   web: isFavorite ? 'star' : 'star_border',
                 }}
                 variant="standard"
-                selected={isFavorite}
+                tintColor={
+                  isFavorite ? colors.primary : colors.onSurfaceVariant
+                }
                 accessibilityLabel={
                   isFavorite ? 'Remove from Favorites' : 'Add to Favorites'
                 }

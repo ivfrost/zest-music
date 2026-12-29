@@ -17,6 +17,7 @@ type IconButtonProps = {
   disabled?: boolean;
   size?: number;
   iconSize?: number;
+  tintColor?: string;
 };
 
 export function IconButton({
@@ -29,6 +30,7 @@ export function IconButton({
   disabled = false,
   size = 48,
   iconSize = 24,
+  tintColor,
 }: IconButtonProps) {
   const { colors, rippleColor } = useMaterialTheme();
   const hitSlop = size < 48 ? (48 - size) / 2 : 0;
@@ -52,6 +54,7 @@ export function IconButton({
     backgroundColor = colors.surfaceContainerHigh;
     iconColor = colors.onSurface;
   }
+  if (tintColor) iconColor = tintColor;
 
   return (
     <View

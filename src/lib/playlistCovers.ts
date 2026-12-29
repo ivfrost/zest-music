@@ -135,6 +135,14 @@ export const DEFAULT_PLAYLIST_COVER = {
   color: PlaylistCoverColorKey;
 };
 
+export const FAVORITES_PLAYLIST_COVER = {
+  icon: 'star',
+  color: 'ochre',
+} as const satisfies {
+  icon: PlaylistCoverIconKey;
+  color: PlaylistCoverColorKey;
+};
+
 export type PlaylistCoverPreset = {
   iconKey: PlaylistCoverIconKey;
   colorKey: PlaylistCoverColorKey;

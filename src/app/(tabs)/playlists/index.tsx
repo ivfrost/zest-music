@@ -218,13 +218,17 @@ export default function PlaylistTab() {
         }
         options={
           actionPlaylist?.isFavorites
-            ? ['Rename playlist', 'Change cover']
+            ? ['Change cover']
             : ['Rename playlist', 'Change cover', 'Delete playlist']
         }
         onSelect={index => {
           const playlist = actionPlaylist;
           setActionPlaylist(null);
           if (!playlist) return;
+          if (playlist.isFavorites) {
+            setCoverPlaylist(playlist);
+            return;
+          }
           if (index === 0) setRenamingPlaylist(playlist);
           else if (index === 1) setCoverPlaylist(playlist);
           else confirmDelete(playlist);

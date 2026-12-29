@@ -3,6 +3,7 @@ import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { type PlaylistSummary, useLibraryDatabase } from '@/hooks/usePlaylists';
 import {
   DEFAULT_PLAYLIST_COVER,
+  FAVORITES_PLAYLIST_COVER,
   PLAYLIST_COVER_COLORS,
   PLAYLIST_COVER_ICONS,
   type PlaylistCoverColorKey,
@@ -49,25 +50,36 @@ export function PlaylistCoverDialog({
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isFavorites = Boolean(playlist?.isFavorites);
+
   useEffect(() => {
     if (!visible) return;
 
     const storedIcon = playlist?.coverIcon;
     const storedColor = playlist?.coverColor;
-    const hasCustomCover =
-      isPlaylistCoverIconKey(storedIcon) &&
-      isPlaylistCoverColorKey(storedColor);
-    setIsAutomatic(!hasCustomCover);
-    setIconKey(
-      isPlaylistCoverIconKey(storedIcon)
-        ? storedIcon
-        : DEFAULT_PLAYLIST_COVER.icon,
-    );
-    setColorKey(
-      isPlaylistCoverColorKey(storedColor)
-        ? storedColor
-        : DEFAULT_PLAYLIST_COVER.color,
-    );
+    if (playlist?.isFavorites) {
+      const hasDefaultCover =
+        storedIcon === FAVORITES_PLAYLIST_COVER.icon &&
+        storedColor === FAVORITES_PLAYLIST_COVER.color;
+      setIsAutomatic(!hasDefaultCover);
+      setIconKey(FAVORITES_PLAYLIST_COVER.icon);
+      setColorKey(FAVORITES_PLAYLIST_COVER.color);
+    } else {
+      const hasCustomCover =
+        isPlaylistCoverIconKey(storedIcon) &&
+        isPlaylistCoverColorKey(storedColor);
+      setIsAutomatic(!hasCustomCover);
+      setIconKey(
+        isPlaylistCoverIconKey(storedIcon)
+          ? storedIcon
+          : DEFAULT_PLAYLIST_COVER.icon,
+      );
+      setColorKey(
+        isPlaylistCoverColorKey(storedColor)
+          ? storedColor
+          : DEFAULT_PLAYLIST_COVER.color,
+      );
+    }
     setIsBusy(false);
     setError(null);
   }, [visible, playlist]);
@@ -141,7 +153,7 @@ export function PlaylistCoverDialog({
           />
         </View>
 
-        {!isAutomatic ? (
+        {!isAutomatic && !isFavorites ? (
           <>
             <Text
               className="text-label-large font-medium text-on-surface-variant"
@@ -277,7 +289,16 @@ export function PlaylistCoverDialog({
             accessibilityState={{ disabled: isBusy }}
             hitSlop={{ top: 3, bottom: 3 }}
             onPress={() =>
-              void save(isAutomatic ? null : { icon: iconKey, color: colorKey })
+              void save(
+                isAutomatic
+                  ? null
+                  : isFavorites
+                    ? {
+                        icon: FAVORITES_PLAYLIST_COVER.icon,
+                        color: FAVORITES_PLAYLIST_COVER.color,
+                      }
+                    : { icon: iconKey, color: colorKey },
+              )
             }
             android_ripple={{ color: rippleColor }}
             className="min-h-12 items-center justify-center overflow-hidden rounded-md3-full bg-primary px-5"
