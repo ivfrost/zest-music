@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
-import { SongRow } from '@/components/SongRow';
+import { SONG_ROW_SEPARATOR_INSET, SongRow } from '@/components/SongRow';
 import { removeSongFromPlaylist } from '@/db/library';
 import { useAudio } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -42,7 +42,10 @@ export default function PlaylistDetailScreen() {
   const playlistId = typeof id === 'string' ? id : '';
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
-  const renderSeparator = useRowSeparator(dividerColor, 88);
+  const renderSeparator = useRowSeparator(
+    dividerColor,
+    SONG_ROW_SEPARATOR_INSET,
+  );
   const { songs, releaseById, artistNameById } = useMusicLocations();
   const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } = useAudio();
   const db = useLibraryDatabase();

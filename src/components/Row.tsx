@@ -19,6 +19,7 @@ type RowProps = {
   trailing?: ReactNode;
   showChevron?: boolean;
   onLayout?: ComponentProps<typeof Pressable>['onLayout'];
+  dense?: boolean;
 };
 
 export function Row({
@@ -33,6 +34,7 @@ export function Row({
   trailing,
   showChevron = false,
   onLayout,
+  dense = false,
 }: RowProps) {
   return (
     <Pressable
@@ -43,9 +45,13 @@ export function Row({
       onLongPress={onLongPress}
       android_ripple={{ color: rippleColor }}
       style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-      className="flex-row items-center gap-4 px-4 py-2"
+      className={`flex-row items-center gap-4 px-4 ${dense ? 'py-1.5' : 'py-2'}`}
     >
-      <View className="h-14 w-14 overflow-hidden rounded-md3-sm bg-surface-variant">
+      <View
+        className={`overflow-hidden rounded-md3-sm bg-surface-variant ${
+          dense ? 'h-12 w-12' : 'h-14 w-14'
+        }`}
+      >
         {artworkUri ? (
           <Image
             accessible={false}
