@@ -146,7 +146,6 @@ export default function PlaylistDetailScreen() {
           </Text>
           <IconButton
             icon={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
-            variant="tonal"
             accessibilityLabel={`Shuffle playlist, ${playlistSongs.length} songs`}
             disabled={!hasSongs}
             onPress={() => playFirst(true)}

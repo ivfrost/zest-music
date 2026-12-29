@@ -35,7 +35,7 @@ export function TabMenuButton() {
   }
 
   return (
-    <View className="h-12 w-12">
+    <View style={{ width: 48, height: 48 }}>
       <Host matchContents>
         <DropdownMenu
           expanded={isMenuExpanded}

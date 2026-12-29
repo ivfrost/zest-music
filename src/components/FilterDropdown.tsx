@@ -72,17 +72,15 @@ export function FilterDropdown({
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
-        backgroundColor: colors.surfaceContainerHigh,
       }
     : {
         height: 48,
         borderRadius: 24,
-        paddingHorizontal: 16,
+        paddingHorizontal: 12,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
         overflow: 'hidden',
-        backgroundColor: colors.surfaceContainerHigh,
       };
 
   const content = icon ? (
@@ -129,7 +127,7 @@ export function FilterDropdown({
           accessibilityLabel={accessibilityLabel}
           onPress={() => setIsSheetOpen(true)}
           style={triggerStyle}
-          android_ripple={{ color: rippleColor }}
+          android_ripple={{ color: rippleColor, borderless: true }}
         >
           {content}
         </PressableScale>
@@ -150,7 +148,7 @@ export function FilterDropdown({
   }
 
   return (
-    <View className={icon ? 'h-12 w-12' : 'h-12'}>
+    <View style={{ height: 48, width: icon ? 48 : undefined }}>
       <Host matchContents>
         <DropdownMenu
           expanded={isExpanded}
@@ -163,7 +161,7 @@ export function FilterDropdown({
                 accessibilityLabel={accessibilityLabel}
                 onPress={() => setIsExpanded(true)}
                 style={triggerStyle}
-                android_ripple={{ color: rippleColor }}
+                android_ripple={{ color: rippleColor, borderless: true }}
               >
                 {content}
               </PressableScale>

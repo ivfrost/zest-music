@@ -144,7 +144,6 @@ export default function PlaylistTab() {
             />
             <IconButton
               icon={PLUS_ICON}
-              variant="tonal"
               accessibilityLabel="New playlist"
               onPress={() => setIsCreating(true)}
             />

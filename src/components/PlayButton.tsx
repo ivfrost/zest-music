@@ -3,7 +3,7 @@ import { withAlpha } from '@/lib/color';
 import { PRESS_SCALE_BUTTON, pressSpring } from '@/theme/motion';
 import { SymbolView } from 'expo-symbols';
 import { useEffect } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -29,6 +29,7 @@ type PlayButtonProps = {
   onPress: () => void;
   accessibilityLabel: string;
   variant?: 'pill' | 'circle';
+  tone?: 'filled' | 'tonal';
   label?: string;
   isPlaying?: boolean;
   size?: number;
@@ -40,17 +41,23 @@ export function PlayButton({
   onPress,
   accessibilityLabel,
   variant = 'pill',
+  tone = 'filled',
   label = 'Play',
   isPlaying = false,
   size = 80,
   disabled = false,
   iconSize,
 }: PlayButtonProps) {
-  const { colors, rippleColor } = useMaterialTheme();
+  const { colors } = useMaterialTheme();
   const reducedMotion = useReducedMotion();
   const isCircle = variant === 'circle';
   const resolvedIconSize =
     iconSize ?? (isCircle ? Math.round(size * 0.45) : 20);
+  const backgroundColor =
+    tone === 'tonal' ? colors.primaryContainer : colors.primary;
+  const contentColor =
+    tone === 'tonal' ? colors.onPrimaryContainer : colors.onPrimary;
+  const radius = isCircle ? size / 2 : 24;
   const iconScale = useSharedValue(1);
   const iconOpacity = useSharedValue(1);
 
@@ -72,56 +79,58 @@ export function PlayButton({
   }));
 
   return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: disabled || undefined }}
-      disabled={disabled}
-      onPress={onPress}
-      android_ripple={{
-        color: withAlpha(colors.onPrimary, 0.24),
-      }}
-      pressedScale={PRESS_SCALE_BUTTON}
-      style={{
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden',
-        backgroundColor: colors.primary,
-        borderRadius: isCircle ? size / 2 : 24,
-        opacity: disabled ? 0.38 : 1,
-        ...(isCircle
-          ? { width: size, height: size }
-          : {
-              height: 48,
-              paddingHorizontal: 20,
-              flexDirection: 'row',
-              gap: 8,
-            }),
-      }}
-    >
-      {isCircle ? (
-        <Animated.View style={iconAnimatedStyle}>
-          <SymbolView
-            name={isPlaying ? PAUSE_ICON : PLAY_ICON}
-            size={resolvedIconSize}
-            tintColor={colors.onPrimary}
-          />
-        </Animated.View>
-      ) : (
-        <>
-          <SymbolView
-            name={PLAY_ICON}
-            size={resolvedIconSize}
-            tintColor={colors.onPrimary}
-          />
-          <Text
-            className="text-label-large font-semibold"
-            style={{ color: colors.onPrimary }}
-          >
-            {label}
-          </Text>
-        </>
-      )}
-    </PressableScale>
+    <View style={{ borderRadius: radius, overflow: 'hidden' }}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ disabled: disabled || undefined }}
+        disabled={disabled}
+        onPress={onPress}
+        android_ripple={{
+          color: withAlpha(contentColor, 0.24),
+          borderless: true,
+        }}
+        pressedScale={PRESS_SCALE_BUTTON}
+        style={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor,
+          borderRadius: radius,
+          opacity: disabled ? 0.38 : 1,
+          ...(isCircle
+            ? { width: size, height: size }
+            : {
+                height: 48,
+                paddingHorizontal: 20,
+                flexDirection: 'row',
+                gap: 8,
+              }),
+        }}
+      >
+        {isCircle ? (
+          <Animated.View style={iconAnimatedStyle}>
+            <SymbolView
+              name={isPlaying ? PAUSE_ICON : PLAY_ICON}
+              size={resolvedIconSize}
+              tintColor={contentColor}
+            />
+          </Animated.View>
+        ) : (
+          <>
+            <SymbolView
+              name={PLAY_ICON}
+              size={resolvedIconSize}
+              tintColor={contentColor}
+            />
+            <Text
+              className="text-label-large font-semibold"
+              style={{ color: contentColor }}
+            >
+              {label}
+            </Text>
+          </>
+        )}
+      </PressableScale>
+    </View>
   );
 }

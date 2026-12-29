@@ -2,6 +2,7 @@ import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { withAlpha } from '@/lib/color';
 import { PRESS_SCALE_BUTTON } from '@/theme/motion';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { View } from 'react-native';
 import { PressableScale } from './PressableScale';
 
 export type IconButtonVariant = 'standard' | 'tonal' | 'filled' | 'active';
@@ -52,30 +53,36 @@ export function IconButton({
   }
 
   return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{
-        disabled: disabled || undefined,
-        selected: selected !== undefined ? selected : undefined,
-      }}
-      disabled={disabled}
-      onPress={onPress}
-      android_ripple={{ color: ripple }}
-      pressedScale={PRESS_SCALE_BUTTON}
+    <View
       style={{
         width: size,
         height: size,
         borderRadius: size / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
         overflow: 'hidden',
-        backgroundColor,
-        opacity: disabled ? 0.38 : 1,
       }}
     >
-      <SymbolView name={icon} size={iconSize} tintColor={iconColor} />
-    </PressableScale>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{
+          disabled: disabled || undefined,
+          selected: selected !== undefined ? selected : undefined,
+        }}
+        disabled={disabled}
+        onPress={onPress}
+        android_ripple={{ color: ripple, borderless: true }}
+        pressedScale={PRESS_SCALE_BUTTON}
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor,
+          opacity: disabled ? 0.38 : 1,
+        }}
+      >
+        <SymbolView name={icon} size={iconSize} tintColor={iconColor} />
+      </PressableScale>
+    </View>
   );
 }

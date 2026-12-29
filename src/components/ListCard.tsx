@@ -49,7 +49,7 @@ export function ListCard({
             >
               {label}
             </Text>
-            {actions}
+            <View className="flex-row items-center gap-1">{actions}</View>
           </View>
         )}
         {children({ listMaxHeight, onRowLayout })}

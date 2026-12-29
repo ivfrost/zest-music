@@ -915,7 +915,10 @@ export function FullPlayer({
               : queueLabel
             : ''}
         </Text>
-        <View className="h-12 w-12 items-center justify-center">
+        <View
+          style={{ width: 48, height: 48 }}
+          className="items-center justify-center"
+        >
           {onAddToPlaylist ? (
             <FilterDropdown
               label="More"
@@ -1055,14 +1058,13 @@ export function FullPlayer({
             iconSize={20}
           />
 
-          <View className="flex-1 flex-row items-center justify-center gap-2">
+          <View className="flex-1 flex-row items-center justify-center gap-3">
             <IconButton
               icon={{
                 ios: 'backward.end.fill',
                 android: 'skip_previous',
                 web: 'skip_previous',
               }}
-              variant="tonal"
               accessibilityLabel="Previous track"
               disabled={isLoading || isCoverTransitioning}
               onPress={onPrevious}
@@ -1070,8 +1072,9 @@ export function FullPlayer({
             />
             <PlayButton
               variant="circle"
-              size={80}
-              iconSize={36}
+              tone="tonal"
+              size={64}
+              iconSize={ICON_SIZES.xlarge}
               isPlaying={isPlaying}
               disabled={isLoading}
               onPress={onToggle}
@@ -1085,7 +1088,6 @@ export function FullPlayer({
                 android: 'skip_next',
                 web: 'skip_next',
               }}
-              variant="tonal"
               accessibilityLabel="Next track"
               disabled={isLoading || isCoverTransitioning}
               onPress={onNext}

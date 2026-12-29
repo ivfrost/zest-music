@@ -313,7 +313,6 @@ export default function SongsTab() {
             />
             <IconButton
               icon={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
-              variant="tonal"
               accessibilityLabel={`Shuffle all, ${visibleSongs.length} songs`}
               disabled={visibleSongs.length === 0}
               onPress={playAllShuffled}
