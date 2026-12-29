@@ -143,6 +143,29 @@ export function MiniPlayerContent({
       )}
       <View
         className={`h-12 w-12 overflow-hidden rounded-md3-full ${
+          hasTrack ? '' : 'opacity-40'
+        }`}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
+          disabled={!hasTrack || isLoading}
+          onPress={onToggle}
+          className="h-full w-full items-center justify-center"
+          android_ripple={{ color: rippleColor, borderless: true }}
+        >
+          <SymbolView
+            name={{
+              ios: isPlaying ? 'pause.fill' : 'play.fill',
+              android: isPlaying ? 'pause' : 'play_arrow',
+              web: isPlaying ? 'pause' : 'play_arrow',
+            }}
+            tintColor={iconColor}
+          />
+        </Pressable>
+      </View>
+      <View
+        className={`h-12 w-12 overflow-hidden rounded-md3-full ${
           hasTrack && canSkipNext ? '' : 'opacity-40'
         }`}
       >
@@ -164,29 +187,6 @@ export function MiniPlayerContent({
               web: 'skip_next',
             }}
             size={24}
-            tintColor={iconColor}
-          />
-        </Pressable>
-      </View>
-      <View
-        className={`h-12 w-12 overflow-hidden rounded-md3-full ${
-          hasTrack ? '' : 'opacity-40'
-        }`}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
-          disabled={!hasTrack || isLoading}
-          onPress={onToggle}
-          className="h-full w-full items-center justify-center"
-          android_ripple={{ color: rippleColor, borderless: true }}
-        >
-          <SymbolView
-            name={{
-              ios: isPlaying ? 'pause.fill' : 'play.fill',
-              android: isPlaying ? 'pause' : 'play_arrow',
-              web: isPlaying ? 'pause' : 'play_arrow',
-            }}
             tintColor={iconColor}
           />
         </Pressable>
