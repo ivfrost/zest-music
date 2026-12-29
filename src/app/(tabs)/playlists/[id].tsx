@@ -6,7 +6,10 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { PlayButton } from '@/components/PlayButton';
+import { PlaylistCover } from '@/components/PlaylistCover';
+import { PlaylistCoverDialog } from '@/components/PlaylistCoverDialog';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
+import { PressableScale } from '@/components/PressableScale';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import RowSeparator from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
@@ -58,6 +61,7 @@ export default function PlaylistDetailScreen() {
   const songIds = usePlaylistSongIds(playlistId);
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
+  const [coverEditorOpen, setCoverEditorOpen] = useState(false);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
 
   const playlist =
@@ -76,6 +80,9 @@ export default function PlaylistDetailScreen() {
   );
 
   const hasSongs = playlistSongs.length > 0;
+  const firstArtworkUri = playlistSongs[0]
+    ? (releaseById.get(playlistSongs[0].releaseId)?.artworkUri ?? null)
+    : null;
   const rowPitch = DENSE_ROW_HEIGHT + SEPARATOR_HEIGHT;
 
   const playFirst = (shuffle: boolean) => {
@@ -146,7 +153,24 @@ export default function PlaylistDetailScreen() {
       <Stack.Screen options={{ title: playlist?.title ?? 'Playlist' }} />
 
       <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
-        <View className="min-h-12 flex-row items-center py-1 pl-5 pr-3">
+        <View className="min-h-12 flex-row items-center py-1 pl-3 pr-3">
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`Change cover for ${playlist?.title ?? 'playlist'}`}
+            disabled={!playlist}
+            hitSlop={6}
+            onPress={() => setCoverEditorOpen(true)}
+            android_ripple={{ color: rippleColor, borderless: true }}
+            className="mr-2 overflow-hidden rounded-md3-sm"
+          >
+            <PlaylistCover
+              iconKey={playlist?.coverIcon}
+              colorKey={playlist?.coverColor}
+              artworkUri={firstArtworkUri}
+              size={36}
+              radius={8}
+            />
+          </PressableScale>
           <Text className="flex-1 text-label-large font-medium text-on-surface-variant">
             {songLabel(playlistSongs.length)}
           </Text>
@@ -258,6 +282,12 @@ export default function PlaylistDetailScreen() {
         visible={pickerSong !== null}
         songId={pickerSong?.id ?? null}
         onClose={() => setPickerSong(null)}
+        onResult={text => setSnackbar({ id: Date.now(), text })}
+      />
+      <PlaylistCoverDialog
+        visible={coverEditorOpen && playlist !== null}
+        playlist={playlist}
+        onClose={() => setCoverEditorOpen(false)}
         onResult={text => setSnackbar({ id: Date.now(), text })}
       />
       <Snackbar message={snackbar} onDismiss={() => setSnackbar(null)} />

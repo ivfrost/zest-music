@@ -1,5 +1,6 @@
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { imageSource } from '@/lib/http';
+import { getPlaylistCoverPreset } from '@/lib/playlistCovers';
 import { PRESS_SCALE_ROW } from '@/theme/motion';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
@@ -29,6 +30,8 @@ type RowProps = {
   dense?: boolean;
   highlighted?: boolean;
   focused?: boolean;
+  coverIcon?: string | null;
+  coverColor?: string | null;
 };
 
 export function Row({
@@ -46,7 +49,11 @@ export function Row({
   dense = false,
   highlighted = false,
   focused = false,
+  coverIcon,
+  coverColor,
 }: RowProps) {
+  const coverPreset = getPlaylistCoverPreset(coverIcon, coverColor);
+
   return (
     <PressableScale
       onLayout={onLayout}
@@ -82,10 +89,23 @@ export function Row({
       } ${focused && !highlighted ? 'bg-surface-container-high' : ''}`}
     >
       <View
-        style={{ width: ROW_ARTWORK_SIZE, height: ROW_ARTWORK_SIZE }}
-        className="overflow-hidden rounded-md3-sm bg-surface-variant"
+        style={[
+          { width: ROW_ARTWORK_SIZE, height: ROW_ARTWORK_SIZE },
+          coverPreset ? { backgroundColor: coverPreset.background } : undefined,
+        ]}
+        className={`overflow-hidden rounded-md3-sm ${
+          coverPreset ? '' : 'bg-surface-variant'
+        }`}
       >
-        {artworkUri ? (
+        {coverPreset ? (
+          <View className="h-full w-full items-center justify-center">
+            <SymbolView
+              name={coverPreset.icon}
+              size={ICON_SIZES.large}
+              tintColor={coverPreset.foreground}
+            />
+          </View>
+        ) : artworkUri ? (
           <Image
             accessible={false}
             source={imageSource(artworkUri)}

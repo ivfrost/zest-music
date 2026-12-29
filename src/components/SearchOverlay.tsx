@@ -120,6 +120,16 @@ export function SearchOverlay({
   const { songs, artists, releases, releaseById, artistNameById } =
     useMusicLocations();
   const playlists = usePlaylists();
+  const songArtworkById = useMemo(
+    () =>
+      new Map(
+        songs.map(song => [
+          song.id,
+          releaseById.get(song.releaseId)?.artworkUri ?? null,
+        ]),
+      ),
+    [songs, releaseById],
+  );
   const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
   const { currentUri } = useAudio();
   const [actionSong, setActionSong] = useState<Song | null>(null);
@@ -674,6 +684,13 @@ export function SearchOverlay({
                       subtitle={`${playlist.songCount} ${
                         playlist.songCount === 1 ? 'song' : 'songs'
                       }`}
+                      artworkUri={
+                        playlist.firstSongId
+                          ? (songArtworkById.get(playlist.firstSongId) ?? null)
+                          : null
+                      }
+                      coverIcon={playlist.coverIcon}
+                      coverColor={playlist.coverColor}
                       icon={{
                         ios: 'music.note.list',
                         android: 'queue_music',

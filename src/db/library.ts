@@ -299,6 +299,28 @@ export async function deletePlaylist(
 }
 
 /**
+ * Sets or clears a playlist's custom cover preset.
+ *
+ * @returns `true` when the playlist exists and was updated.
+ */
+export async function updatePlaylistCover(
+  db: LibraryDatabase,
+  playlistId: string,
+  cover: { icon: string; color: string } | null,
+): Promise<boolean> {
+  const updated = await db
+    .update(schema.playlists)
+    .set({
+      coverIcon: cover?.icon ?? null,
+      coverColor: cover?.color ?? null,
+    })
+    .where(eq(schema.playlists.id, playlistId))
+    .returning({ id: schema.playlists.id });
+
+  return updated.length > 0;
+}
+
+/**
  * Removes a song from a playlist. The song itself stays in the library, and
  * playback continues, because the active queue is independent of the playlist.
  *

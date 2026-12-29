@@ -3,6 +3,7 @@ import { CreatePlaylistDialog } from '@/components/CreatePlaylistDialog';
 import { FilterDropdown, SORT_ICON } from '@/components/FilterDropdown';
 import { IconButton } from '@/components/IconButton';
 import { ListCard } from '@/components/ListCard';
+import { PlaylistCoverDialog } from '@/components/PlaylistCoverDialog';
 import { PressableScale } from '@/components/PressableScale';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
@@ -60,6 +61,9 @@ export default function PlaylistTab() {
   const [isCreating, setIsCreating] = useState(false);
   const [isDescending, setIsDescending] = useState(false);
   const [actionPlaylist, setActionPlaylist] = useState<PlaylistSummary | null>(
+    null,
+  );
+  const [coverPlaylist, setCoverPlaylist] = useState<PlaylistSummary | null>(
     null,
   );
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
@@ -188,6 +192,8 @@ export default function PlaylistTab() {
                     ? (artworkBySongId.get(playlist.firstSongId) ?? null)
                     : null
                 }
+                coverIcon={playlist.coverIcon}
+                coverColor={playlist.coverColor}
                 icon={QUEUE_ICON}
                 iconColor={colors.onSurfaceVariant}
                 rippleColor={rippleColor}
@@ -207,13 +213,22 @@ export default function PlaylistTab() {
         message={
           actionPlaylist ? songLabel(actionPlaylist.songCount) : undefined
         }
-        options={['Delete playlist']}
-        onSelect={() => {
+        options={['Change cover', 'Delete playlist']}
+        onSelect={index => {
           const playlist = actionPlaylist;
           setActionPlaylist(null);
-          if (playlist) confirmDelete(playlist);
+          if (!playlist) return;
+          if (index === 0) setCoverPlaylist(playlist);
+          else confirmDelete(playlist);
         }}
         onCancel={() => setActionPlaylist(null)}
+      />
+
+      <PlaylistCoverDialog
+        visible={coverPlaylist !== null}
+        playlist={coverPlaylist}
+        onClose={() => setCoverPlaylist(null)}
+        onResult={text => setSnackbar({ id: Date.now(), text })}
       />
 
       <CreatePlaylistDialog

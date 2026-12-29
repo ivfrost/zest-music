@@ -40,6 +40,8 @@ export const songs = sqliteTable('songs', {
 export const playlists = sqliteTable('playlists', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
+  coverIcon: text('cover_icon'),
+  coverColor: text('cover_color'),
 });
 
 export const releaseArtists = sqliteTable(

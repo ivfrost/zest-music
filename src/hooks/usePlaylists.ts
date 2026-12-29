@@ -10,6 +10,8 @@ export interface PlaylistSummary {
   title: string;
   songCount: number;
   firstSongId: string | null;
+  coverIcon: string | null;
+  coverColor: string | null;
 }
 
 /** The provider's connection, wrapped once per connection for Drizzle. */
@@ -28,7 +30,12 @@ export function usePlaylists(): PlaylistSummary[] {
 
   const { data: playlists } = useLiveQuery(
     db
-      .select({ id: schema.playlists.id, title: schema.playlists.title })
+      .select({
+        id: schema.playlists.id,
+        title: schema.playlists.title,
+        coverIcon: schema.playlists.coverIcon,
+        coverColor: schema.playlists.coverColor,
+      })
       .from(schema.playlists)
       .orderBy(schema.playlists.title),
     [db],

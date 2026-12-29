@@ -1,13 +1,15 @@
 import { addSongToPlaylist, createPlaylist } from '@/db/library';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import useMusicLocations from '@/hooks/useMusicLocation';
 import {
   type PlaylistSummary,
   useLibraryDatabase,
   usePlaylists,
 } from '@/hooks/usePlaylists';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { CenteredDialog } from './CenteredDialog';
+import { PlaylistCover } from './PlaylistCover';
 import { PressableScale } from './PressableScale';
 import { TextField } from './TextField';
 
@@ -31,7 +33,18 @@ export function PlaylistPicker({
 }: PlaylistPickerProps) {
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
+  const { songs, releaseById } = useMusicLocations();
   const { colors, rippleColor } = useMaterialTheme();
+  const artworkBySongId = useMemo(
+    () =>
+      new Map(
+        songs.map(song => [
+          song.id,
+          releaseById.get(song.releaseId)?.artworkUri ?? null,
+        ]),
+      ),
+    [songs, releaseById],
+  );
   const [mode, setMode] = useState<'list' | 'create'>('list');
   const [name, setName] = useState('');
   const [isBusy, setIsBusy] = useState(false);
@@ -146,17 +159,29 @@ export function PlaylistPicker({
                 disabled={isBusy || !songId}
                 onPress={() => void addTo(playlist)}
                 android_ripple={{ color: rippleColor }}
-                className="min-h-14 justify-center px-6 py-3"
+                className="min-h-14 flex-row items-center gap-3 px-6 py-3"
               >
-                <Text
-                  numberOfLines={1}
-                  className="text-body-large font-medium text-on-surface"
-                >
-                  {playlist.title}
-                </Text>
-                <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                  {songLabel(playlist.songCount)}
-                </Text>
+                <PlaylistCover
+                  iconKey={playlist.coverIcon}
+                  colorKey={playlist.coverColor}
+                  artworkUri={
+                    playlist.firstSongId
+                      ? (artworkBySongId.get(playlist.firstSongId) ?? null)
+                      : null
+                  }
+                  size={40}
+                />
+                <View className="flex-1">
+                  <Text
+                    numberOfLines={1}
+                    className="text-body-large font-medium text-on-surface"
+                  >
+                    {playlist.title}
+                  </Text>
+                  <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                    {songLabel(playlist.songCount)}
+                  </Text>
+                </View>
               </Pressable>
             ))
           )}
