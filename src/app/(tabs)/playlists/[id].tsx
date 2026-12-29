@@ -150,27 +150,34 @@ export default function PlaylistDetailScreen() {
       style={{ flex: 1, paddingBottom: MINI_PLAYER_CLEARANCE }}
       className="bg-background"
     >
-      <Stack.Screen options={{ title: playlist?.title ?? 'Playlist' }} />
+      <Stack.Screen
+        options={{
+          title: playlist?.title ?? 'Playlist',
+          headerRight: playlist
+            ? () => (
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel={`Change cover for ${playlist.title}`}
+                  hitSlop={8}
+                  onPress={() => setCoverEditorOpen(true)}
+                  android_ripple={{ color: rippleColor, borderless: true }}
+                  className="overflow-hidden rounded-md3-sm"
+                >
+                  <PlaylistCover
+                    iconKey={playlist.coverIcon}
+                    colorKey={playlist.coverColor}
+                    artworkUri={firstArtworkUri}
+                    size={32}
+                    radius={8}
+                  />
+                </PressableScale>
+              )
+            : undefined,
+        }}
+      />
 
       <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
-        <View className="min-h-12 flex-row items-center py-1 pl-3 pr-3">
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={`Change cover for ${playlist?.title ?? 'playlist'}`}
-            disabled={!playlist}
-            hitSlop={6}
-            onPress={() => setCoverEditorOpen(true)}
-            android_ripple={{ color: rippleColor, borderless: true }}
-            className="mr-2 overflow-hidden rounded-md3-sm"
-          >
-            <PlaylistCover
-              iconKey={playlist?.coverIcon}
-              colorKey={playlist?.coverColor}
-              artworkUri={firstArtworkUri}
-              size={36}
-              radius={8}
-            />
-          </PressableScale>
+        <View className="min-h-12 flex-row items-center py-1 pl-5 pr-3">
           <Text className="flex-1 text-label-large font-medium text-on-surface-variant">
             {songLabel(playlistSongs.length)}
           </Text>

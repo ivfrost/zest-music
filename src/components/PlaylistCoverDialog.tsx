@@ -85,8 +85,11 @@ export function PlaylistCoverDialog({
 
   return (
     <CenteredDialog visible={visible} title="Playlist cover" onClose={onClose}>
-      <View className="px-6 pb-6">
-        <View className="mb-5 flex-row items-center gap-4">
+      <View style={{ paddingHorizontal: 24, paddingBottom: 24 }}>
+        <View
+          className="flex-row items-center"
+          style={{ marginBottom: 20, columnGap: 16 }}
+        >
           <PlaylistCover iconKey={iconKey} colorKey={colorKey} size={88} />
           <View className="flex-1">
             <Text
@@ -101,10 +104,16 @@ export function PlaylistCoverDialog({
           </View>
         </View>
 
-        <Text className="mb-2 text-label-large font-medium text-on-surface-variant">
+        <Text
+          className="text-label-large font-medium text-on-surface-variant"
+          style={{ marginBottom: 8 }}
+        >
           Icon
         </Text>
-        <View className="mb-5 flex-row flex-wrap gap-2">
+        <View
+          className="flex-row flex-wrap"
+          style={{ marginBottom: 20, rowGap: 8, columnGap: 8 }}
+        >
           {PLAYLIST_COVER_ICONS.map(item => {
             const selected = item.key === iconKey;
             return (
@@ -114,10 +123,13 @@ export function PlaylistCoverDialog({
                 accessibilityLabel={item.label}
                 accessibilityState={{ checked: selected }}
                 disabled={isBusy}
+                hitSlop={2}
                 onPress={() => setIconKey(item.key)}
                 android_ripple={{ color: rippleColor, borderless: true }}
-                className="h-11 w-11 items-center justify-center rounded-md3-full"
+                className="items-center justify-center rounded-md3-full"
                 style={{
+                  width: 44,
+                  height: 44,
                   backgroundColor: selected
                     ? colors.primaryContainer
                     : colors.surfaceContainerHigh,
@@ -137,12 +149,19 @@ export function PlaylistCoverDialog({
           })}
         </View>
 
-        <Text className="mb-2 text-label-large font-medium text-on-surface-variant">
+        <Text
+          className="text-label-large font-medium text-on-surface-variant"
+          style={{ marginBottom: 8 }}
+        >
           Background
         </Text>
-        <View className="mb-5 gap-3">
+        <View style={{ marginBottom: 20, rowGap: 10 }}>
           {COLOR_ROWS.map(row => (
-            <View key={row[0].key} className="flex-row gap-3">
+            <View
+              key={row[0].key}
+              className="flex-row"
+              style={{ columnGap: 12 }}
+            >
               {row.map(color => {
                 const selected = color.key === colorKey;
                 return (
@@ -152,10 +171,13 @@ export function PlaylistCoverDialog({
                     accessibilityLabel={color.label}
                     accessibilityState={{ checked: selected }}
                     disabled={isBusy}
+                    hitSlop={2}
                     onPress={() => setColorKey(color.key)}
                     android_ripple={{ color: rippleColor, borderless: true }}
-                    className="h-11 w-11 items-center justify-center rounded-md3-full"
+                    className="items-center justify-center rounded-md3-full"
                     style={{
+                      width: 44,
+                      height: 44,
                       backgroundColor: color.background,
                       borderWidth: selected ? 2 : 0,
                       borderColor: colors.primary,
@@ -180,14 +202,20 @@ export function PlaylistCoverDialog({
         </View>
 
         {error ? (
-          <Text className="mb-2 text-body-medium text-error">{error}</Text>
+          <Text
+            className="text-body-medium text-error"
+            style={{ marginBottom: 8 }}
+          >
+            {error}
+          </Text>
         ) : null}
 
-        <View className="flex-row items-center">
+        <View className="flex-row items-center" style={{ columnGap: 8 }}>
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Use automatic cover"
             disabled={isBusy}
+            hitSlop={{ top: 3, bottom: 3 }}
             onPress={() => void save(null)}
             android_ripple={{ color: rippleColor, borderless: true }}
             className="min-h-12 items-center justify-center rounded-md3-full px-3"
@@ -200,6 +228,7 @@ export function PlaylistCoverDialog({
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Cancel"
+            hitSlop={{ top: 3, bottom: 3 }}
             onPress={onClose}
             android_ripple={{ color: rippleColor, borderless: true }}
             className="min-h-12 items-center justify-center rounded-md3-full px-3"
@@ -213,6 +242,7 @@ export function PlaylistCoverDialog({
             accessibilityLabel="Save cover"
             disabled={isBusy}
             accessibilityState={{ disabled: isBusy }}
+            hitSlop={{ top: 3, bottom: 3 }}
             onPress={() => void save({ icon: iconKey, color: colorKey })}
             android_ripple={{ color: rippleColor }}
             className="min-h-12 items-center justify-center overflow-hidden rounded-md3-full bg-primary px-5"
