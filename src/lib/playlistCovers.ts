@@ -51,7 +51,7 @@ export const PLAYLIST_COVER_ICONS = [
   {
     key: 'sleep',
     label: 'Sleep',
-    icon: { ios: 'bed.double.fill', android: 'bedtime', web: 'bedtime' },
+    icon: { ios: 'bed.double.fill', android: 'bed', web: 'bed' },
   },
   {
     key: 'coffee',
