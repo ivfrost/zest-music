@@ -78,9 +78,10 @@ export function foldForSearch(text: string): string {
     .trim();
 }
 
+/** Keeps edits under 25% of the word so short queries stay unambiguous. */
 function maxEditsForLength(length: number): number {
-  if (length <= 3) return 0;
-  if (length <= 7) return 1;
+  if (length <= 4) return 0;
+  if (length <= 8) return 1;
   return 2;
 }
 
