@@ -9,6 +9,7 @@ export default function PlaylistsLayout() {
       screenOptions={{
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.onBackground,
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
