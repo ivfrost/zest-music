@@ -9,6 +9,7 @@ export const AppPreferencesSchema = z.object({
   // Opt-in: the only lookup that sends artist names to a non-Wikimedia server.
   artistImageDeezerFallback: z.boolean().default(false),
   currentPlayingTapBehavior: TapBehaviorSchema.default('none'),
+  showLastPlayedTime: z.boolean().default(true),
 });
 
 export type AppPreferences = z.infer<typeof AppPreferencesSchema>;

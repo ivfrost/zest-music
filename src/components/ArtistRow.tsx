@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Row } from './Row';
 
 type ArtistRowProps = {
@@ -8,6 +8,7 @@ type ArtistRowProps = {
   onPress: () => void;
   iconColor: string;
   rippleColor: string;
+  trailing?: ReactNode;
   onLayout?: ComponentProps<typeof Row>['onLayout'];
 };
 
@@ -18,6 +19,7 @@ export function ArtistRow({
   onPress,
   iconColor,
   rippleColor,
+  trailing,
   onLayout,
 }: ArtistRowProps) {
   return (
@@ -30,6 +32,7 @@ export function ArtistRow({
       onPress={onPress}
       iconColor={iconColor}
       rippleColor={rippleColor}
+      trailing={trailing}
       showChevron
       onLayout={onLayout}
     />
