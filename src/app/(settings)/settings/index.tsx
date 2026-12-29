@@ -442,37 +442,36 @@ export default function SettingsScreen() {
               </View>
 
               {locations.length > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Rescan library"
-                  disabled={isScanning}
-                  onPress={() => void refresh()}
-                  android_ripple={{ color: rippleColor, borderless: false }}
-                  style={({ pressed }) =>
-                    pressed ? { opacity: 0.7 } : undefined
-                  }
-                  className="mt-3 h-12 flex-row items-center justify-center gap-2 self-start rounded-md3-full bg-primary-container px-5"
-                >
-                  {isScanning ? (
-                    <ActivityIndicator
-                      size="small"
-                      color={colors.onPrimaryContainer}
-                    />
-                  ) : (
-                    <SymbolView
-                      name={{
-                        ios: 'arrow.clockwise',
-                        android: 'refresh',
-                        web: 'refresh',
-                      }}
-                      size={ICON_SIZES.medium}
-                      tintColor={colors.onPrimaryContainer}
-                    />
-                  )}
-                  <Text className="text-label-large font-medium text-on-primary-container">
-                    {isScanning ? 'Scanning…' : 'Rescan library'}
-                  </Text>
-                </Pressable>
+                <View className="mt-3 overflow-hidden rounded-md3-full">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Rescan library"
+                    disabled={isScanning}
+                    onPress={() => void refresh()}
+                    android_ripple={{ color: rippleColor, borderless: true }}
+                    className="h-12 w-full flex-row items-center justify-center gap-2 rounded-md3-full bg-primary-container px-5"
+                  >
+                    {isScanning ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={colors.onPrimaryContainer}
+                      />
+                    ) : (
+                      <SymbolView
+                        name={{
+                          ios: 'arrow.clockwise',
+                          android: 'refresh',
+                          web: 'refresh',
+                        }}
+                        size={ICON_SIZES.medium}
+                        tintColor={colors.onPrimaryContainer}
+                      />
+                    )}
+                    <Text className="text-label-large font-medium text-on-primary-container">
+                      {isScanning ? 'Scanning…' : 'Rescan library'}
+                    </Text>
+                  </Pressable>
+                </View>
               ) : null}
             </Section>
           </View>
