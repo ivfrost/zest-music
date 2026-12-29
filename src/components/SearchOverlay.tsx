@@ -1,5 +1,5 @@
 import { router, usePathname } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useMemo, useRef, useState } from 'react';
 import {
   FlatList,
@@ -46,6 +46,30 @@ const SCOPES: { value: SearchScope; label: string }[] = [
   { value: 'songs', label: 'Songs' },
   { value: 'albums', label: 'Albums' },
 ];
+
+const SCOPE_SWITCH_ORDER: readonly SearchScope[] = [
+  'songs',
+  'artists',
+  'albums',
+];
+
+const SCOPE_META: Record<
+  SearchScope,
+  { label: string; icon: SymbolViewProps['name'] }
+> = {
+  songs: {
+    label: 'Songs',
+    icon: { ios: 'music.note', android: 'music_note', web: 'music_note' },
+  },
+  artists: {
+    label: 'Artists',
+    icon: { ios: 'music.mic', android: 'person', web: 'person' },
+  },
+  albums: {
+    label: 'Albums',
+    icon: { ios: 'square.stack', android: 'album', web: 'album' },
+  },
+};
 
 const SEARCH_ICON = {
   ios: 'magnifyingglass',
@@ -241,6 +265,49 @@ export function SearchOverlay({
   const emptyDescription = normalized
     ? `Nothing matches “${query.trim()}”`
     : 'Find songs, artists and albums';
+
+  const scopeCounts: Record<SearchScope, number> = {
+    songs: songResults.length,
+    artists: artistResults.length,
+    albums: albumResults.length,
+  };
+  const otherScopes = SCOPE_SWITCH_ORDER.filter(
+    candidate => candidate !== scope && scopeCounts[candidate] > 0,
+  );
+  const scopeSwitchAction =
+    otherScopes.length > 0 ? (
+      <View className="flex-row flex-wrap justify-center gap-2">
+        {otherScopes.map(candidate => {
+          const count = scopeCounts[candidate];
+          const meta = SCOPE_META[candidate];
+          return (
+            <View key={candidate} className="overflow-hidden rounded-md3-full">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Switch to ${meta.label}, ${count} ${
+                  count === 1 ? 'result' : 'results'
+                }`}
+                onPress={() => setScope(candidate)}
+                android_ripple={{ color: rippleColor, borderless: true }}
+                style={({ pressed }) =>
+                  pressed ? { opacity: 0.7 } : undefined
+                }
+                className="min-h-12 flex-row items-center justify-center gap-2 rounded-md3-full bg-primary-container px-5"
+              >
+                <SymbolView
+                  name={meta.icon}
+                  size={18}
+                  tintColor={colors.onPrimaryContainer}
+                />
+                <Text className="text-label-large font-semibold text-on-primary-container">
+                  {meta.label} · {count}
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
+    ) : undefined;
 
   return (
     <>
@@ -462,6 +529,7 @@ export function SearchOverlay({
                       title={emptyTitle}
                       description={emptyDescription}
                       icon={SEARCH_ICON}
+                      action={scopeSwitchAction}
                     />
                   }
                   renderItem={({ item: song }) => {
@@ -517,6 +585,7 @@ export function SearchOverlay({
                       title={emptyTitle}
                       description={emptyDescription}
                       icon={SEARCH_ICON}
+                      action={scopeSwitchAction}
                     />
                   }
                   renderItem={({ item: artist }) => {
@@ -557,6 +626,7 @@ export function SearchOverlay({
                       title={emptyTitle}
                       description={emptyDescription}
                       icon={SEARCH_ICON}
+                      action={scopeSwitchAction}
                     />
                   }
                   renderItem={({ item: release }) => (
