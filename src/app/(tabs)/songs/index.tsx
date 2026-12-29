@@ -25,7 +25,6 @@ import { ListCard } from '@/components/ListCard';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
-import { SearchButton } from '@/components/SearchButton';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { TabMenuButton } from '@/components/TabMenuButton';
@@ -354,7 +353,6 @@ export default function SongsTab() {
             </Text>
             <View className="flex-1" />
             {albumChip}
-            <SearchButton />
             <TabMenuButton />
           </View>
         }

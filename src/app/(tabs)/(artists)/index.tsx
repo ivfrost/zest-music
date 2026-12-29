@@ -10,7 +10,6 @@ import {
 import { ListCard } from '@/components/ListCard';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
-import { SearchButton } from '@/components/SearchButton';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useArtistImages } from '@/hooks/useArtistImages';
@@ -141,7 +140,6 @@ export default function ArtistTab() {
               Artists
             </Text>
             <View className="flex-1" />
-            <SearchButton />
             <TabMenuButton />
           </View>
         }

@@ -22,6 +22,7 @@ type MiniPlayerProps = {
   onToggle: () => void;
   onNext: () => void;
   canSkipNext: boolean;
+  onSearch: () => void;
   onExpand?: () => void;
   onLocate?: () => void;
   iconColor: string;
@@ -87,6 +88,7 @@ export function MiniPlayerContent({
   onToggle,
   onNext,
   canSkipNext,
+  onSearch,
   onExpand,
   onLocate,
   iconColor,
@@ -153,6 +155,21 @@ export function MiniPlayerContent({
       ) : (
         <View className="flex-1">{trackLabel}</View>
       )}
+      <View className="h-12 w-12 overflow-hidden rounded-md3-full">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Search library"
+          onPress={onSearch}
+          className="h-full w-full items-center justify-center"
+          android_ripple={{ color: rippleColor, borderless: true }}
+        >
+          <SymbolView
+            name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+            size={20}
+            tintColor={iconColor}
+          />
+        </Pressable>
+      </View>
       <View
         className={`h-12 w-12 overflow-hidden rounded-md3-full ${
           hasTrack ? '' : 'opacity-40'

@@ -24,6 +24,7 @@ import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { requestLocateSong } from '@/lib/locateSong';
+import { openSearch } from '@/lib/searchOverlay';
 import {
   MINI_PLAYER_GAP,
   MINI_PLAYER_HEIGHT,
@@ -327,6 +328,7 @@ export function PlayerLayer({
           onToggle={togglePlayback}
           onNext={playNext}
           canSkipNext={canSkipNext}
+          onSearch={openSearch}
           onLocate={locateCurrentSong}
           onExpand={() => {
             expandedProgress.value = withTiming(1, { duration: 240 });
@@ -438,6 +440,7 @@ export function MiniPlayerAccessory() {
       onToggle={togglePlayback}
       onNext={playNext}
       canSkipNext={canSkipNext}
+      onSearch={openSearch}
       onLocate={locateCurrentSong}
       iconColor={colors.onSurface}
       rippleColor={rippleColor}
