@@ -34,11 +34,24 @@ import { setAlbumFilter } from '@/lib/albumFilter';
 import { artistImageUrl } from '@/lib/artistImages';
 import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
-import { LIBRARY_LIST_PROPS } from '@/lib/listVirtualization';
+import {
+  DENSE_ROW_HEIGHT,
+  DENSE_ROW_SINGLE_LINE_HEIGHT,
+  fixedItemLayout,
+  LIBRARY_LIST_PROPS,
+  LIBRARY_SEPARATOR_HEIGHT,
+} from '@/lib/listVirtualization';
 import { foldForSearch, scoreSearchMatch } from '@/lib/search';
 import type { Artist } from '@/types/artists';
 import type { ReleaseSummary } from '@/types/releases';
 import type { Song } from '@/types/songs';
+
+const TWO_LINE_ITEM_LAYOUT = fixedItemLayout(
+  DENSE_ROW_HEIGHT + LIBRARY_SEPARATOR_HEIGHT,
+);
+const SINGLE_LINE_ITEM_LAYOUT = fixedItemLayout(
+  DENSE_ROW_SINGLE_LINE_HEIGHT + LIBRARY_SEPARATOR_HEIGHT,
+);
 
 type SearchScope = 'songs' | 'artists' | 'albums' | 'playlists';
 
@@ -460,6 +473,7 @@ export function SearchOverlay({
                 <FlatList<Song>
                   key="songs"
                   {...LIBRARY_LIST_PROPS}
+                  getItemLayout={TWO_LINE_ITEM_LAYOUT}
                   data={songResults}
                   keyExtractor={song => song.uri}
                   keyboardShouldPersistTaps="handled"
@@ -600,6 +614,7 @@ export function SearchOverlay({
                 <FlatList<Artist>
                   key="artists"
                   {...LIBRARY_LIST_PROPS}
+                  getItemLayout={SINGLE_LINE_ITEM_LAYOUT}
                   data={artistResults}
                   keyExtractor={artist => artist.id}
                   keyboardShouldPersistTaps="handled"
@@ -643,6 +658,7 @@ export function SearchOverlay({
                 <FlatList<ReleaseSummary>
                   key="albums"
                   {...LIBRARY_LIST_PROPS}
+                  getItemLayout={SINGLE_LINE_ITEM_LAYOUT}
                   data={albumResults}
                   keyExtractor={release => release.id}
                   keyboardShouldPersistTaps="handled"
@@ -682,6 +698,7 @@ export function SearchOverlay({
                 <FlatList<PlaylistSummary>
                   key="playlists"
                   {...LIBRARY_LIST_PROPS}
+                  getItemLayout={TWO_LINE_ITEM_LAYOUT}
                   data={playlistResults}
                   keyExtractor={playlist => playlist.id}
                   keyboardShouldPersistTaps="handled"
