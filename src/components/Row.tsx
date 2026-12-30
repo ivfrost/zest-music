@@ -24,6 +24,7 @@ import { PressableScale } from './PressableScale';
 export const ROW_SEPARATOR_INSET = 76;
 
 export const ROW_ARTWORK_SIZE = 48;
+const HIGHLIGHT_ELEVATION = 4;
 
 type RowIcon = ComponentProps<typeof SymbolView>['name'];
 
@@ -86,7 +87,7 @@ export function Row({
     return {
       opacity: progress,
       borderRadius: interpolate(progress, [0, 1], [0, 24]),
-      elevation: interpolate(progress, [0, 1], [0, 4]),
+      elevation: interpolate(progress, [0, 1], [0, HIGHLIGHT_ELEVATION]),
       shadowOpacity: interpolate(progress, [0, 1], [0, 0.2]),
     };
   });
@@ -131,6 +132,10 @@ export function Row({
                 marginVertical: 0.5,
                 paddingHorizontal: 10,
                 paddingVertical: 5.25,
+                // Android orders siblings by elevation, so without this the
+                // raised highlight can paint over the row's content.
+                elevation: HIGHLIGHT_ELEVATION,
+                shadowColor: 'transparent',
               }
             : undefined
         }
