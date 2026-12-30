@@ -38,14 +38,21 @@ import {
   LIBRARY_LIST_PROPS,
   fixedItemLayout,
 } from '@/lib/listVirtualization';
+import { clearLocateSongRequest, useLocateSongRequest } from '@/lib/locateSong';
 import { uniqueCopyTitle } from '@/lib/playlistNames';
 import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 import * as Haptics from 'expo-haptics';
-import { Stack, router, useLocalSearchParams, usePathname } from 'expo-router';
+import {
+  Stack,
+  router,
+  useIsFocused,
+  useLocalSearchParams,
+  usePathname,
+} from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 
@@ -68,7 +75,6 @@ export default function PlaylistDetailScreen() {
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const { songs, releaseById, artistNameById } = useMusicLocations();
-  const { currentUri } = useAudio();
   const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
     useAudioActions();
   const { playSimilar } = useSimilarQueue();
@@ -123,6 +129,13 @@ export default function PlaylistDetailScreen() {
     }
   }, [pendingOrder, songIds]);
 
+  const isFocused = useIsFocused();
+  const { currentUri } = useAudio();
+  const locateRequest = useLocateSongRequest();
+  const listRef = useRef<FlatList<Song>>(null);
+  const [listHeight, setListHeight] = useState(0);
+  const [headerHeight, setHeaderHeight] = useState(0);
+
   const hasSongs = playlistSongs.length > 0;
   const coverSong =
     playlistSongs.find(song => song.id === playlist?.coverArtworkSongId) ??
@@ -148,6 +161,37 @@ export default function PlaylistDetailScreen() {
   useEffect(() => {
     dragPitch.value = rowPitch;
   }, [dragPitch, rowPitch]);
+
+  useEffect(() => {
+    // Wait for the songs and the layout the offset depends on.
+    if (!locateRequest || !isFocused || !hasSongs) return;
+    if (!listHeight || !headerHeight) return;
+    const { id, uri } = locateRequest;
+    const index = playlistSongs.findIndex(song => song.uri === uri);
+    if (index < 0) {
+      // The song left this playlist; Songs picks the request up.
+      router.navigate('/songs');
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const centered =
+        headerHeight + index * rowPitch - (listHeight - rowPitch) / 2;
+      listRef.current?.scrollToOffset({
+        offset: Math.max(0, centered),
+        animated: false,
+      });
+      clearLocateSongRequest(id);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    locateRequest,
+    isFocused,
+    hasSongs,
+    listHeight,
+    headerHeight,
+    playlistSongs,
+    rowPitch,
+  ]);
 
   const handleDragStart = () => {
     setIsDragging(true);
@@ -364,7 +408,9 @@ export default function PlaylistDetailScreen() {
 
       <View className="mx-4 mt-4 flex-1 overflow-hidden rounded-md3-xl bg-surface-container-low">
         <FlatList
+          ref={listRef}
           className="flex-1"
+          onLayout={event => setListHeight(event.nativeEvent.layout.height)}
           {...LIBRARY_LIST_PROPS}
           removeClippedSubviews={false}
           scrollEnabled={!isDragging}
@@ -375,6 +421,9 @@ export default function PlaylistDetailScreen() {
           contentContainerStyle={{ paddingBottom: spacing.sm }}
           ListHeaderComponent={
             <View
+              onLayout={event =>
+                setHeaderHeight(event.nativeEvent.layout.height)
+              }
               style={{
                 alignItems: 'center',
                 paddingHorizontal: 20,

@@ -1,5 +1,14 @@
 import { useIsFocused, usePathname } from 'expo-router';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   FlatList,
   type NativeScrollEvent,
@@ -79,6 +88,47 @@ const SONG_ACTIONS = [
   'Play similar songs',
 ];
 
+type SongListItemProps = Omit<
+  ComponentProps<typeof SongRow>,
+  'durationSeconds' | 'onPress' | 'onLongPress'
+> & {
+  song: Song;
+  showSeparator: boolean;
+  dividerColor: string;
+  onPlay: (uri: string) => void;
+  onOpenActions: (song: Song) => void;
+};
+
+/**
+ * Memoized so a screen render (tab focus, locate) does not redraw every
+ * mounted row, which takes most of a second on a long library.
+ */
+const SongListItem = memo(function SongListItem({
+  song,
+  showSeparator,
+  dividerColor,
+  onPlay,
+  onOpenActions,
+  ...row
+}: SongListItemProps) {
+  return (
+    <Fragment>
+      <SongRow
+        {...row}
+        durationSeconds={song.duration}
+        onPress={() => onPlay(song.uri)}
+        onLongPress={() => onOpenActions(song)}
+      />
+      {showSeparator ? (
+        <RowSeparator
+          dividerColor={dividerColor}
+          insetStart={ROW_SEPARATOR_INSET}
+        />
+      ) : null}
+    </Fragment>
+  );
+});
+
 export default function SongsTab() {
   const {
     songs,
@@ -88,10 +138,10 @@ export default function SongsTab() {
   } = useMusicLocations();
   const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
     useAudioActions();
-  const { currentUri } = useAudio();
   const { playSimilar } = useSimilarQueue();
   const currentRoute = usePathname();
   const isFocused = useIsFocused();
+  const { currentUri } = useAudio();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [pickerSong, setPickerSong] = useState<Song | null>(null);
@@ -354,6 +404,15 @@ export default function SongsTab() {
     />
   ) : null;
 
+  const playSongRef = useRef<(uri: string) => void>(() => {});
+  playSongRef.current = uri =>
+    void playTrack(uri, {
+      currentRoute,
+      label: queueLabel,
+      queue: createQueueFromSongList(visibleSongs, uri),
+    });
+  const playSong = useCallback((uri: string) => playSongRef.current(uri), []);
+
   return (
     <TabScreen>
       <ListCard
@@ -454,34 +513,22 @@ export default function SongsTab() {
                 index < visibleSongs.length - 1 && !isCurrent && !nextIsCurrent;
 
               return (
-                <Fragment>
-                  <SongRow
-                    title={songTitle}
-                    subtitle={subtitle}
-                    artworkUri={release?.artworkUri ?? null}
-                    durationSeconds={song.duration}
-                    lastPlayedAt={lastPlayedAt}
-                    highlighted={isCurrent}
-                    focused={highlightedUri === song.uri}
-                    iconColor={colors.onSurfaceVariant}
-                    rippleColor={rippleColor}
-                    onPress={() =>
-                      void playTrack(song.uri, {
-                        currentRoute,
-                        label: queueLabel,
-                        queue: createQueueFromSongList(visibleSongs, song.uri),
-                      })
-                    }
-                    onLongPress={() => setActionSong(song)}
-                    onLayout={index === 0 ? onRowLayout : undefined}
-                  />
-                  {showSeparator ? (
-                    <RowSeparator
-                      dividerColor={dividerColor}
-                      insetStart={ROW_SEPARATOR_INSET}
-                    />
-                  ) : null}
-                </Fragment>
+                <SongListItem
+                  song={song}
+                  title={songTitle}
+                  subtitle={subtitle}
+                  artworkUri={release?.artworkUri ?? null}
+                  lastPlayedAt={lastPlayedAt}
+                  highlighted={isCurrent}
+                  focused={highlightedUri === song.uri}
+                  showSeparator={showSeparator}
+                  iconColor={colors.onSurfaceVariant}
+                  rippleColor={rippleColor}
+                  dividerColor={dividerColor}
+                  onPlay={playSong}
+                  onOpenActions={setActionSong}
+                  onLayout={index === 0 ? onRowLayout : undefined}
+                />
               );
             }}
           />

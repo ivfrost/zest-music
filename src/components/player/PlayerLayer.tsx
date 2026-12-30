@@ -8,7 +8,7 @@ import { useFavorites } from '@/hooks/useFavorites';
 import { useFavoriteSync } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
-import { useLibraryDatabase } from '@/hooks/usePlaylists';
+import { useLibraryDatabase, usePlaylists } from '@/hooks/usePlaylists';
 import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import {
@@ -45,6 +45,27 @@ type PlayerLayerProps = {
   onAddToPlaylist: (songId: string) => void;
   onSnackbar: (text: string) => void;
 };
+
+/** Shows the playing song where its queue started, or in Songs. */
+function useLocateCurrentSong() {
+  const { currentUri, queueRoute } = useAudio();
+  const playlists = usePlaylists();
+
+  return useCallback(() => {
+    if (!currentUri) return;
+    requestLocateSong(currentUri);
+    const id = /^\/playlists\/([^/]+)$/.exec(queueRoute)?.[1];
+    if (id && playlists.some(playlist => playlist.id === id)) {
+      router.navigate(
+        { pathname: '/playlists/[id]', params: { id } },
+        { withAnchor: true },
+      );
+      return;
+    }
+    setAlbumFilter(null);
+    router.navigate('/songs');
+  }, [currentUri, queueRoute, playlists]);
+}
 
 /**
  * Owns the mini and full player. It is a child of the tabs layout so playback
@@ -430,12 +451,7 @@ export function PlayerLayer({
     },
     [closePlayer],
   );
-  const locateCurrentSong = useCallback(() => {
-    if (!currentUri) return;
-    setAlbumFilter(null);
-    requestLocateSong(currentUri);
-    router.navigate('/songs');
-  }, [currentUri]);
+  const locateCurrentSong = useLocateCurrentSong();
   // Docked card above the tab bar, with the same insets and radius it always
   // had. The progress line is the only addition.
   const miniPlayerBottom = insets.bottom + TAB_BAR_HEIGHT + MINI_PLAYER_GAP;
@@ -701,12 +717,7 @@ export function MiniPlayerAccessory() {
     hasTrack &&
     queueIndex >= 0 &&
     (queueIndex < queueUris.length - 1 || repeatMode === 'all');
-  const locateCurrentSong = () => {
-    if (!currentUri) return;
-    setAlbumFilter(null);
-    requestLocateSong(currentUri);
-    router.navigate('/songs');
-  };
+  const locateCurrentSong = useLocateCurrentSong();
 
   return (
     <MiniPlayer

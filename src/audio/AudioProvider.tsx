@@ -102,6 +102,8 @@ interface AudioReactContextValue {
   pausedUris: readonly string[];
   queueIndex: number;
   queueLabel: string;
+  /** Route of the screen that started the queue. */
+  queueRoute: string;
   isSimilarQueue: boolean;
   similarSeedUri: string | null;
   playQueueTrackAt: (index: number) => Promise<void>;
@@ -1094,6 +1096,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
       queueUris,
       queueIndex,
       queueLabel,
+      queueRoute: playbackQueue.current?.currentRoute ?? '',
       isSimilarQueue,
       similarSeedUri,
       pausedUris,
