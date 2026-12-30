@@ -17,6 +17,9 @@ const FIRST_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 15 * 60_000;
 export const OFFER_AT_FAVORITES = 3;
 const RECOMMENDATION_COUNT = 100;
+/** Floors for what the user can trigger by hand, to spare their servers. */
+export const SYNC_COOLDOWN_MS = 60 * 1000;
+const FORCED_REFRESH_MIN_AGE_MS = 10 * 60 * 1000;
 const RECOMMENDATION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 export type TokenStore = {
@@ -73,6 +76,7 @@ export function createListenBrainzSync(deps: SyncDeps) {
   let abort = new AbortController();
   let flushing: Promise<void> | null = null;
   let again = false;
+  let nextSyncAt = 0;
   let timedOut = false;
   let retryMs = FIRST_RETRY_MS;
   let cancelRetry: (() => void) | null = null;
@@ -390,6 +394,7 @@ export function createListenBrainzSync(deps: SyncDeps) {
     },
 
     async disconnect(): Promise<void> {
+      nextSyncAt = 0;
       halt();
       store.setMeta('username', null);
       store.setMeta('paused', null);
@@ -428,7 +433,10 @@ export function createListenBrainzSync(deps: SyncDeps) {
     ): Promise<'updated' | 'skipped' | 'failed'> {
       if (!canSend()) return 'skipped';
       const fetchedAt = Number(store.getMeta('recommendationsFetchedAt'));
-      if (!force && deps.now() - fetchedAt < RECOMMENDATION_MAX_AGE_MS) {
+      const minAge = force
+        ? FORCED_REFRESH_MIN_AGE_MS
+        : RECOMMENDATION_MAX_AGE_MS;
+      if (deps.now() - fetchedAt < minAge) {
         return 'skipped';
       }
       const signal = abort.signal;
@@ -436,7 +444,8 @@ export function createListenBrainzSync(deps: SyncDeps) {
       if (!token || signal.aborted) return 'skipped';
       try {
         const items = await fetchRecommendations(signal, token);
-        store.replaceRecommendations(items);
+        // An empty answer is often an outage on their side: keep what we have.
+        if (items.length > 0) store.replaceRecommendations(items);
         store.setMeta('recommendationsFetchedAt', String(deps.now()));
         return 'updated';
       } catch (error) {
@@ -457,7 +466,10 @@ export function createListenBrainzSync(deps: SyncDeps) {
      * existing history and Favorites, so this asks nothing.
      */
     syncNow(favorites: readonly TrackInfo[]): Promise<void> {
-      if (store.getMeta('username') === null) return Promise.resolve();
+      if (store.getMeta('username') === null || deps.now() < nextSyncAt) {
+        return Promise.resolve();
+      }
+      nextSyncAt = deps.now() + SYNC_COOLDOWN_MS;
       store.queueHistory();
       for (const track of favorites.filter(isSubmittable)) {
         store.putFeedback(track, 1);
@@ -465,6 +477,9 @@ export function createListenBrainzSync(deps: SyncDeps) {
       emit();
       return flush();
     },
+
+    /** How long until a manual sync does anything again. */
+    syncWaitMs: (): number => Math.max(0, nextSyncAt - deps.now()),
 
     favoritesToUpload(tracks: readonly TrackInfo[]): TrackInfo[] {
       return tracks.filter(

@@ -136,6 +136,13 @@ export default function ListenBrainzScreen() {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cooling, setCooling] = useState(() => (engine?.syncWaitMs() ?? 0) > 0);
+  useEffect(() => {
+    if (!cooling) return;
+    const wait = engine?.syncWaitMs() ?? 0;
+    const timer = setTimeout(() => setCooling(false), wait);
+    return () => clearTimeout(timer);
+  }, [cooling, engine]);
 
   const connected = Boolean(status?.connected) && !status?.authError;
 
@@ -160,7 +167,9 @@ export default function ListenBrainzScreen() {
 
   /** Sends new items and anything from before that was never sent. */
   const sync = async () => {
-    await engine?.syncNow(favoritesToUpload());
+    const sent = engine?.syncNow(favoritesToUpload());
+    setCooling(true);
+    await sent;
     await updateRecommendations(true);
   };
 
@@ -229,7 +238,7 @@ export default function ListenBrainzScreen() {
                       web: 'refresh',
                     }}
                     busy={status?.sending}
-                    disabled={status?.sending || status?.paused}
+                    disabled={status?.sending || status?.paused || cooling}
                     onPress={() => void sync()}
                   />
                 </View>

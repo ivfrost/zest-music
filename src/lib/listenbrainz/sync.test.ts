@@ -190,6 +190,30 @@ describe('sync now', () => {
   });
 });
 
+describe('manual limits', () => {
+  it('ignores a second sync within a minute', async () => {
+    const t = setup();
+    await t.connect();
+    await t.sync.syncNow([]);
+    expect(t.sync.syncWaitMs()).toBeGreaterThan(0);
+    t.play('a');
+    await t.sync.syncNow([]);
+    expect(t.requests).toEqual([]);
+    t.advance(61 * 1000);
+    await t.sync.syncNow([]);
+    expect(t.requests).toHaveLength(1);
+  });
+
+  it('refetches recommendations by hand only after ten minutes', async () => {
+    const t = setup(() => ({ status: 204 }));
+    await t.connect();
+    await t.sync.refreshRecommendations(true);
+    expect(await t.sync.refreshRecommendations(true)).toBe('skipped');
+    t.advance(11 * 60 * 1000);
+    expect(await t.sync.refreshRecommendations(true)).toBe('updated');
+  });
+});
+
 describe('listens', () => {
   it('uploads only completed plays from history, once', async () => {
     const t = setup();
@@ -466,6 +490,17 @@ describe('recommendations', () => {
     await t.connect();
     expect(await t.sync.refreshRecommendations(true)).toBe('updated');
     expect(t.store.recommendations()).toEqual([]);
+  });
+
+  it('keeps the cached list when a later answer is empty', async () => {
+    let down = false;
+    const t = setup(url => (down ? { status: 204 } : reply(url)));
+    await t.connect();
+    await t.sync.refreshRecommendations(true);
+    down = true;
+    t.advance(11 * 60 * 1000);
+    await t.sync.refreshRecommendations(true);
+    expect(t.store.recommendations()).toHaveLength(1);
   });
 });
 
