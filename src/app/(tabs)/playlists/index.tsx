@@ -289,8 +289,11 @@ export default function PlaylistTab() {
                     setPinnedHeight(event.nativeEvent.layout.height)
                   }
                 >
-                  <View className="h-8 justify-center px-4">
-                    <Text className="text-label-medium font-medium text-on-surface-variant">
+                  <View className="px-4 pb-1 pt-1">
+                    <Text
+                      accessibilityRole="header"
+                      className="text-title-small font-semibold text-primary"
+                    >
                       Pinned
                     </Text>
                   </View>
@@ -303,8 +306,11 @@ export default function PlaylistTab() {
                       )}
                     </Fragment>
                   ))}
-                  <View className="h-8 justify-center px-4">
-                    <Text className="text-label-medium font-medium text-on-surface-variant">
+                  <View className="px-4 pb-1 pt-4">
+                    <Text
+                      accessibilityRole="header"
+                      className="text-title-small font-semibold text-primary"
+                    >
                       Your playlists
                     </Text>
                   </View>

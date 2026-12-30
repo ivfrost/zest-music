@@ -61,7 +61,10 @@ function folderInfo(uri: string) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View>
-      <Text className="mb-2 px-1 text-body-medium font-medium text-on-surface-variant">
+      <Text
+        accessibilityRole="header"
+        className="mb-2 px-1 text-title-small font-semibold text-primary"
+      >
         {title}
       </Text>
       {children}
