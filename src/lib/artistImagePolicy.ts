@@ -36,3 +36,21 @@ export function migrateArtistImagesPrivacy(preferences: AppPreferences): {
     changed: true,
   };
 }
+
+/** Side of the square picture on the artist page, in dp. */
+export const ARTIST_HERO_SIZE = 160;
+
+/** Wikimedia only serves its standard thumbnail widths. */
+const COMMONS_HERO_WIDTHS = [250, 330, 500, 960] as const;
+const DEEZER_HERO_WIDTHS = [250, 500, 1000] as const;
+
+/** The smallest download of each source that stays sharp on this screen. */
+export function heroImageWidths(pixelRatio: number) {
+  const pixels = Math.round(ARTIST_HERO_SIZE * pixelRatio);
+  const cover = (widths: readonly number[]) =>
+    widths.find(width => width >= pixels) ?? widths[widths.length - 1]!;
+  return {
+    commons: cover(COMMONS_HERO_WIDTHS),
+    deezer: cover(DEEZER_HERO_WIDTHS),
+  };
+}

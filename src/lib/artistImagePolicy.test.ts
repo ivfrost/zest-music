@@ -1,5 +1,6 @@
 import {
   artistImageSource,
+  heroImageWidths,
   migrateArtistImagesPrivacy,
 } from '@/lib/artistImagePolicy';
 import { AppPreferencesSchema } from '@/types/preferences';
@@ -56,5 +57,23 @@ describe('artist image privacy defaults', () => {
         artistImageDeezerFallback: true,
       }),
     ).toBe('off');
+  });
+});
+
+describe('heroImageWidths', () => {
+  it.each([
+    [1.5, 250],
+    [2, 330],
+    [2.625, 500],
+    [3, 500],
+    [3.5, 960],
+    [4, 960],
+  ])('covers a %sx screen with a %ipx Commons image', (ratio, commons) => {
+    expect(heroImageWidths(ratio).commons).toBe(commons);
+  });
+
+  it('asks Deezer for a size that covers the screen', () => {
+    expect(heroImageWidths(2).deezer).toBe(500);
+    expect(heroImageWidths(3.5).deezer).toBe(1000);
   });
 });

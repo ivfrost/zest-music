@@ -13,6 +13,7 @@ import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter } from '@/lib/albumFilter';
+import { ARTIST_HERO_SIZE } from '@/lib/artistImagePolicy';
 import { artistImageUrl } from '@/lib/artistImages';
 import { artistSongs as songsForArtist } from '@/lib/artistSongs';
 import { nameCollator } from '@/lib/collator';
@@ -34,7 +35,6 @@ import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
-const ARTIST_HERO_SIZE = 160;
 const ALBUM_ICON = {
   ios: 'square.stack',
   android: 'album',

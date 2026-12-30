@@ -1,10 +1,11 @@
-import { artistImageSource } from '@/lib/artistImagePolicy';
+import { artistImageSource, heroImageWidths } from '@/lib/artistImagePolicy';
 import { USER_AGENT } from '@/lib/http';
 import { getPreferences, subscribeToPreferences } from '@/lib/preferences';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import type { Artist } from '@/types/artists';
 import type { ArtistImageSource } from '@/types/preferences';
 import { Directory, File, Paths } from 'expo-file-system';
+import { PixelRatio } from 'react-native';
 
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const MUSICBRAINZ_API = 'https://musicbrainz.org/ws/2';
@@ -98,7 +99,7 @@ const IMAGE_WIDTHS: Record<
   { commons: number; deezer: number }
 > = {
   thumb: { commons: 256, deezer: 250 },
-  hero: { commons: 1280, deezer: 1000 },
+  hero: heroImageWidths(PixelRatio.get()),
 };
 
 function errorText(error: unknown): string {

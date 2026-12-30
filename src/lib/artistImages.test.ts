@@ -19,6 +19,8 @@ vi.mock('@/lib/storage', () => ({
   },
 }));
 
+vi.mock('react-native', () => ({ PixelRatio: { get: () => 2 } }));
+
 vi.mock('expo-file-system', () => ({
   Directory: class {
     exists = true;
