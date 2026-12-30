@@ -8,6 +8,7 @@ export type NativeAudioTags = {
   artists: string[];
   albumArtists: string[];
   trackNumber: number;
+  discNumber: number;
   durationSeconds: number;
   releaseType: string[];
   releaseYear: number;

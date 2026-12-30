@@ -19,6 +19,7 @@ import {
 } from 'react-native-audio-api';
 import { maintainAudioCache } from './audioCache';
 import { audioEngine } from './audioEngine';
+import { emitListeningEvent } from './listeningEvents';
 import {
   clearPlaybackSession,
   loadPlaybackPosition,
@@ -477,6 +478,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
   );
 
   const handleStreamingError = useCallback(() => {
+    emitListeningEvent('error');
     reportPlaybackError(
       null,
       'Playback stopped because the file could not be read.',
@@ -485,6 +487,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
 
   const handleTrackEnded = useCallback(() => {
     if (!audioEngine.handleEnded()) return;
+    emitListeningEvent('naturalEnd');
 
     const activeQueue = playbackQueue.current;
     if (!activeQueue) return;
@@ -638,6 +641,9 @@ export function AudioProvider({ children }: PropsWithChildren) {
           return;
         }
 
+        if (currentUriRef.current && currentUriRef.current !== firstUri) {
+          emitListeningEvent('userTrackChange');
+        }
         audioEngine.stop();
         await audioEngine.load(firstUri);
         prefetchUpcoming();
@@ -655,6 +661,11 @@ export function AudioProvider({ children }: PropsWithChildren) {
       const activeQueue = playbackQueue.current;
       const uri = activeQueue?.order[index];
       if (!activeQueue || !uri) return;
+
+      const playingUri = audioEngine.getSnapshot().currentUri;
+      if (playingUri && playingUri !== uri) {
+        emitListeningEvent('userTrackChange');
+      }
 
       const repeatMode =
         activeQueue.repeatMode === 'one' ? 'off' : activeQueue.repeatMode;
@@ -865,6 +876,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
   const stopAndClearQueue = useCallback(() => {
     prefetchGeneration.current += 1;
     lastSavedPosition.current = { uri: null, seconds: 0, at: 0 };
+    emitListeningEvent('stop');
     audioEngine.stop();
     commitQueue(null);
   }, [commitQueue]);

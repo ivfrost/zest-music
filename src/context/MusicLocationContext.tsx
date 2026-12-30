@@ -9,6 +9,7 @@ import {
   readLibrary,
   readReferencedArtworkUris,
 } from '@/db/library';
+import { archiveFavoritesForSongs } from '@/db/relink';
 import {
   loadLibrarySnapshot,
   saveLibrarySnapshot,
@@ -96,6 +97,7 @@ type MusicLocationsContextValue = {
   removeLocation: (location: MusicLocation) => Promise<MusicLocation[]>;
   removeMissingSong: (uri: string) => Promise<void>;
   refresh: () => Promise<MusicLocation[]>;
+  reloadLibrary: () => Promise<void>;
   releaseById: Map<string, ReleaseSummary>;
   artistNameById: Map<string, string>;
 };
@@ -385,6 +387,12 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
               uri => uri.startsWith(prefix) && !seen.has(uri),
             );
             retainNowPlaying(song => missing.includes(song.uri));
+            if (missing.length > 0) {
+              await archiveFavoritesForSongs(
+                db,
+                songsRef.current.filter(song => missing.includes(song.uri)),
+              );
+            }
 
             for (let i = 0; i < missing.length; i += PURGE_BATCH_SIZE) {
               if (isCancelled()) return [];
@@ -631,10 +639,12 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
           if (uris) {
             for (let i = 0; i < uris.length; i += PURGE_BATCH_SIZE) {
               if (isCancelled()) return [];
-              const removed = await deleteSongsByUris(
+              const batchUris = uris.slice(i, i + PURGE_BATCH_SIZE);
+              await archiveFavoritesForSongs(
                 db,
-                uris.slice(i, i + PURGE_BATCH_SIZE),
+                songsRef.current.filter(song => batchUris.includes(song.uri)),
               );
+              const removed = await deleteSongsByUris(db, batchUris);
               const lastTitle = removed[removed.length - 1];
               if (lastTitle) reportSong(lastTitle);
               await purgeOrphanedRows(db);
@@ -645,11 +655,16 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
             const prefix = locationUri.endsWith('/')
               ? locationUri
               : `${locationUri}/`;
+            await archiveFavoritesForSongs(
+              db,
+              songsRef.current.filter(song => song.uri.startsWith(prefix)),
+            );
             await deleteSongsByUriPrefix(db, prefix);
             await purgeOrphanedRows(db);
             flusher.request();
           }
         } else {
+          await archiveFavoritesForSongs(db, songsRef.current);
           while (!isCancelled()) {
             const removed = await deleteSongsBatch(db, PURGE_BATCH_SIZE);
             if (removed.length === 0) break;
@@ -711,6 +726,10 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
     },
     [purgeSongs],
   );
+
+  const reloadLibrary = useCallback(async () => {
+    await loadLibraryFromDatabase('manual-reload');
+  }, [loadLibraryFromDatabase]);
 
   const removeMissingSong = useCallback(
     async (uri: string) => {
@@ -774,6 +793,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       removeLocation,
       removeMissingSong,
       refresh,
+      reloadLibrary,
       releaseById,
       artistNameById,
     }),
@@ -792,6 +812,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       removeLocation,
       removeMissingSong,
       refresh,
+      reloadLibrary,
       releaseById,
       artistNameById,
     ],

@@ -1,9 +1,22 @@
 import {
   type LibraryDatabase,
+  addSongToPlaylist,
   findOrCreateArtists,
   findOrCreateRelease,
+  getFavoritesPlaylistId,
 } from '@/db/library';
+import {
+  deleteFavoriteArchiveEntry,
+  readFavoriteArchiveEntries,
+} from '@/db/privateDb';
 import * as schema from '@/db/schema';
+import {
+  buildTrackIdentity,
+  findUniqueArchiveMatch,
+  normalizeDiscNumber,
+  normalizeTrackNumber,
+  type TrackIdentity,
+} from '@/lib/trackIdentity';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 import { File } from 'expo-file-system';
@@ -27,6 +40,7 @@ type AudioTags = {
   albumArtists: string[];
   artists: string[];
   trackNumber: number | null;
+  discNumber: number | null;
   duration: number | null;
   releaseTypes: string[];
   releaseYear: number | null;
@@ -60,6 +74,7 @@ async function readTags(file: LibraryAudioFile): Promise<AudioTags> {
       albumArtists: native.albumArtists,
       artists: native.artists,
       trackNumber: native.trackNumber || null,
+      discNumber: native.discNumber || null,
       duration:
         native.durationSeconds > 0 ? Math.round(native.durationSeconds) : null,
       releaseTypes: native.releaseType,
@@ -116,6 +131,7 @@ async function readTagsWithMusicMetadata(
     albumArtists: tagValues(tags.albumartists ?? tags.albumartist),
     artists: tagValues(tags.artists ?? tags.artist),
     trackNumber: tags.track?.no ?? null,
+    discNumber: tags.disk?.no ?? null,
     duration:
       typeof rawDuration === 'number' && Number.isFinite(rawDuration)
         ? Math.round(rawDuration)
@@ -190,6 +206,17 @@ async function writeAudioFile(
   const musicBrainzRecordingId = tags.musicBrainzRecordingId;
   const musicBrainzTrackId = tags.musicBrainzTrackId;
   const trackNumber = tags.trackNumber;
+  const discNumber = tags.discNumber;
+  const albumTitle = tags.album || 'Unknown Album';
+  const identity = buildTrackIdentity({
+    uri: file.uri,
+    artists: names,
+    title,
+    album: albumTitle,
+    durationSeconds: tags.duration,
+    trackNumber,
+    discNumber,
+  });
   // A song row belongs to one file. The same recording can exist on several
   // releases (album, compilation, duplicate copies), so matching by recording
   // id moved the first album's row to whichever copy was scanned last.
@@ -207,6 +234,8 @@ async function writeAudioFile(
     lastModified: file.lastModified,
     duration: tags.duration,
     trackNumber,
+    discNumber,
+    identityKey: identity.baseKey,
     releaseId,
     musicBrainzRecordingId,
     musicBrainzTrackId,
@@ -222,6 +251,7 @@ async function writeAudioFile(
 
   const id = randomUUID();
   await db.insert(schema.songs).values({ id, ...songValues });
+  await restoreFavoriteForNewSong(db, id, identity);
   if (__DEV__)
     console.info('[MusicLibrary] Created song', {
       id,
@@ -231,6 +261,49 @@ async function writeAudioFile(
       musicBrainzTrackId,
     });
   return title;
+}
+
+/**
+ * Restores a Favorites membership archived when the song's folder was removed.
+ * Only a unique match restores; never queues ListenBrainz feedback or listens.
+ */
+async function restoreFavoriteForNewSong(
+  db: LibraryDatabase,
+  songId: string,
+  identity: TrackIdentity,
+): Promise<void> {
+  const archiveEntries = readFavoriteArchiveEntries();
+  if (archiveEntries.length === 0) return;
+
+  const activeRows = await db
+    .select({
+      uri: schema.songs.uri,
+      duration: schema.songs.duration,
+      trackNumber: schema.songs.trackNumber,
+      discNumber: schema.songs.discNumber,
+      identityKey: schema.songs.identityKey,
+    })
+    .from(schema.songs)
+    .where(eq(schema.songs.identityKey, identity.baseKey));
+  const activeCandidates: TrackIdentity[] = activeRows.map(row => ({
+    uri: row.uri,
+    baseKey: row.identityKey ?? '',
+    durationSeconds: row.duration,
+    trackNumber: normalizeTrackNumber(row.trackNumber),
+    discNumber: normalizeDiscNumber(row.discNumber),
+  }));
+
+  const match = findUniqueArchiveMatch(
+    archiveEntries,
+    identity,
+    activeCandidates,
+  );
+  if (!match) return;
+
+  const favoritesId = await getFavoritesPlaylistId(db);
+  if (!favoritesId) return;
+  await addSongToPlaylist(db, songId, favoritesId);
+  deleteFavoriteArchiveEntry(match.id);
 }
 
 const TAG_READ_CONCURRENCY = 4;

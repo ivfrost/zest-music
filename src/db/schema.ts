@@ -28,9 +28,14 @@ export const songs = sqliteTable('songs', {
   size: integer('size_bytes').notNull(),
   lastModified: integer('last_modified'),
   duration: integer('duration'),
+  // Legacy playback-start counters. Discarded once the private DB is available
+  // so listening history is never included in device backups.
   playCount: integer('play_count').notNull().default(0),
   lastPlayedAt: integer('last_played_at'),
   trackNumber: integer('track_number'),
+  discNumber: integer('disc_number'),
+  // Normalized metadata key used to relink stats and Favorites after removal.
+  identityKey: text('identity_key'),
   musicBrainzRecordingId: text('musicbrainz_recording_id'),
   musicBrainzTrackId: text('musicbrainz_track_id'),
   releaseId: text('release_id')

@@ -1,8 +1,23 @@
+import { emitListeningEvent } from '@/audio/listeningEvents';
+import { CenteredDialog } from '@/components/CenteredDialog';
+import { PressableScale } from '@/components/PressableScale';
+import {
+  clearListeningHistory,
+  isPrivateStorageAvailable,
+} from '@/db/privateDb';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import { PRIVACY_SERVICE_NOTICES } from '@/lib/privacyNotices';
-import { type ReactNode } from 'react';
+import useMusicLocations from '@/hooks/useMusicLocation';
+import { resetSessionPlayStats } from '@/lib/playStats';
+import {
+  LISTENING_DATA_PRIVACY_TEXT,
+  PRIVACY_SERVICE_NOTICES,
+} from '@/lib/privacyNotices';
+import * as Linking from 'expo-linking';
+import { type ReactNode, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+const LISTENBRAINZ_DELETE_URL = 'https://listenbrainz.org/settings/';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -16,7 +31,23 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default function PrivacyScreen() {
-  const { vars: themeVars } = useMaterialTheme();
+  const { vars: themeVars, rippleColor } = useMaterialTheme();
+  const { reloadLibrary } = useMusicLocations();
+  const [confirmVisible, setConfirmVisible] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  const storageAvailable = isPrivateStorageAvailable();
+
+  const clearHistory = () => {
+    if (!storageAvailable) return;
+    clearListeningHistory();
+    resetSessionPlayStats();
+    emitListeningEvent('historyCleared');
+    setConfirmVisible(false);
+    setCleared(true);
+    void reloadLibrary().catch(error =>
+      console.warn('[Listening] Could not reload library after clear', error),
+    );
+  };
 
   return (
     <View style={[themeVars, { flex: 1 }]} className="bg-background">
@@ -25,13 +56,13 @@ export default function PrivacyScreen() {
           <View className="gap-6">
             <View className="rounded-md3-xl bg-surface-container p-4">
               <Text className="text-body-large text-on-surface">
-                Zest Music works offline with no account. There are no
-                analytics, ads, tracking, or crash reporting.
+                Zest Music works offline with no account. No analytics, ads,
+                tracking or crash reporting.
               </Text>
               <Text className="mt-2 text-body-medium text-on-surface-variant">
-                Nothing is sent from your device unless you turn on a network
-                feature. Every network request exposes your IP address to the
-                service it contacts.
+                Nothing is sent unless you turn on a network feature. Any
+                network request shares your IP address with the service
+                contacted.
               </Text>
             </View>
 
@@ -59,18 +90,86 @@ export default function PrivacyScreen() {
               </View>
             </Section>
 
-            <Section title="Stored on this device">
+            <Section title="Listening data">
               <View className="rounded-md3-xl bg-surface-container p-4">
                 <Text className="text-body-medium text-on-surface-variant">
-                  Your library index, playlists and Favorites stay on this
-                  device. No listening data is sent anywhere. You can turn
-                  artist image lookups on or off in Settings.
+                  {LISTENING_DATA_PRIVACY_TEXT}
                 </Text>
               </View>
+
+              {storageAvailable ? (
+                <View className="mt-3 overflow-hidden rounded-md3-full">
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear listening history"
+                    onPress={() => setConfirmVisible(true)}
+                    android_ripple={{ color: rippleColor, borderless: true }}
+                    className="min-h-12 w-full items-center justify-center rounded-md3-full bg-error-container px-5"
+                  >
+                    <Text className="text-label-large font-medium text-on-error-container">
+                      Clear listening history
+                    </Text>
+                  </PressableScale>
+                </View>
+              ) : null}
+              {cleared ? (
+                <Text className="mt-2 px-1 text-body-medium text-on-surface-variant">
+                  Listening history cleared.
+                </Text>
+              ) : null}
             </Section>
           </View>
         </ScrollView>
       </SafeAreaView>
+
+      <CenteredDialog
+        visible={confirmVisible}
+        title="Clear listening history?"
+        onClose={() => setConfirmVisible(false)}
+      >
+        <View className="px-6 pb-6">
+          <Text className="text-body-medium text-on-surface-variant">
+            This permanently erases your play history, play and skip counts,
+            last-played dates and unsent listens. Favorites and playlists are
+            kept. Anything already on ListenBrainz stays there.
+          </Text>
+          <PressableScale
+            accessibilityRole="link"
+            accessibilityLabel="Delete data on ListenBrainz"
+            onPress={() => void Linking.openURL(LISTENBRAINZ_DELETE_URL)}
+            android_ripple={{ color: rippleColor, borderless: true }}
+            className="mt-2 min-h-12 items-center justify-center self-start rounded-md3-full px-2"
+          >
+            <Text className="text-label-large font-semibold text-primary">
+              Delete data on ListenBrainz
+            </Text>
+          </PressableScale>
+          <View className="mt-3 flex-row justify-end gap-2">
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              onPress={() => setConfirmVisible(false)}
+              android_ripple={{ color: rippleColor, borderless: true }}
+              className="min-h-12 items-center justify-center rounded-md3-full px-4"
+            >
+              <Text className="text-label-large font-semibold text-primary">
+                Cancel
+              </Text>
+            </PressableScale>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Clear history"
+              onPress={clearHistory}
+              android_ripple={{ color: rippleColor }}
+              className="min-h-12 items-center justify-center overflow-hidden rounded-md3-full bg-error px-5"
+            >
+              <Text className="text-label-large font-semibold text-on-error">
+                Clear history
+              </Text>
+            </PressableScale>
+          </View>
+        </View>
+      </CenteredDialog>
     </View>
   );
 }

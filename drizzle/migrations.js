@@ -12,6 +12,7 @@ import m0008 from './20261229174047_neat_thunderbolts/migration.sql';
 import m0009 from './20261229175451_lively_prism/migration.sql';
 import m0010 from './20261229205800_add_playlist_cover_song/migration.sql';
 import m0011 from './20261229203109_add_playlist_pinned/migration.sql';
+import m0012 from './20261230004636_add_listening_identity/migration.sql';
 
 export default {
   migrations: {
@@ -27,5 +28,6 @@ export default {
     '20261229175451_lively_prism': m0009,
     '20261229205800_add_playlist_cover_song': m0010,
     '20261229203109_add_playlist_pinned': m0011,
+    '20261230004636_add_listening_identity': m0012,
   },
 };

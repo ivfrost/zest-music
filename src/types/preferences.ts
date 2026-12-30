@@ -17,6 +17,8 @@ export const AppPreferencesSchema = z.object({
   artistImagesPrivacyMigrated: z.boolean().default(false),
   // Separate opt-in: sends artist names to Deezer.
   artistImageDeezerFallback: z.boolean().default(false),
+  // Off: archive Favorites of removed folders and restore them on re-add.
+  forgetFavoritesOnRemoval: z.boolean().default(false),
   currentPlayingTapBehavior: TapBehaviorSchema.default('none'),
   externalSearchTarget: ExternalSearchTargetSchema.default('youtube'),
   showLastPlayedTime: z.boolean().default(true),

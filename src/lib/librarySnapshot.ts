@@ -19,12 +19,29 @@ function isLibrarySnapshot(value: unknown): value is LibrarySnapshot {
   );
 }
 
+/**
+ * Snapshots live in backed-up app storage, so they must never carry listening
+ * history. Stats are reloaded from the private database.
+ */
+function stripListeningStats(snapshot: LibrarySnapshot): LibrarySnapshot {
+  return {
+    ...snapshot,
+    songs: snapshot.songs.map(song => ({
+      ...song,
+      playCount: 0,
+      skipCount: 0,
+      lastPlayedAt: null,
+      identityKey: song.identityKey ?? '',
+    })),
+  };
+}
+
 export async function loadLibrarySnapshot(): Promise<LibrarySnapshot | null> {
   try {
     const json = await storage.getItem(STORAGE_KEYS.librarySnapshot);
     if (!json) return null;
     const value: unknown = JSON.parse(json);
-    return isLibrarySnapshot(value) ? value : null;
+    return isLibrarySnapshot(value) ? stripListeningStats(value) : null;
   } catch {
     return null;
   }
@@ -36,9 +53,15 @@ export async function saveLibrarySnapshot(
   try {
     await storage.setItem(
       STORAGE_KEYS.librarySnapshot,
-      JSON.stringify(snapshot),
+      JSON.stringify(stripListeningStats(snapshot)),
     );
   } catch (error) {
     console.warn('Could not save library snapshot:', error);
   }
+}
+
+/** Rewrites an old snapshot once so backups stop carrying legacy play counts. */
+export async function sanitizeStoredLibrarySnapshot(): Promise<void> {
+  const snapshot = await loadLibrarySnapshot();
+  if (snapshot) await saveLibrarySnapshot(snapshot);
 }

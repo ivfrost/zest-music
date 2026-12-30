@@ -153,9 +153,12 @@ export default function SettingsScreen() {
   };
 
   const confirmRemoveLocation = (location: MusicLocation, name: string) => {
+    const favoritesNote = preferences.forgetFavoritesOnRemoval
+      ? 'Favorites for its songs will be forgotten.'
+      : 'Favorites for its songs are remembered and restored if you add the folder again.';
     Alert.alert(
       'Remove folder from library?',
-      `"${name}" will no longer be scanned and its songs will be removed from the app. The files stay on your device.`,
+      `"${name}" will no longer be scanned and its songs will be removed from the app. The files stay on your device. ${favoritesNote}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -258,8 +261,7 @@ export default function SettingsScreen() {
                       Show artist images
                     </Text>
                     <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      Off by default. Portraits from Wikimedia Commons; sends
-                      artist names to Wikidata, MusicBrainz and Wikimedia.
+                      Off by default. Looks up portraits online.
                     </Text>
                   </View>
                   <Switch
@@ -295,8 +297,7 @@ export default function SettingsScreen() {
                       Deezer fallback
                     </Text>
                     <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      Separate opt-in. Sends artist names to Deezer when no
-                      Wikimedia portrait is found.
+                      Separate opt-in. Sends artist names to Deezer.
                     </Text>
                   </View>
                   <Switch
@@ -496,6 +497,41 @@ export default function SettingsScreen() {
               ) : null}
             </Section>
 
+            <Section title="Removed songs">
+              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+                <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                  <View className="flex-1">
+                    <Text className="text-body-large text-on-surface">
+                      Forget favorites of removed songs
+                    </Text>
+                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                      Off: favorites return if you add the songs again. On: they
+                      are forgotten.
+                    </Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel="Forget favorites of removed songs"
+                    value={preferences.forgetFavoritesOnRemoval}
+                    onValueChange={value =>
+                      void updatePreferences({
+                        forgetFavoritesOnRemoval: value,
+                      })
+                    }
+                    trackColor={{
+                      false: colors.outlineVariant,
+                      true: colors.primary,
+                    }}
+                    thumbColor={
+                      preferences.forgetFavoritesOnRemoval
+                        ? colors.onPrimary
+                        : colors.outline
+                    }
+                    ios_backgroundColor={colors.outlineVariant}
+                  />
+                </View>
+              </View>
+            </Section>
+
             <Section title="Privacy">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">
                 <Pressable
@@ -538,6 +574,10 @@ export default function SettingsScreen() {
         paragraphs={ARTIST_IMAGE_CONSENT_PARAGRAPHS}
         confirmLabel="Turn on"
         onClose={() => setConsentDialog(null)}
+        onDetails={() => {
+          setConsentDialog(null);
+          router.push('/(settings)/privacy');
+        }}
         onConfirm={() => {
           setConsentDialog(null);
           void updatePreferences({
@@ -548,10 +588,14 @@ export default function SettingsScreen() {
       />
       <ConsentDialog
         visible={consentDialog === 'deezer'}
-        title="Turn on Deezer fallback?"
+        title="Turn on Deezer?"
         paragraphs={DEEZER_CONSENT_PARAGRAPHS}
         confirmLabel="Turn on Deezer"
         onClose={() => setConsentDialog(null)}
+        onDetails={() => {
+          setConsentDialog(null);
+          router.push('/(settings)/privacy');
+        }}
         onConfirm={() => {
           setConsentDialog(null);
           void updatePreferences({

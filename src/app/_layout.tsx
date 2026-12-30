@@ -1,5 +1,6 @@
 import { AudioProvider } from '@/audio/AudioProvider';
-import { PlayStatsSync } from '@/audio/PlayStatsSync';
+import { ListeningBootstrap } from '@/audio/ListeningBootstrap';
+import { ListeningSync } from '@/audio/ListeningSync';
 import { PlaybackNotificationSync } from '@/audio/PlaybackNotificationSync';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
@@ -108,27 +109,29 @@ export default function RootLayout() {
             useSuspense
           >
             {__DEV__ && <DrizzleStudioBridge />}
-            <PlayStatsSync />
-            <MusicLocationsProvider>
-              <PlaybackNotificationSync />
-              <StatusBar style="auto" />
-              {/* Keeps the Material palette available to every route. */}
-              <View style={[themeVars, { flex: 1 }]}>
-                <Stack
-                  id={'root'}
-                  screenOptions={{ contentStyle: { backgroundColor } }}
-                >
-                  <Stack.Screen
-                    name="(tabs)"
-                    options={{ headerShown: false }}
-                  />
-                  <Stack.Screen
-                    name="(settings)"
-                    options={{ headerShown: false }}
-                  />
-                </Stack>
-              </View>
-            </MusicLocationsProvider>
+            <ListeningBootstrap>
+              <MusicLocationsProvider>
+                <ListeningSync />
+                <PlaybackNotificationSync />
+                <StatusBar style="auto" />
+                {/* Keeps the Material palette available to every route. */}
+                <View style={[themeVars, { flex: 1 }]}>
+                  <Stack
+                    id={'root'}
+                    screenOptions={{ contentStyle: { backgroundColor } }}
+                  >
+                    <Stack.Screen
+                      name="(tabs)"
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="(settings)"
+                      options={{ headerShown: false }}
+                    />
+                  </Stack>
+                </View>
+              </MusicLocationsProvider>
+            </ListeningBootstrap>
           </SQLiteProvider>
         </AudioProvider>
       </Suspense>

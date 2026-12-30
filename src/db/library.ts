@@ -1,10 +1,25 @@
+import { getAllSongStats } from '@/db/privateDb';
 import * as schema from '@/db/schema';
 import { nameCollator } from '@/lib/collator';
 import { artistMatchKey } from '@/lib/musicMetadata';
+import {
+  normalizeDiscNumber,
+  normalizeTrackNumber,
+  trackBaseKey,
+} from '@/lib/trackIdentity';
 import type { Artist } from '@/types/artists';
 import type { ReleaseSummary, ReleaseType } from '@/types/releases';
 import type { Song } from '@/types/songs';
-import { and, eq, inArray, like, notInArray, sql } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  inArray,
+  isNull,
+  like,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { drizzle } from 'drizzle-orm/expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 
@@ -632,6 +647,8 @@ export async function readLibrary(
         playCount: schema.songs.playCount,
         lastPlayedAt: schema.songs.lastPlayedAt,
         trackNumber: schema.songs.trackNumber,
+        discNumber: schema.songs.discNumber,
+        identityKey: schema.songs.identityKey,
         releaseId: schema.songs.releaseId,
         lastModified: schema.songs.lastModified,
         musicBrainzRecordingId: schema.songs.musicBrainzRecordingId,
@@ -661,6 +678,7 @@ export async function readLibrary(
         title: schema.releases.title,
         artworkUri: schema.releases.artworkUri,
         releaseYear: schema.releases.releaseYear,
+        musicBrainzId: schema.releases.musicBrainzId,
       })
       .from(schema.releases),
   ]);
@@ -675,9 +693,12 @@ export async function readLibrary(
         uri: row.uri,
         size: row.size,
         duration: row.duration,
-        playCount: row.playCount,
-        lastPlayedAt: row.lastPlayedAt,
+        playCount: 0,
+        skipCount: 0,
+        lastPlayedAt: null,
         trackNumber: row.trackNumber,
+        discNumber: row.discNumber,
+        identityKey: row.identityKey ?? '',
         releaseId: row.releaseId,
         lastModified: row.lastModified,
         musicBrainzRecordingId: row.musicBrainzRecordingId,
@@ -708,7 +729,38 @@ export async function readLibrary(
     }
   }
 
+  const releaseTitleById = new Map(
+    releaseRows.map(release => [release.id, release.title]),
+  );
+  let statsByKey = new Map<
+    string,
+    ReturnType<typeof getAllSongStats> extends Map<string, infer V> ? V : never
+  >();
+  try {
+    statsByKey = getAllSongStats();
+  } catch (error) {
+    console.warn('[MusicLibrary] Could not read listening stats', error);
+  }
+
   const songs = [...songsById.values()];
+  for (const song of songs) {
+    if (!song.identityKey) {
+      song.identityKey = trackBaseKey({
+        artists: song.artistIds
+          .map(artistId => artistsById.get(artistId)?.name ?? '')
+          .filter(Boolean),
+        title: song.title,
+        album: releaseTitleById.get(song.releaseId) ?? null,
+        trackNumber: normalizeTrackNumber(song.trackNumber),
+        discNumber: normalizeDiscNumber(song.discNumber),
+      });
+    }
+    const stats = statsByKey.get(song.identityKey);
+    song.playCount = stats?.playCount ?? 0;
+    song.skipCount = stats?.skipCount ?? 0;
+    song.lastPlayedAt = stats?.lastPlayedAt ?? null;
+  }
+
   const artists = [...artistsById.values()].sort((a, b) =>
     nameCollator.compare(a.name, b.name),
   );
@@ -721,6 +773,94 @@ export async function readLibrary(
     });
 
   return { songs, artists, releases: releaseRows };
+}
+
+/** Fills identity keys for rows indexed before the column existed. */
+export async function backfillSongIdentityKeys(
+  db: LibraryDatabase,
+): Promise<void> {
+  const [songRows, links, releaseRows] = await Promise.all([
+    db
+      .select({
+        id: schema.songs.id,
+        title: schema.songs.title,
+        releaseId: schema.songs.releaseId,
+        trackNumber: schema.songs.trackNumber,
+        discNumber: schema.songs.discNumber,
+      })
+      .from(schema.songs)
+      .where(isNull(schema.songs.identityKey)),
+    db
+      .select({
+        releaseId: schema.releaseArtists.releaseId,
+        name: schema.artists.name,
+      })
+      .from(schema.releaseArtists)
+      .innerJoin(
+        schema.artists,
+        eq(schema.releaseArtists.artistId, schema.artists.id),
+      ),
+    db
+      .select({ id: schema.releases.id, title: schema.releases.title })
+      .from(schema.releases),
+  ]);
+  if (songRows.length === 0) return;
+
+  const artistNamesByRelease = new Map<string, string[]>();
+  for (const link of links) {
+    const names = artistNamesByRelease.get(link.releaseId) ?? [];
+    names.push(link.name);
+    artistNamesByRelease.set(link.releaseId, names);
+  }
+  const releaseTitleById = new Map(
+    releaseRows.map(release => [release.id, release.title]),
+  );
+
+  for (const song of songRows) {
+    const identityKey = trackBaseKey({
+      artists: artistNamesByRelease.get(song.releaseId) ?? ['Unknown Artist'],
+      title: song.title,
+      album: releaseTitleById.get(song.releaseId) ?? null,
+      trackNumber: normalizeTrackNumber(song.trackNumber),
+      discNumber: normalizeDiscNumber(song.discNumber),
+    });
+    await db
+      .update(schema.songs)
+      .set({ identityKey })
+      .where(eq(schema.songs.id, song.id));
+  }
+}
+
+/**
+ * Legacy playback-start counters are not recovered. Clear them once the
+ * private store is available so backups do not retain listening history.
+ */
+export async function clearLegacyListeningStats(
+  db: LibraryDatabase,
+): Promise<void> {
+  await backfillSongIdentityKeys(db);
+  await db
+    .update(schema.songs)
+    .set({ playCount: 0, lastPlayedAt: null })
+    .where(
+      or(
+        sql`${schema.songs.playCount} != 0`,
+        sql`${schema.songs.lastPlayedAt} IS NOT NULL`,
+      ),
+    );
+}
+
+export async function getFavoritesPlaylistId(
+  db: LibraryDatabase,
+): Promise<string | null> {
+  const row = (
+    await db
+      .select({ id: schema.playlists.id })
+      .from(schema.playlists)
+      .where(eq(schema.playlists.isFavorites, 1))
+      .limit(1)
+  )[0];
+  return row?.id ?? null;
 }
 
 /** Size and modification time of every indexed file, keyed by URI. */

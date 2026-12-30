@@ -86,6 +86,9 @@ class AudioTagsResult : Record {
     var trackNumber = 0
 
     @Field
+    var discNumber = 0
+
+    @Field
     var durationSeconds = 0.0
 
     @Field
@@ -175,6 +178,7 @@ class AudioTagsModule : Module() {
                         artists = all(tag, FieldKey.ARTIST)
                         albumArtists = all(tag, FieldKey.ALBUM_ARTIST)
                         trackNumber = trackNumber(tag)
+                        discNumber = discNumber(tag)
                         durationSeconds = header?.preciseTrackLength ?: 0.0
                         releaseType = allMatching(tag, RELEASE_TYPE_KEYS)
                         releaseYear = releaseYear(tag)
@@ -235,6 +239,11 @@ class AudioTagsModule : Module() {
 
     private fun trackNumber(tag: Tag?): Int {
         val raw = first(tag, FieldKey.TRACK) ?: return 0
+        return raw.substringBefore('/').trim().toIntOrNull() ?: 0
+    }
+
+    private fun discNumber(tag: Tag?): Int {
+        val raw = first(tag, FieldKey.DISC_NO) ?: return 0
         return raw.substringBefore('/').trim().toIntOrNull() ?: 0
     }
 

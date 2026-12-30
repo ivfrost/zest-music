@@ -1,6 +1,7 @@
 import {
   ARTIST_IMAGE_CONSENT_PARAGRAPHS,
   DEEZER_CONSENT_PARAGRAPHS,
+  LISTENING_DATA_PRIVACY_TEXT,
   PRIVACY_SERVICE_NOTICES,
 } from '@/lib/privacyNotices';
 import { describe, expect, it } from 'vitest';
@@ -11,6 +12,8 @@ describe('privacy notices', () => {
       'artist-images',
       'deezer',
       'external-search',
+      'listenbrainz',
+      'find-it',
     ]);
     for (const notice of PRIVACY_SERVICE_NOTICES) {
       expect(notice.trigger.length).toBeGreaterThan(0);
@@ -19,12 +22,30 @@ describe('privacy notices', () => {
     }
   });
 
-  it('states that artist images and Deezer are off by default and opt-in', () => {
-    expect(PRIVACY_SERVICE_NOTICES[0].trigger).toMatch(/Off by default/);
-    expect(PRIVACY_SERVICE_NOTICES[1].trigger).toMatch(/Off by default/);
-    expect(ARTIST_IMAGE_CONSENT_PARAGRAPHS.join(' ')).toMatch(
-      /Deezer is a separate opt-in/,
+  it('keeps consent dialogs short and free of endpoints or IP wording', () => {
+    const consentText = [
+      ...ARTIST_IMAGE_CONSENT_PARAGRAPHS,
+      ...DEEZER_CONSENT_PARAGRAPHS,
+    ].join(' ');
+    expect(consentText).not.toMatch(/http/i);
+    expect(consentText).not.toMatch(/IP address/i);
+    expect(ARTIST_IMAGE_CONSENT_PARAGRAPHS.join(' ')).toBe(
+      'Zest Music will send artist names from your library to online services to fetch portraits.',
     );
-    expect(DEEZER_CONSENT_PARAGRAPHS.join(' ')).toMatch(/IP address/);
+    expect(ARTIST_IMAGE_CONSENT_PARAGRAPHS.length).toBeLessThanOrEqual(2);
+    expect(DEEZER_CONSENT_PARAGRAPHS.length).toBeLessThanOrEqual(2);
+  });
+
+  it('covers ListenBrainz and Find it in the privacy screen data', () => {
+    expect(PRIVACY_SERVICE_NOTICES[3].sent).toMatch(/artist and title lookups/);
+    expect(PRIVACY_SERVICE_NOTICES[4].title).toBe('Find it');
+    expect(PRIVACY_SERVICE_NOTICES[4].service).toMatch(/MusicBrainz/);
+    expect(PRIVACY_SERVICE_NOTICES[4].service).toMatch(/Bandcamp/);
+  });
+
+  it('states that listening data is local and excluded from backups', () => {
+    expect(LISTENING_DATA_PRIVACY_TEXT).toBe(
+      "Stored only on this device and not included in device backups, so it won't move to a new phone.",
+    );
   });
 });

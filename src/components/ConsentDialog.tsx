@@ -11,9 +11,10 @@ type ConsentDialogProps = {
   cancelLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
+  onDetails?: () => void;
 };
 
-/** Non-blocking explanation with an explicit opt-in action. Never pre-enabled. */
+/** Short explanation with an explicit opt-in action. Never pre-enabled. */
 export function ConsentDialog({
   visible,
   title,
@@ -22,6 +23,7 @@ export function ConsentDialog({
   cancelLabel = 'Not now',
   onConfirm,
   onClose,
+  onDetails,
 }: ConsentDialogProps) {
   const { rippleColor } = useMaterialTheme();
 
@@ -43,7 +45,21 @@ export function ConsentDialog({
           ))}
         </ScrollView>
 
-        <View className="mt-5 flex-row justify-end gap-2 px-6">
+        {onDetails ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Details"
+            onPress={onDetails}
+            android_ripple={{ color: rippleColor, borderless: true }}
+            className="mt-2 min-h-12 items-center justify-center self-start rounded-md3-full px-6"
+          >
+            <Text className="text-label-large font-semibold text-primary">
+              Details
+            </Text>
+          </PressableScale>
+        ) : null}
+
+        <View className="mt-3 flex-row justify-end gap-2 px-6">
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel={cancelLabel}

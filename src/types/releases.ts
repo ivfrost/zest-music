@@ -15,4 +15,5 @@ export type ReleaseSummary = {
   title: string;
   artworkUri: string | null;
   releaseYear: number | null;
+  musicBrainzId?: string | null;
 };

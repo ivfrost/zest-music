@@ -1,29 +1,61 @@
-import { audioEngine } from '@/audio/audioEngine';
 import { useCallback, useSyncExternalStore } from 'react';
 
 export type PlayStats = {
-  /** Last play this session, keyed by song URI. */
+  /** Last actual start this session, keyed by song URI. */
   lastPlayedAt: Record<string, number>;
-  /** Plays this session, added to the persisted `playCount`. */
+  /** Completed plays this session, added to the persisted `playCount`. */
   increments: Record<string, number>;
+  /** Explicit user-change skips this session, added to `skipCount`. */
+  skips: Record<string, number>;
 };
 
-let snapshot: PlayStats = { lastPlayedAt: {}, increments: {} };
+const emptyStats = (): PlayStats => ({
+  lastPlayedAt: {},
+  increments: {},
+  skips: {},
+});
+
+let snapshot: PlayStats = emptyStats();
 const listeners = new Set<() => void>();
 
-// Fast Refresh re-runs this module, so drop the previous listener first.
-const engine = globalThis as { __playStatsDispose?: () => void };
-engine.__playStatsDispose?.();
-engine.__playStatsDispose = audioEngine.onTrackPlayed(uri => {
+function emit() {
+  for (const listener of listeners) listener();
+}
+
+export function noteSessionPlayStarted(uri: string, at: number): void {
   snapshot = {
-    lastPlayedAt: { ...snapshot.lastPlayedAt, [uri]: Date.now() },
+    ...snapshot,
+    lastPlayedAt: { ...snapshot.lastPlayedAt, [uri]: at },
+  };
+  emit();
+}
+
+export function noteSessionPlayCompleted(uri: string): void {
+  snapshot = {
+    ...snapshot,
     increments: {
       ...snapshot.increments,
       [uri]: (snapshot.increments[uri] ?? 0) + 1,
     },
   };
-  for (const listener of listeners) listener();
-});
+  emit();
+}
+
+export function noteSessionSkip(uri: string): void {
+  snapshot = {
+    ...snapshot,
+    skips: {
+      ...snapshot.skips,
+      [uri]: (snapshot.skips[uri] ?? 0) + 1,
+    },
+  };
+  emit();
+}
+
+export function resetSessionPlayStats(): void {
+  snapshot = emptyStats();
+  emit();
+}
 
 function getPlayStats(): PlayStats {
   return snapshot;

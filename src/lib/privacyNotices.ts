@@ -1,13 +1,9 @@
 export const ARTIST_IMAGE_CONSENT_PARAGRAPHS = [
-  'When on, Zest Music looks up portraits for artists in your library. It sends artist names (and MusicBrainz artist IDs when your files have them) to MusicBrainz and Wikidata, then requests an image file from Wikimedia Commons.',
-  'These services see your IP address. Lookups only run for artists shown on screen and are cached on this device.',
-  'Turning this off stops queued lookups. Already downloaded portraits stay on this device and remain visible without any request.',
-  'Deezer is a separate opt-in and is not enabled by this switch.',
+  'Zest Music will send artist names from your library to online services to fetch portraits.',
 ] as const;
 
 export const DEEZER_CONSENT_PARAGRAPHS = [
-  'Deezer fallback sends artist names to api.deezer.com when no portrait was found on Wikimedia, and loads images from Deezer image servers.',
-  'Deezer sees your IP address. This is separate from artist images and can be turned off independently.',
+  'Zest Music will send artist names to Deezer when Wikimedia has no portrait.',
 ] as const;
 
 export type PrivacyServiceNotice = {
@@ -18,29 +14,47 @@ export type PrivacyServiceNotice = {
   sent: string;
 };
 
+export const LISTENING_DATA_PRIVACY_TEXT =
+  "Stored only on this device and not included in device backups, so it won't move to a new phone.";
+
 export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
   {
     id: 'artist-images',
     title: 'Artist images',
     trigger:
-      'Off by default. Only after you turn it on and for artists shown on screen that are not cached.',
+      'Off by default. On, only for artists on screen that are not cached.',
     service:
-      'MusicBrainz (musicbrainz.org), Wikidata (wikidata.org), Wikimedia Commons (commons.wikimedia.org)',
-    sent: 'Artist name; MusicBrainz artist ID if your file tags include one; Wikidata entity ID; Wikimedia image file name. Image files are downloaded from Wikimedia Commons. Each service sees your IP address.',
+      'MusicBrainz (musicbrainz.org/ws/2), Wikidata (wikidata.org/w/api.php), Wikimedia Commons (commons.wikimedia.org/wiki/Special:FilePath)',
+    sent: 'Artist name; MusicBrainz artist ID when tagged; Wikidata entity ID; Wikimedia image file name. These services see your IP address.',
   },
   {
     id: 'deezer',
     title: 'Deezer fallback',
     trigger:
-      'Off by default and separate from artist images. Only after you turn it on, for artists without a Wikimedia portrait.',
+      'Off by default, separate from artist images. On, only when Wikimedia has no portrait.',
     service: 'Deezer (api.deezer.com and Deezer image servers)',
-    sent: 'Artist name for lookup; image downloads from Deezer. Deezer sees your IP address.',
+    sent: 'Artist name; image downloads. Deezer sees your IP address.',
   },
   {
     id: 'external-search',
-    title: 'External search (YouTube, NewPipe, browser)',
+    title: 'External search',
     trigger: 'Only when you choose to open a search.',
     service: 'The app or browser you choose',
-    sent: 'The search text is handed to that app or browser. Zest Music makes no request itself. The other app sees the query and your IP address.',
+    sent: 'Search text is passed to that app. Zest Music makes no request itself. That app sees the query and your IP address.',
+  },
+  {
+    id: 'listenbrainz',
+    title: 'ListenBrainz',
+    trigger: 'Off by default. On only after you connect an account.',
+    service: 'ListenBrainz (api.listenbrainz.org)',
+    sent: 'Completed listens, favorite changes, artist and title lookups, your username to read recommendations and listen history, and track IDs to fetch their details. ListenBrainz sees your IP address.',
+  },
+  {
+    id: 'find-it',
+    title: 'Find it',
+    trigger: 'Only when you tap Find it.',
+    service:
+      'MusicBrainz (musicbrainz.org/ws/2) and Bandcamp (searched in your browser)',
+    sent: 'The release and artist queried for purchase or Bandcamp links. These services see your IP address.',
   },
 ];
