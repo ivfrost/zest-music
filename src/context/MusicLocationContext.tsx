@@ -14,7 +14,11 @@ import {
   loadLibrarySnapshot,
   saveLibrarySnapshot,
 } from '@/lib/librarySnapshot';
-import { type LibraryAudioFile, indexAudioFiles } from '@/lib/musicIndexer';
+import {
+  CURRENT_METADATA_REVISION,
+  type LibraryAudioFile,
+  indexAudioFiles,
+} from '@/lib/musicIndexer';
 import {
   addMusicLocation,
   loadMusicLocations,
@@ -269,8 +273,12 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       const changed = (file: LibraryAudioFile) => {
         if (needsReleaseYearBackfill) return true;
         const entry = indexed.get(file.uri);
+        if (!entry) return true;
+        if ((entry.metadataRevision ?? 0) < CURRENT_METADATA_REVISION) {
+          return true;
+        }
         return (
-          entry?.size !== file.size ||
+          entry.size !== file.size ||
           (entry.lastModified !== null &&
             entry.lastModified !== file.lastModified)
         );
@@ -288,6 +296,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
           indexed.set(file.uri, {
             size: file.size,
             lastModified: file.lastModified,
+            metadataRevision: CURRENT_METADATA_REVISION,
           });
         }
         didChange = true;
@@ -479,6 +488,10 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
         ]);
         if (cancelled) return;
         const needsReleaseYearBackfill = releaseYearBackfill !== '1';
+        const indexedAtBoot = await readIndexedFiles(db);
+        const needsMetadataReindex = [...indexedAtBoot.values()].some(
+          entry => (entry.metadataRevision ?? 0) < CURRENT_METADATA_REVISION,
+        );
 
         const known = new Set(loaded.map(location => location.uri));
         lastScannedAt.current = new Map(
@@ -489,6 +502,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
         const stale = loaded.filter(
           location =>
             needsReleaseYearBackfill ||
+            needsMetadataReindex ||
             now - (lastScannedAt.current.get(location.uri) ?? 0) >=
               RESCAN_WINDOW_MS,
         );

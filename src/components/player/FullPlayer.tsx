@@ -85,6 +85,7 @@ type FullPlayerProps = {
   previousCover: { artworkUri: string | null; trackKey: string } | null;
   nextCover: { artworkUri: string | null; trackKey: string } | null;
   queueLabel: string;
+  queueHeading?: string;
   trackKey: string | null;
   artworkSize: number;
   isPlaying: boolean;
@@ -105,6 +106,7 @@ type FullPlayerProps = {
   onAddToPlaylist?: () => void;
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
+  onPlaySimilar?: () => void;
   onOpenArtist: (artistId: string) => void;
   onOpenAlbum: (releaseId: string) => void;
   queueTracks: QueueTrack[];
@@ -629,6 +631,7 @@ export function FullPlayer({
   previousCover,
   nextCover,
   queueLabel,
+  queueHeading,
   trackKey,
   artworkSize,
   isPlaying,
@@ -649,6 +652,7 @@ export function FullPlayer({
   onAddToPlaylist,
   isFavorite = false,
   onToggleFavorite,
+  onPlaySimilar,
   onOpenArtist,
   onOpenAlbum,
   queueTracks,
@@ -1178,13 +1182,28 @@ export function FullPlayer({
 
         <View className="mt-8 w-full">
           <View className="flex-row items-center gap-2">
-            <View className="flex-1">
+            <View className="min-w-0 flex-1">
               <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
                 {title}
               </MarqueeText>
             </View>
+            {onPlaySimilar ? (
+              <IconButton
+                icon={{
+                  ios: 'music.note.list',
+                  android: 'queue_music',
+                  web: 'queue_music',
+                }}
+                variant="standard"
+                tintColor={colors.onSurfaceVariant}
+                accessibilityLabel="Play similar songs"
+                accessibilityHint="Replaces the upcoming queue with similar songs"
+                onPress={onPlaySimilar}
+              />
+            ) : null}
             {onToggleFavorite ? (
               <IconButton
+                key={isFavorite ? 'favorite-filled' : 'favorite-outline'}
                 icon={{
                   ios: isFavorite ? 'star.fill' : 'star',
                   android: isFavorite ? 'star' : 'star_border',
@@ -1402,7 +1421,7 @@ export function FullPlayer({
                 className="mb-1.5 h-1 w-9 rounded-md3-full"
                 style={{ backgroundColor: colors.outlineVariant }}
               />
-              <View className="flex-row items-center justify-center gap-2">
+              <View className="flex-row items-center justify-center gap-2 px-4">
                 <SymbolView
                   name={
                     !isQueueOpen
@@ -1419,12 +1438,24 @@ export function FullPlayer({
                   }
                   tintColor={colors.onSurfaceVariant}
                 />
-                <Text className="text-label-large font-semibold text-on-surface">
-                  Up next
-                </Text>
-                <Text className="text-label-medium text-on-surface-variant">
-                  {queueTracks.length}
-                </Text>
+                {queueHeading ? (
+                  <Text
+                    numberOfLines={1}
+                    className="text-label-large font-semibold text-on-surface"
+                    style={{ flexShrink: 1, minWidth: 0 }}
+                  >
+                    {queueHeading}
+                  </Text>
+                ) : (
+                  <>
+                    <Text className="text-label-large font-semibold text-on-surface">
+                      Up next
+                    </Text>
+                    <Text className="text-label-medium text-on-surface-variant">
+                      {queueTracks.length}
+                    </Text>
+                  </>
+                )}
               </View>
             </Pressable>
           </View>
@@ -1432,6 +1463,8 @@ export function FullPlayer({
             <FlatList
               style={{ flex: 1 }}
               {...LIBRARY_LIST_PROPS}
+              removeClippedSubviews={false}
+              maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
               getItemLayout={fixedItemLayout(rowHeight)}
               data={queueTracks}
               keyExtractor={track => `${track.uri}-${track.queueIndex}`}

@@ -2,6 +2,7 @@ import { AudioProvider } from '@/audio/AudioProvider';
 import { ListeningBootstrap } from '@/audio/ListeningBootstrap';
 import { ListeningSync } from '@/audio/ListeningSync';
 import { PlaybackNotificationSync } from '@/audio/PlaybackNotificationSync';
+import { SimilarQueueSync } from '@/audio/SimilarQueueSync';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
@@ -112,6 +113,7 @@ export default function RootLayout() {
             <ListeningBootstrap>
               <MusicLocationsProvider>
                 <ListeningSync />
+                <SimilarQueueSync />
                 <PlaybackNotificationSync />
                 <StatusBar style="auto" />
                 {/* Keeps the Material palette available to every route. */}

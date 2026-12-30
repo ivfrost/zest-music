@@ -649,6 +649,8 @@ export async function readLibrary(
         trackNumber: schema.songs.trackNumber,
         discNumber: schema.songs.discNumber,
         identityKey: schema.songs.identityKey,
+        genres: schema.songs.genres,
+        metadataRevision: schema.songs.metadataRevision,
         releaseId: schema.songs.releaseId,
         lastModified: schema.songs.lastModified,
         musicBrainzRecordingId: schema.songs.musicBrainzRecordingId,
@@ -679,6 +681,7 @@ export async function readLibrary(
         artworkUri: schema.releases.artworkUri,
         releaseYear: schema.releases.releaseYear,
         musicBrainzId: schema.releases.musicBrainzId,
+        type: schema.releases.type,
       })
       .from(schema.releases),
   ]);
@@ -699,6 +702,8 @@ export async function readLibrary(
         trackNumber: row.trackNumber,
         discNumber: row.discNumber,
         identityKey: row.identityKey ?? '',
+        genres: row.genres,
+        metadataRevision: row.metadataRevision,
         releaseId: row.releaseId,
         lastModified: row.lastModified,
         musicBrainzRecordingId: row.musicBrainzRecordingId,
@@ -863,22 +868,34 @@ export async function getFavoritesPlaylistId(
   return row?.id ?? null;
 }
 
-/** Size and modification time of every indexed file, keyed by URI. */
-export async function readIndexedFiles(
-  db: LibraryDatabase,
-): Promise<Map<string, { size: number; lastModified: number | null }>> {
+/** Size, mtime and tag revision of every indexed file, keyed by URI. */
+export async function readIndexedFiles(db: LibraryDatabase): Promise<
+  Map<
+    string,
+    {
+      size: number;
+      lastModified: number | null;
+      metadataRevision: number | null;
+    }
+  >
+> {
   const rows = await db
     .select({
       uri: schema.songs.uri,
       size: schema.songs.size,
       lastModified: schema.songs.lastModified,
+      metadataRevision: schema.songs.metadataRevision,
     })
     .from(schema.songs);
 
   return new Map(
     rows.map(row => [
       row.uri,
-      { size: row.size, lastModified: row.lastModified },
+      {
+        size: row.size,
+        lastModified: row.lastModified,
+        metadataRevision: row.metadataRevision,
+      },
     ]),
   );
 }

@@ -9,13 +9,21 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { PressableScale } from './PressableScale';
 
 const SNACKBAR_DURATION_MS = 2500;
+const ACTION_SNACKBAR_DURATION_MS = 6000;
+
+export interface SnackbarAction {
+  label: string;
+  onPress: () => void;
+}
 
 /** Carries an id so repeating the same text still restarts the timer. */
 export interface SnackbarMessage {
   id: number;
   text: string;
+  action?: SnackbarAction;
 }
 
 type SnackbarProps = {
@@ -65,10 +73,10 @@ export function Snackbar({ message, onDismiss }: SnackbarProps) {
   useEffect(() => {
     if (!message) return;
 
-    const timer = setTimeout(
-      () => onDismissRef.current(),
-      SNACKBAR_DURATION_MS,
-    );
+    const duration = message.action
+      ? ACTION_SNACKBAR_DURATION_MS
+      : SNACKBAR_DURATION_MS;
+    const timer = setTimeout(() => onDismissRef.current(), duration);
     return () => clearTimeout(timer);
   }, [message]);
 
@@ -78,21 +86,41 @@ export function Snackbar({ message, onDismiss }: SnackbarProps) {
   }));
 
   if (!shown) return null;
+  const hasAction = Boolean(shown.action);
 
   return (
-    <View pointerEvents="none" style={styles.container}>
+    <View
+      pointerEvents={hasAction ? 'box-none' : 'none'}
+      style={styles.container}
+    >
       <Animated.View
+        pointerEvents={hasAction ? 'auto' : 'none'}
         accessibilityLiveRegion="polite"
         accessibilityRole="alert"
-        className="max-w-full rounded-md3-lg bg-inverse-surface px-5 py-3.5"
+        className="max-w-full flex-row items-center gap-3 rounded-md3-lg bg-inverse-surface py-3 pl-5 pr-3"
         style={[styles.card, animatedStyle]}
       >
         <Text
           numberOfLines={2}
-          className="text-body-medium text-inverse-on-surface"
+          className="flex-1 text-body-medium text-inverse-on-surface"
         >
           {shown.text}
         </Text>
+        {shown.action ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={shown.action.label}
+            onPress={() => {
+              shown.action?.onPress();
+              onDismissRef.current();
+            }}
+            className="min-h-12 items-center justify-center rounded-md3-full bg-primary px-5"
+          >
+            <Text className="text-label-large font-semibold text-on-primary">
+              {shown.action.label}
+            </Text>
+          </PressableScale>
+        ) : null}
       </Animated.View>
     </View>
   );

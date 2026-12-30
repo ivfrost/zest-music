@@ -1,7 +1,5 @@
-import * as Haptics from 'expo-haptics';
 import { getCurrentTrackInfo, getSongDisplayInfo } from '@/audio/trackHelpers';
 import { FullPlayer } from '@/components/player/FullPlayer';
-import { Image } from 'expo-image';
 import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
 import { addSongToPlaylist, removeSongFromPlaylist } from '@/db/library';
 import { useAudio } from '@/hooks/useAudio';
@@ -9,6 +7,7 @@ import { useFavorites } from '@/hooks/useFavorites';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { useLibraryDatabase } from '@/hooks/usePlaylists';
+import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import {
   MINI_PLAYER_GAP,
@@ -18,6 +17,8 @@ import {
 import { requestLocateSong } from '@/lib/locateSong';
 import { openSearch } from '@/lib/searchOverlay';
 import { radius } from '@/theme';
+import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -41,6 +42,7 @@ type PlayerLayerProps = {
   layoutHeight: number;
   onAddToPlaylist: (songId: string) => void;
   onSnackbar: (text: string) => void;
+  onUndoSnackbar: (text: string, undo: () => void) => void;
 };
 
 /**
@@ -52,6 +54,7 @@ export function PlayerLayer({
   layoutHeight,
   onAddToPlaylist,
   onSnackbar,
+  onUndoSnackbar,
 }: PlayerLayerProps) {
   const [isPlayerExpanded, setIsPlayerExpanded] = useState(false);
   const {
@@ -72,6 +75,7 @@ export function PlayerLayer({
     queueUris,
     queueIndex,
     queueLabel,
+    isSimilarQueue,
     playQueueTrackAt,
   } = useAudio();
   const {
@@ -85,6 +89,15 @@ export function PlayerLayer({
   const db = useLibraryDatabase();
   const { playlistId: favoritesPlaylistId, songIds: favoriteSongIds } =
     useFavorites();
+  const { playSimilar } = useSimilarQueue();
+  const playSimilarFromCurrent = useCallback(() => {
+    if (!currentUri) return;
+    void playSimilar(currentUri).then(result => {
+      if (result.kind === 'replaced') {
+        onUndoSnackbar('Playing similar songs', result.undo);
+      }
+    });
+  }, [currentUri, onUndoSnackbar, playSimilar]);
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -568,6 +581,7 @@ export function PlayerLayer({
           previousCover={previousCover}
           nextCover={nextCover}
           queueLabel={queueLabel}
+          queueHeading={isSimilarQueue ? queueLabel : undefined}
           trackKey={currentUri}
           artworkSize={Math.min(windowWidth - 64, layoutHeight * 0.44)}
           isPlaying={displayedIsPlaying}
@@ -588,6 +602,7 @@ export function PlayerLayer({
           }
           isFavorite={displayedIsFavorite}
           onToggleFavorite={toggleFavorite}
+          onPlaySimilar={currentUri ? playSimilarFromCurrent : undefined}
           onOpenArtist={openArtist}
           onOpenAlbum={openAlbum}
           queueTracks={queueTracks}

@@ -356,6 +356,84 @@ export function deleteFavoriteArchiveEntry(id: number): void {
   );
 }
 
+export const SIMILAR_OFFER_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Remembers songs offered by similar queues so repeat seeds vary. */
+export function recordSimilarOffers(
+  songIds: readonly string[],
+  offeredAt: number,
+): void {
+  if (!isPrivateStorageAvailable() || songIds.length === 0) return;
+  const db = getPrivateDatabase();
+  const unique = [...new Set(songIds)];
+  db.withTransactionSync(() => {
+    for (const songId of unique) {
+      db.runSync(
+        `INSERT INTO similar_queue_offers (song_id, offered_at)
+         VALUES (?, ?)`,
+        songId,
+        offeredAt,
+      );
+    }
+    db.runSync(
+      `DELETE FROM similar_queue_offers WHERE offered_at < ?`,
+      offeredAt - SIMILAR_OFFER_WINDOW_MS,
+    );
+  });
+}
+
+export type SimilarOfferInfo = {
+  count: number;
+  lastOfferedAt: number;
+};
+
+type SimilarOfferRow = {
+  song_id: string;
+  offer_count: number;
+  last_offered_at: number;
+};
+
+export function getRecentSimilarOffers(
+  offeredAfter: number,
+): Map<string, SimilarOfferInfo> {
+  if (!isPrivateStorageAvailable()) return new Map();
+  const rows = getPrivateDatabase().getAllSync<SimilarOfferRow>(
+    `SELECT song_id, COUNT(*) AS offer_count, MAX(offered_at) AS last_offered_at
+     FROM similar_queue_offers
+     WHERE offered_at >= ? AND song_id IS NOT NULL
+     GROUP BY song_id`,
+    offeredAfter,
+  );
+  return new Map(
+    rows.map(row => [
+      row.song_id,
+      { count: row.offer_count, lastOfferedAt: row.last_offered_at },
+    ]),
+  );
+}
+
+/** Most recent distinct played tracks, newest first, for queue exclusion. */
+export function getRecentPlayedSongs(
+  limit = 25,
+): { songId: string | null; identityKey: string }[] {
+  if (!isPrivateStorageAvailable()) return [];
+  const rows = getPrivateDatabase().getAllSync<{
+    song_id: string | null;
+    identity_key: string;
+  }>(
+    `SELECT song_id, identity_key, MAX(started_at) AS last_started
+     FROM play_log
+     GROUP BY COALESCE(song_id, identity_key)
+     ORDER BY last_started DESC
+     LIMIT ?`,
+    limit,
+  );
+  return rows.map(row => ({
+    songId: row.song_id,
+    identityKey: row.identity_key,
+  }));
+}
+
 /**
  * Wipes local listening history and counters. Favorites archive rows and
  * everything outside the private database (Favorites, playlists) stay.

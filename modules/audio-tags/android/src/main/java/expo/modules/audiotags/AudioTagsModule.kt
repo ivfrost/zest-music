@@ -89,6 +89,9 @@ class AudioTagsResult : Record {
     var discNumber = 0
 
     @Field
+    var genres: List<String> = emptyList()
+
+    @Field
     var durationSeconds = 0.0
 
     @Field
@@ -179,6 +182,7 @@ class AudioTagsModule : Module() {
                         albumArtists = all(tag, FieldKey.ALBUM_ARTIST)
                         trackNumber = trackNumber(tag)
                         discNumber = discNumber(tag)
+                        genres = all(tag, FieldKey.GENRE)
                         durationSeconds = header?.preciseTrackLength ?: 0.0
                         releaseType = allMatching(tag, RELEASE_TYPE_KEYS)
                         releaseYear = releaseYear(tag)

@@ -31,6 +31,7 @@ import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useFocusHighlight } from '@/hooks/useFocusHighlight';
+import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
@@ -68,7 +69,13 @@ const SORT_LABELS: Record<Sort, string> = {
 
 const SORT_OPTIONS = SORTS.map(option => SORT_LABELS[option]);
 
-const SONG_ACTIONS = ['Add to playlist', 'Enqueue', 'Play Next', 'Play Now'];
+const SONG_ACTIONS = [
+  'Add to playlist',
+  'Enqueue',
+  'Play Next',
+  'Play Now',
+  'Play similar songs',
+];
 
 export default function SongsTab() {
   const {
@@ -80,6 +87,7 @@ export default function SongsTab() {
   const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
     useAudioActions();
   const { currentUri } = useAudio();
+  const { playSimilar } = useSimilarQueue();
   const currentRoute = usePathname();
   const isFocused = useIsFocused();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
@@ -184,6 +192,23 @@ export default function SongsTab() {
       }
       case 'Play Now':
         queuePlayNow(song.uri, currentRoute);
+        break;
+      case 'Play similar songs':
+        void playSimilar(song.uri).then(result => {
+          if (result.kind === 'replaced') {
+            setSnackbar({
+              id: Date.now(),
+              text: 'Playing similar songs',
+              action: {
+                label: 'Undo',
+                onPress: () => {
+                  result.undo();
+                  setSnackbar(null);
+                },
+              },
+            });
+          }
+        });
         break;
     }
   };

@@ -36,6 +36,10 @@ export const songs = sqliteTable('songs', {
   discNumber: integer('disc_number'),
   // Normalized metadata key used to relink stats and Favorites after removal.
   identityKey: text('identity_key'),
+  // JSON array of normalized lowercase genres.
+  genres: text('genres'),
+  // Tag-reader schema revision; files below the current one are re-indexed.
+  metadataRevision: integer('metadata_revision'),
   musicBrainzRecordingId: text('musicbrainz_recording_id'),
   musicBrainzTrackId: text('musicbrainz_track_id'),
   releaseId: text('release_id')

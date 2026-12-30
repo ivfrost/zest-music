@@ -5,6 +5,7 @@ import {
   clearListeningHistory,
   isPrivateStorageAvailable,
 } from '@/db/privateDb';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { resetSessionPlayStats } from '@/lib/playStats';
@@ -33,6 +34,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export default function PrivacyScreen() {
   const { vars: themeVars, rippleColor } = useMaterialTheme();
   const { reloadLibrary } = useMusicLocations();
+  const { resetSimilarQueueState } = useAudioActions();
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [cleared, setCleared] = useState(false);
   const storageAvailable = isPrivateStorageAvailable();
@@ -41,6 +43,7 @@ export default function PrivacyScreen() {
     if (!storageAvailable) return;
     clearListeningHistory();
     resetSessionPlayStats();
+    resetSimilarQueueState();
     emitListeningEvent('historyCleared');
     setConfirmVisible(false);
     setCleared(true);

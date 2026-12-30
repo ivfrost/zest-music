@@ -16,6 +16,7 @@ import { SongRow } from '@/components/SongRow';
 import { useArtistImages } from '@/hooks/useArtistImages';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { type PlaylistSummary, usePlaylists } from '@/hooks/usePlaylists';
 import { usePreferences } from '@/hooks/usePreferences';
@@ -112,7 +113,12 @@ const OPEN_EXTERNAL_ICON = {
   web: 'open_in_new',
 } as const;
 
-const SONG_ACTIONS = ['Add to playlist', 'Enqueue', 'Play Next'];
+const SONG_ACTIONS = [
+  'Add to playlist',
+  'Enqueue',
+  'Play Next',
+  'Play similar songs',
+];
 
 type SearchOverlayProps = {
   initialScope: SearchScope;
@@ -140,6 +146,7 @@ export function SearchOverlay({
   );
   const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
   const { currentUri } = useAudio();
+  const { playSimilar } = useSimilarQueue();
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const currentRoute = usePathname();
@@ -318,6 +325,23 @@ export function SearchOverlay({
       case 'Play Next':
         queuePlayNext(song.uri, currentRoute);
         setSnackbar({ id: Date.now(), text: `${title} will play next` });
+        break;
+      case 'Play similar songs':
+        void playSimilar(song.uri).then(result => {
+          if (result.kind === 'replaced') {
+            setSnackbar({
+              id: Date.now(),
+              text: 'Playing similar songs',
+              action: {
+                label: 'Undo',
+                onPress: () => {
+                  result.undo();
+                  setSnackbar(null);
+                },
+              },
+            });
+          }
+        });
         break;
     }
   };

@@ -29,6 +29,8 @@ const song = {
   trackNumber: 1,
   discNumber: null,
   identityKey: 'artist\u0000song\u0000album\u00001',
+  genres: '["rock"]',
+  metadataRevision: 2,
   releaseId: '00000000-0000-4000-8000-000000000002',
   musicBrainzRecordingId: null,
   musicBrainzTrackId: null,

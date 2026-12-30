@@ -24,6 +24,7 @@ import { parseFromTokenizer } from 'music-metadata';
 import { fromBlob } from 'strtok3';
 import { readAudioTags as readNativeAudioTags } from '../../modules/audio-tags';
 import { AudioFileBlob } from './audioFileBlob';
+import { serializeGenres } from './genres';
 import {
   artworkReleaseKey,
   firstTagValue,
@@ -33,6 +34,9 @@ import {
 } from './musicMetadata';
 import { storeArtwork } from './musicScan';
 
+/** Bump to force a resumable re-read of all files with the current tag reader. */
+export const CURRENT_METADATA_REVISION = 2;
+
 /** Tag values the row builder needs, whichever parser produced them. */
 type AudioTags = {
   title: string | null;
@@ -41,6 +45,7 @@ type AudioTags = {
   artists: string[];
   trackNumber: number | null;
   discNumber: number | null;
+  genres: string[];
   duration: number | null;
   releaseTypes: string[];
   releaseYear: number | null;
@@ -67,7 +72,8 @@ export type LibraryAudioFile = {
 /** Runs the native reader first. Formats it does not cover use `music-metadata`. */
 async function readTags(file: LibraryAudioFile): Promise<AudioTags> {
   const native = await readNativeAudioTags(file.uri);
-  if (native) {
+  // Older dev clients may not report genres yet; use the JS parser until rebuilt.
+  if (native && Array.isArray(native.genres)) {
     return {
       title: native.title || null,
       album: native.album || null,
@@ -75,6 +81,7 @@ async function readTags(file: LibraryAudioFile): Promise<AudioTags> {
       artists: native.artists,
       trackNumber: native.trackNumber || null,
       discNumber: native.discNumber || null,
+      genres: native.genres,
       duration:
         native.durationSeconds > 0 ? Math.round(native.durationSeconds) : null,
       releaseTypes: native.releaseType,
@@ -132,6 +139,7 @@ async function readTagsWithMusicMetadata(
     artists: tagValues(tags.artists ?? tags.artist),
     trackNumber: tags.track?.no ?? null,
     discNumber: tags.disk?.no ?? null,
+    genres: tagValues(tags.genre),
     duration:
       typeof rawDuration === 'number' && Number.isFinite(rawDuration)
         ? Math.round(rawDuration)
@@ -236,6 +244,8 @@ async function writeAudioFile(
     trackNumber,
     discNumber,
     identityKey: identity.baseKey,
+    genres: serializeGenres(tags.genres),
+    metadataRevision: CURRENT_METADATA_REVISION,
     releaseId,
     musicBrainzRecordingId,
     musicBrainzTrackId,

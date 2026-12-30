@@ -15,6 +15,8 @@ export const PlaybackSessionSchema = z.object({
   currentIndex: z.number().int().nonnegative(),
   repeatMode: RepeatModeSchema,
   isShuffling: z.boolean(),
+  mode: z.enum(['normal', 'similar']).default('normal'),
+  similarSeedUri: z.string().nullable().default(null),
   savedAt: z.number(),
 });
 export type PlaybackSession = z.infer<typeof PlaybackSessionSchema>;

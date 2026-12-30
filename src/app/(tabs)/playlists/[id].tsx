@@ -23,6 +23,7 @@ import {
 } from '@/db/library';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import {
   useLibraryDatabase,
@@ -55,6 +56,7 @@ const SONG_ACTIONS = [
   'Enqueue',
   'Play Next',
   'Play Now',
+  'Play similar songs',
   'Use as playlist cover',
   'Remove from playlist',
 ];
@@ -68,6 +70,7 @@ export default function PlaylistDetailScreen() {
   const { currentUri } = useAudio();
   const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
     useAudioActions();
+  const { playSimilar } = useSimilarQueue();
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
   const songIds = usePlaylistSongIds(playlistId);
@@ -204,6 +207,23 @@ export default function PlaylistDetailScreen() {
       }
       case 'Play Now':
         queuePlayNow(song.uri, currentRoute);
+        break;
+      case 'Play similar songs':
+        void playSimilar(song.uri).then(result => {
+          if (result.kind === 'replaced') {
+            setSnackbar({
+              id: Date.now(),
+              text: 'Playing similar songs',
+              action: {
+                label: 'Undo',
+                onPress: () => {
+                  result.undo();
+                  setSnackbar(null);
+                },
+              },
+            });
+          }
+        });
         break;
       case 'Use as playlist cover':
         void useAsCover(song);

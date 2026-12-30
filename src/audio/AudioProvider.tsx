@@ -48,6 +48,8 @@ interface PlaybackQueueState extends PlaybackContext {
   order: string[];
   currentIndex: number;
   isShuffling: boolean;
+  mode: 'normal' | 'similar';
+  similarSeedUri: string | null;
 }
 
 export type PlaybackError = {
@@ -76,6 +78,8 @@ interface AudioReactContextValue {
   queueUris: readonly string[];
   queueIndex: number;
   queueLabel: string;
+  isSimilarQueue: boolean;
+  similarSeedUri: string | null;
   playQueueTrackAt: (index: number) => Promise<void>;
   isShuffling: boolean;
   repeatMode: RepeatMode;
@@ -118,6 +122,17 @@ export interface AudioActionsContextValue {
   queueEnqueue: (uri: string, currentRoute?: string) => void;
   queuePlayNext: (uri: string, currentRoute?: string) => void;
   queuePlayNow: (uri: string, currentRoute?: string) => void;
+  playSimilarQueue: (
+    seedUri: string,
+    upcomingUris: readonly string[],
+    label?: string,
+  ) => Promise<void>;
+  replaceUpcomingWithSimilar: (
+    upcomingUris: readonly string[],
+    label?: string,
+  ) => (() => void) | null;
+  appendSimilarUris: (uris: readonly string[]) => void;
+  resetSimilarQueueState: () => void;
 }
 
 /** Playback position, split out so its cadence does not re-render every consumer. */
@@ -277,6 +292,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
       currentIndex: next.currentIndex,
       repeatMode: next.repeatMode,
       isShuffling: next.isShuffling,
+      mode: next.mode,
+      similarSeedUri: next.similarSeedUri,
     });
   }, []);
 
@@ -328,6 +345,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
           repeatMode: session.repeatMode,
           isShuffling,
           hasRepeatedCurrentTrack: false,
+          mode: fallback ? 'normal' : session.mode,
+          similarSeedUri: fallback ? null : session.similarSeedUri,
         };
         setQueueVersion(version => version + 1);
         setIsShuffling(isShuffling);
@@ -617,6 +636,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
         order,
         currentIndex: 0,
         isShuffling: options?.shuffle === true,
+        mode: 'normal',
+        similarSeedUri: null,
       });
 
       try {
@@ -712,6 +733,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
           repeatMode: 'off',
           isShuffling: false,
           hasRepeatedCurrentTrack: false,
+          mode: 'normal',
+          similarSeedUri: null,
         });
         void audioEngine.load(uri).catch(error => {
           console.error('[Audio] Failed to play inserted track', {
@@ -873,6 +896,136 @@ export function AudioProvider({ children }: PropsWithChildren) {
     [insertIntoQueue, playQueueTrackAt],
   );
 
+  const playSimilarQueue = useCallback(
+    async (
+      seedUri: string,
+      upcomingUris: readonly string[],
+      label = 'Similar songs',
+    ) => {
+      const upcoming = [...new Set(upcomingUris)].filter(
+        uri => uri !== seedUri,
+      );
+      const queue = [seedUri, ...upcoming];
+      commitQueue({
+        currentRoute: '',
+        label,
+        queue,
+        order: [...queue],
+        currentIndex: 0,
+        repeatMode: 'off',
+        isShuffling: false,
+        hasRepeatedCurrentTrack: false,
+        mode: 'similar',
+        similarSeedUri: seedUri,
+      });
+      try {
+        if (currentUriRef.current === seedUri) {
+          // Seeded from the current track: do not restart it.
+          return;
+        }
+        if (currentUriRef.current && currentUriRef.current !== seedUri) {
+          emitListeningEvent('userTrackChange');
+        }
+        audioEngine.stop();
+        await audioEngine.load(seedUri);
+        prefetchUpcoming();
+      } catch (error) {
+        console.error('[Audio] Failed to start similar queue', {
+          seedUri,
+          error,
+        });
+        reportPlaybackError(seedUri, PLAYBACK_FAILED_MESSAGE);
+        commitQueue(null);
+      }
+    },
+    [commitQueue, prefetchUpcoming, reportPlaybackError],
+  );
+
+  const replaceUpcomingWithSimilar = useCallback(
+    (upcomingUris: readonly string[], label?: string): (() => void) | null => {
+      const activeQueue = playbackQueue.current;
+      if (!activeQueue) return null;
+      const currentUri = activeQueue.order[activeQueue.currentIndex];
+      if (!currentUri) return null;
+
+      const keptOrder = activeQueue.order.slice(
+        0,
+        activeQueue.currentIndex + 1,
+      );
+      const keptSet = new Set(keptOrder);
+      const cleaned = [...new Set(upcomingUris)].filter(
+        uri => !keptSet.has(uri),
+      );
+      const nextOrder = [...keptOrder, ...cleaned];
+      const nextLabel = label ?? activeQueue.label;
+      const changed =
+        activeQueue.order.length !== nextOrder.length ||
+        activeQueue.order.some((uri, index) => uri !== nextOrder[index]) ||
+        activeQueue.mode !== 'similar' ||
+        activeQueue.similarSeedUri !== currentUri ||
+        activeQueue.label !== nextLabel;
+      if (!changed) return null;
+
+      const previous = activeQueue;
+      commitQueue({
+        ...activeQueue,
+        label: nextLabel,
+        queue: nextOrder,
+        order: nextOrder,
+        currentIndex: activeQueue.currentIndex,
+        isShuffling: false,
+        hasRepeatedCurrentTrack: false,
+        mode: 'similar',
+        similarSeedUri: currentUri,
+      });
+      prefetchUpcoming();
+
+      let undone = false;
+      return () => {
+        if (undone) return;
+        const current = playbackQueue.current;
+        if (
+          !current ||
+          current.mode !== 'similar' ||
+          current.similarSeedUri !== currentUri
+        ) {
+          return;
+        }
+        undone = true;
+        commitQueue(previous);
+        prefetchUpcoming();
+      };
+    },
+    [commitQueue, prefetchUpcoming],
+  );
+
+  const appendSimilarUris = useCallback(
+    (uris: readonly string[]) => {
+      const activeQueue = playbackQueue.current;
+      if (!activeQueue) return;
+      const existing = new Set(activeQueue.order);
+      const additions = [...new Set(uris)].filter(uri => !existing.has(uri));
+      if (additions.length === 0) return;
+      commitQueue({
+        ...activeQueue,
+        queue: [...activeQueue.queue, ...additions],
+        order: [...activeQueue.order, ...additions],
+      });
+      prefetchUpcoming();
+    },
+    [commitQueue, prefetchUpcoming],
+  );
+
+  const resetSimilarQueueState = useCallback(() => {
+    const activeQueue = playbackQueue.current;
+    if (!activeQueue || activeQueue.mode !== 'similar') return;
+    commitQueue({
+      ...activeQueue,
+      mode: 'normal',
+      similarSeedUri: null,
+    });
+  }, [commitQueue]);
+
   const stopAndClearQueue = useCallback(() => {
     prefetchGeneration.current += 1;
     lastSavedPosition.current = { uri: null, seconds: 0, at: 0 };
@@ -884,6 +1037,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
   const queueUris = playbackQueue.current?.order ?? EMPTY_URIS;
   const queueIndex = playbackQueue.current?.currentIndex ?? -1;
   const queueLabel = playbackQueue.current?.label ?? '';
+  const isSimilarQueue = playbackQueue.current?.mode === 'similar';
+  const similarSeedUri = playbackQueue.current?.similarSeedUri ?? null;
 
   const contextValue = useMemo<AudioReactContextValue>(
     () => ({
@@ -900,6 +1055,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
       queueUris,
       queueIndex,
       queueLabel,
+      isSimilarQueue,
+      similarSeedUri,
       playQueueTrackAt,
       queueEnqueue,
       queuePlayNext,
@@ -926,6 +1083,8 @@ export function AudioProvider({ children }: PropsWithChildren) {
       queueUris,
       queueIndex,
       queueLabel,
+      isSimilarQueue,
+      similarSeedUri,
       playQueueTrackAt,
       queueEnqueue,
       queuePlayNext,
@@ -957,6 +1116,10 @@ export function AudioProvider({ children }: PropsWithChildren) {
       queueEnqueue,
       queuePlayNext,
       queuePlayNow,
+      playSimilarQueue,
+      replaceUpcomingWithSimilar,
+      appendSimilarUris,
+      resetSimilarQueueState,
     }),
     [
       clearPlaybackError,
@@ -972,6 +1135,10 @@ export function AudioProvider({ children }: PropsWithChildren) {
       queueEnqueue,
       queuePlayNext,
       queuePlayNow,
+      playSimilarQueue,
+      replaceUpcomingWithSimilar,
+      appendSimilarUris,
+      resetSimilarQueueState,
     ],
   );
 
