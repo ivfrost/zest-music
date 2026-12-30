@@ -49,9 +49,6 @@ const QUEUE_ICON = {
 const songLabel = (count: number) =>
   count === 1 ? '1 song' : `${count} songs`;
 
-/** Off until Phase 5. */
-const DISCOVER_ENABLED: boolean = false;
-
 const SORT_OPTIONS = ['Name A–Z', 'Name Z–A'];
 
 const QUEUE_ACTIONS = ['Play all next', 'Add all to queue', 'Add to playlist'];
@@ -252,11 +249,7 @@ export default function PlaylistTab() {
                 if (favorites) openPlaylist(favorites.id);
               }}
               onLongPressFavorites={() => setActionPlaylist(favorites ?? null)}
-              onOpenDiscover={
-                DISCOVER_ENABLED
-                  ? () => router.push('/playlists/discover' as never)
-                  : undefined
-              }
+              onOpenDiscover={() => router.push('/playlists/discover' as never)}
             />
           </View>
         }
