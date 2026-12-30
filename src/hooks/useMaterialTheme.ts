@@ -1,15 +1,13 @@
 import { withAlpha } from '@/lib/color';
 import { Color } from 'expo-router';
 import { vars } from 'nativewind';
-import { useMemo } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { AppState, Platform, useColorScheme } from 'react-native';
 import { DARK_MATERIAL_COLORS, LIGHT_MATERIAL_COLORS } from './materialPalette';
 
 const resolveDynamicColor = (color: unknown, fallback: string) =>
   typeof color === 'string' ? color : fallback;
 
-export function useMaterialTheme() {
-  const scheme = useColorScheme();
+function resolveTheme(scheme: 'light' | 'dark') {
   const fallbackColors =
     scheme === 'dark' ? DARK_MATERIAL_COLORS : LIGHT_MATERIAL_COLORS;
   const colors =
@@ -146,83 +144,65 @@ export function useMaterialTheme() {
         }
       : fallbackColors;
 
-  const themeVars = useMemo(
-    () =>
-      vars({
-        '--color-primary': colors.primary,
-        '--color-on-primary': colors.onPrimary,
-        '--color-primary-container': colors.primaryContainer,
-        '--color-on-primary-container': colors.onPrimaryContainer,
-        '--color-secondary': colors.secondary,
-        '--color-on-secondary': colors.onSecondary,
-        '--color-secondary-container': colors.secondaryContainer,
-        '--color-on-secondary-container': colors.onSecondaryContainer,
-        '--color-tertiary': colors.tertiary,
-        '--color-on-tertiary': colors.onTertiary,
-        '--color-tertiary-container': colors.tertiaryContainer,
-        '--color-on-tertiary-container': colors.onTertiaryContainer,
-        '--color-background': colors.background,
-        '--color-on-background': colors.onBackground,
-        '--color-surface': colors.surface,
-        '--color-on-surface': colors.onSurface,
-        '--color-surface-variant': colors.surfaceVariant,
-        '--color-on-surface-variant': colors.onSurfaceVariant,
-        '--color-surface-container-lowest': colors.surfaceContainerLowest,
-        '--color-surface-container-low': colors.surfaceContainerLow,
-        '--color-surface-container': colors.surfaceContainer,
-        '--color-surface-container-high': colors.surfaceContainerHigh,
-        '--color-surface-container-highest': colors.surfaceContainerHighest,
-        '--color-inverse-surface': colors.inverseSurface,
-        '--color-inverse-on-surface': colors.inverseOnSurface,
-        '--color-inverse-primary': colors.inversePrimary,
-        '--color-error': colors.error,
-        '--color-on-error': colors.onError,
-        '--color-error-container': colors.errorContainer,
-        '--color-on-error-container': colors.onErrorContainer,
-        '--color-outline': colors.outline,
-        '--color-outline-variant': colors.outlineVariant,
-      }),
-    [
-      colors.primary,
-      colors.onPrimary,
-      colors.primaryContainer,
-      colors.onPrimaryContainer,
-      colors.secondary,
-      colors.onSecondary,
-      colors.secondaryContainer,
-      colors.onSecondaryContainer,
-      colors.tertiary,
-      colors.onTertiary,
-      colors.tertiaryContainer,
-      colors.onTertiaryContainer,
-      colors.background,
-      colors.onBackground,
-      colors.surface,
-      colors.onSurface,
-      colors.surfaceVariant,
-      colors.onSurfaceVariant,
-      colors.surfaceContainerLowest,
-      colors.surfaceContainerLow,
-      colors.surfaceContainer,
-      colors.surfaceContainerHigh,
-      colors.surfaceContainerHighest,
-      colors.inverseSurface,
-      colors.inverseOnSurface,
-      colors.inversePrimary,
-      colors.error,
-      colors.onError,
-      colors.errorContainer,
-      colors.onErrorContainer,
-      colors.outline,
-      colors.outlineVariant,
-    ],
-  );
-
   return {
     colors,
     isDark: scheme === 'dark',
-    vars: themeVars,
+    vars: vars({
+      '--color-primary': colors.primary,
+      '--color-on-primary': colors.onPrimary,
+      '--color-primary-container': colors.primaryContainer,
+      '--color-on-primary-container': colors.onPrimaryContainer,
+      '--color-secondary': colors.secondary,
+      '--color-on-secondary': colors.onSecondary,
+      '--color-secondary-container': colors.secondaryContainer,
+      '--color-on-secondary-container': colors.onSecondaryContainer,
+      '--color-tertiary': colors.tertiary,
+      '--color-on-tertiary': colors.onTertiary,
+      '--color-tertiary-container': colors.tertiaryContainer,
+      '--color-on-tertiary-container': colors.onTertiaryContainer,
+      '--color-background': colors.background,
+      '--color-on-background': colors.onBackground,
+      '--color-surface': colors.surface,
+      '--color-on-surface': colors.onSurface,
+      '--color-surface-variant': colors.surfaceVariant,
+      '--color-on-surface-variant': colors.onSurfaceVariant,
+      '--color-surface-container-lowest': colors.surfaceContainerLowest,
+      '--color-surface-container-low': colors.surfaceContainerLow,
+      '--color-surface-container': colors.surfaceContainer,
+      '--color-surface-container-high': colors.surfaceContainerHigh,
+      '--color-surface-container-highest': colors.surfaceContainerHighest,
+      '--color-inverse-surface': colors.inverseSurface,
+      '--color-inverse-on-surface': colors.inverseOnSurface,
+      '--color-inverse-primary': colors.inversePrimary,
+      '--color-error': colors.error,
+      '--color-on-error': colors.onError,
+      '--color-error-container': colors.errorContainer,
+      '--color-on-error-container': colors.onErrorContainer,
+      '--color-outline': colors.outline,
+      '--color-outline-variant': colors.outlineVariant,
+    }),
     rippleColor: withAlpha(colors.onSurface, 0.2),
     dividerColor: colors.outlineVariant,
   };
+}
+
+const themes = new Map<'light' | 'dark', ReturnType<typeof resolveTheme>>();
+
+// The wallpaper, and so the dynamic colors, can change while the app is away.
+AppState.addEventListener('change', state => {
+  if (state === 'background') themes.clear();
+});
+
+/**
+ * Cached because each dynamic color is a synchronous native call, and every
+ * list row reads the theme while it mounts.
+ */
+export function useMaterialTheme() {
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  let theme = themes.get(scheme);
+  if (!theme) {
+    theme = resolveTheme(scheme);
+    themes.set(scheme, theme);
+  }
+  return theme;
 }
