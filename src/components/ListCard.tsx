@@ -42,7 +42,7 @@ export function ListCard({
       >
         {showHeader && (
           <View
-            className="min-h-14 flex-row items-center py-1 pl-5 pr-3"
+            className="min-h-14 flex-row items-center pl-5 pr-3"
             onLayout={onHeaderLayout}
           >
             <Text

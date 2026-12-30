@@ -6,6 +6,7 @@ import {
 } from '@/components/FilterDropdown';
 import { LastPlayedLabel } from '@/components/LastPlayedLabel';
 import { ListCard } from '@/components/ListCard';
+import { ListEmptyText } from '@/components/ListEmptyText';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { TabMenuButton } from '@/components/TabMenuButton';
@@ -17,6 +18,7 @@ import { setAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
 import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
+import { useTabReselect } from '@/lib/tabReselect';
 import { spacing } from '@/theme';
 import type { ReleaseSummary } from '@/types/releases';
 import type { Song } from '@/types/songs';
@@ -61,6 +63,7 @@ export default function AlbumsTab() {
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const [mode, setMode] = useState<Mode>('all');
+  useTabReselect('albums', () => setMode('all'));
   const [isDescending, setIsDescending] = useState(false);
   const { preferences } = usePreferences();
   const showLastPlayed = preferences.showLastPlayedTime && mode === 'recent';
@@ -213,11 +216,7 @@ export default function AlbumsTab() {
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
             ItemSeparatorComponent={renderSeparator}
-            ListEmptyComponent={
-              <Text className="p-6 text-on-surface-variant">
-                {emptyMessage}
-              </Text>
-            }
+            ListEmptyComponent={<ListEmptyText>{emptyMessage}</ListEmptyText>}
             renderItem={({ item, index }) => (
               <Row
                 dense

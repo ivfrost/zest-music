@@ -2,6 +2,7 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { FilterDropdown, SORT_ICON } from '@/components/FilterDropdown';
 import { IconButton } from '@/components/IconButton';
 import { ListCard } from '@/components/ListCard';
+import { ListEmptyText } from '@/components/ListEmptyText';
 import { PlaylistCoverDialog } from '@/components/PlaylistCoverDialog';
 import { PlaylistNameDialog } from '@/components/PlaylistNameDialog';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
@@ -329,13 +330,11 @@ export default function PlaylistTab() {
                 }
                 contentContainerStyle={{ paddingBottom: spacing.sm }}
                 ListEmptyComponent={
-                  <View className="px-4 pt-2">
-                    <Text className="text-body-large font-medium text-on-surface">
-                      {userPlaylistCount === 0
-                        ? 'No playlists yet'
-                        : 'All playlists are pinned'}
-                    </Text>
-                  </View>
+                  <ListEmptyText>
+                    {userPlaylistCount === 0
+                      ? 'No playlists yet'
+                      : 'All playlists are pinned'}
+                  </ListEmptyText>
                 }
                 renderItem={({ item: playlist, index }) =>
                   renderPlaylistRow(

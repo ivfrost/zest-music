@@ -9,9 +9,10 @@ import {
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { setConnectOfferListener } from '@/lib/listenbrainz/offer';
 import { closeSearch, useIsSearchOpen } from '@/lib/searchOverlay';
-import { router, usePathname } from 'expo-router';
+import { type TabName, reselectTab } from '@/lib/tabReselect';
+import { router, usePathname, useSegments } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 
 export default function TabsLayout() {
@@ -20,6 +21,9 @@ export default function TabsLayout() {
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [layoutHeight, setLayoutHeight] = useState(0);
   const pathname = usePathname();
+  // The press fires before the tab changes, so this is the tab being left.
+  const focusedTab = useRef<string | undefined>(undefined);
+  focusedTab.current = (useSegments() as string[])[1];
   const { vars: themeVars } = useMaterialTheme();
   const path = pathname.replace(/\/$/, '') || '/';
   const showSnackbar = useCallback(
@@ -47,7 +51,15 @@ export default function TabsLayout() {
       style={[themeVars, { flex: 1 }]}
     >
       <View className="flex-1">
-        <NativeTabs>
+        <NativeTabs
+          screenListeners={({ route }) => ({
+            tabPress: () => {
+              // A tab without its own layout is named like `songs/index`.
+              const tab = route.name.split('/')[0];
+              if (tab === focusedTab.current) reselectTab(tab as TabName);
+            },
+          })}
+        >
           {Platform.OS === 'ios' ? (
             <NativeTabs.BottomAccessory>
               <MiniPlayerAccessory />

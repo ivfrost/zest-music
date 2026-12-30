@@ -7,6 +7,7 @@ import {
 } from '@/components/FilterDropdown';
 import { LastPlayedLabel } from '@/components/LastPlayedLabel';
 import { ListCard } from '@/components/ListCard';
+import { ListEmptyText } from '@/components/ListEmptyText';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
@@ -25,6 +26,7 @@ import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
 import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
+import { useTabReselect } from '@/lib/tabReselect';
 import { spacing } from '@/theme';
 import type { Artist } from '@/types/artists';
 import { router, usePathname } from 'expo-router';
@@ -58,6 +60,7 @@ export default function ArtistTab() {
     return counts;
   }, [songs]);
   const [mode, setMode] = useState<Mode>('all');
+  useTabReselect('(artists)', () => setMode('all'));
   const played = usePlayStats(mode !== 'all');
   const artistPlaybackById = useMemo(() => {
     const stats = new Map<
@@ -238,11 +241,7 @@ export default function ArtistTab() {
             ItemSeparatorComponent={renderSeparator}
             onViewableItemsChanged={onViewableItemsChanged}
             viewabilityConfig={viewabilityConfig}
-            ListEmptyComponent={
-              <Text className="p-6 text-center text-on-surface-variant">
-                {emptyMessage}
-              </Text>
-            }
+            ListEmptyComponent={<ListEmptyText>{emptyMessage}</ListEmptyText>}
             renderItem={({ item: artist, index }) => {
               const songCount = songCountByArtist.get(artist.id) ?? 0;
               const albumCount = artist.releaseIds.length;

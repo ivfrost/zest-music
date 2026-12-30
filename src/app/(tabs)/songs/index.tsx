@@ -21,6 +21,7 @@ import {
 } from '@/components/FilterDropdown';
 import { IconButton } from '@/components/IconButton';
 import { ListCard } from '@/components/ListCard';
+import { ListEmptyText } from '@/components/ListEmptyText';
 import { PlayButton } from '@/components/PlayButton';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { ROW_SEPARATOR_INSET } from '@/components/Row';
@@ -31,15 +32,16 @@ import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useFocusHighlight } from '@/hooks/useFocusHighlight';
-import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import { setAlbumFilter, useAlbumFilter } from '@/lib/albumFilter';
 import { nameCollator } from '@/lib/collator';
 import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { clearLocateSongRequest, useLocateSongRequest } from '@/lib/locateSong';
 import { usePlayStats } from '@/lib/playStats';
+import { useTabReselect } from '@/lib/tabReselect';
 import { spacing } from '@/theme';
 import type { Song } from '@/types/songs';
 
@@ -98,6 +100,10 @@ export default function SongsTab() {
   const [sort, setSort] = useState<Sort>('artistAsc');
   const { preferences } = usePreferences();
   const albumId = useAlbumFilter();
+  useTabReselect('songs', () => {
+    setAlbumFilter(null);
+    setMode('all');
+  });
   const showLastPlayed =
     preferences.showLastPlayedTime && albumId === null && mode === 'recent';
   // Session plays layered over the persisted counters. A–Z lists do not show
@@ -427,11 +433,7 @@ export default function SongsTab() {
             className="shrink"
             style={{ maxHeight: listMaxHeight }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
-            ListEmptyComponent={
-              <Text className="p-6 text-on-surface-variant">
-                {emptyMessage}
-              </Text>
-            }
+            ListEmptyComponent={<ListEmptyText>{emptyMessage}</ListEmptyText>}
             renderItem={({ item: song, index }) => {
               const release = releaseById.get(song.releaseId);
               const { title: songTitle, artist: artistNames } =
