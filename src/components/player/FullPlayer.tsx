@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type RefObject,
 } from 'react';
 import {
   FlatList,
@@ -37,6 +38,9 @@ import { MarqueeText } from '@/components/MarqueeText';
 import { PlayButton } from '@/components/PlayButton';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useAudioProgress } from '@/hooks/useAudio';
+import { usePreferences } from '@/hooks/usePreferences';
+import { useTrackLyrics } from '@/hooks/useTrackLyrics';
+import { type LyricsGuard, LyricsOverlay } from './LyricsOverlay';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { openExternalSearch } from '@/lib/externalSearch';
 import {
@@ -138,6 +142,7 @@ type FullPlayerProps = {
   onToggle: () => void;
   onNext: () => void | Promise<void>;
   onSeek: (seconds: number) => void;
+  lyricsGuard: RefObject<LyricsGuard>;
   onCollapse: () => void;
   onAddToPlaylist?: () => void;
   isFavorite?: boolean;
@@ -662,6 +667,110 @@ function CoverLayer({
   );
 }
 
+type CoverSwipe = {
+  coverOffset: SharedValue<number>;
+  coverGestureStart: SharedValue<number>;
+  coverRestOffset: SharedValue<number>;
+  coverWidth: SharedValue<number>;
+  canSwipeNext: boolean;
+  canSwipePrevious: boolean;
+  reducedMotion: boolean;
+  completeCoverSwipe: (isNext: boolean) => void;
+};
+
+/**
+ * The sideways swipe that changes song. It starts after `activeX` points
+ * across, unless the finger has moved `failY` points up or down first.
+ */
+function useCoverSwipe(
+  {
+    coverOffset,
+    coverGestureStart,
+    coverRestOffset,
+    coverWidth,
+    canSwipeNext,
+    canSwipePrevious,
+    reducedMotion,
+    completeCoverSwipe,
+  }: CoverSwipe,
+  activeX: number,
+  failY: number,
+) {
+  return usePanGesture({
+    enabled: true,
+    activeOffsetX: [-activeX, activeX],
+    failOffsetY: [-failY, failY],
+    onActivate: () => {
+      cancelAnimation(coverOffset);
+      coverGestureStart.set(coverOffset.get());
+    },
+    onUpdate: event => {
+      const nextOffset = coverGestureStart.get() + event.translationX;
+      const rest = coverRestOffset.get();
+      const width = coverWidth.get();
+      const minOffset = canSwipeNext ? rest - width : rest;
+      const maxOffset = canSwipePrevious ? rest + width : rest;
+      coverOffset.set(Math.max(minOffset, Math.min(maxOffset, nextOffset)));
+    },
+    onDeactivate: event => {
+      if (event.canceled) {
+        coverOffset.set(
+          withSpring(coverRestOffset.get(), {
+            duration: 300,
+            dampingRatio: 0.8,
+            velocity: event.velocityX,
+            overshootClamping: true,
+          }),
+        );
+        return;
+      }
+
+      const rest = coverRestOffset.get();
+      const width = coverWidth.get();
+      const threshold = Math.max(36, width * 0.14);
+      const swipeLeft =
+        canSwipeNext &&
+        (event.translationX < -threshold ||
+          (event.velocityX < -400 && event.translationX < -8));
+      const swipeRight =
+        canSwipePrevious &&
+        (event.translationX > threshold ||
+          (event.velocityX > 400 && event.translationX > 8));
+
+      if (!swipeLeft && !swipeRight) {
+        coverOffset.set(
+          withSpring(rest, {
+            duration: 300,
+            dampingRatio: 0.8,
+            velocity: event.velocityX,
+            overshootClamping: true,
+          }),
+        );
+        return;
+      }
+
+      // Start loading the neighboring track as soon as the swipe commits, so
+      // playback can begin while the cover animation finishes.
+      scheduleOnRN(completeCoverSwipe, swipeLeft);
+      const destination = rest + (swipeLeft ? -1 : 1) * Math.max(width, 1);
+      // Move the rest point now so another swipe can start before React
+      // commits this track change.
+      coverRestOffset.set(destination);
+      if (reducedMotion) {
+        coverOffset.set(destination);
+        return;
+      }
+
+      coverOffset.set(
+        withTiming(destination, {
+          duration: 300,
+          easing: Easing.out(Easing.cubic),
+        }),
+      );
+    },
+  });
+}
+
 export function FullPlayer({
   isExpanded,
   title,
@@ -688,6 +797,7 @@ export function FullPlayer({
   onToggle,
   onNext,
   onSeek,
+  lyricsGuard,
   onCollapse,
   onAddToPlaylist,
   isFavorite = false,
@@ -962,79 +1072,22 @@ export function FullPlayer({
 
   const canSwipePrevious = previousCover !== null;
   const canSwipeNext = nextCover !== null;
-  const coverPanGesture = usePanGesture({
-    enabled: true,
-    activeOffsetX: [-8, 8],
-    failOffsetY: [-30, 30],
-    onActivate: () => {
-      cancelAnimation(coverOffset);
-      coverGestureStart.set(coverOffset.get());
-    },
-    onUpdate: event => {
-      const nextOffset = coverGestureStart.get() + event.translationX;
-      const rest = coverRestOffset.get();
-      const width = coverWidth.get();
-      const minOffset = canSwipeNext ? rest - width : rest;
-      const maxOffset = canSwipePrevious ? rest + width : rest;
-      coverOffset.set(Math.max(minOffset, Math.min(maxOffset, nextOffset)));
-    },
-    onDeactivate: event => {
-      if (event.canceled) {
-        coverOffset.set(
-          withSpring(coverRestOffset.get(), {
-            duration: 300,
-            dampingRatio: 0.8,
-            velocity: event.velocityX,
-            overshootClamping: true,
-          }),
-        );
-        return;
-      }
-
-      const rest = coverRestOffset.get();
-      const width = coverWidth.get();
-      const threshold = Math.max(36, width * 0.14);
-      const swipeLeft =
-        canSwipeNext &&
-        (event.translationX < -threshold ||
-          (event.velocityX < -400 && event.translationX < -8));
-      const swipeRight =
-        canSwipePrevious &&
-        (event.translationX > threshold ||
-          (event.velocityX > 400 && event.translationX > 8));
-
-      if (!swipeLeft && !swipeRight) {
-        coverOffset.set(
-          withSpring(rest, {
-            duration: 300,
-            dampingRatio: 0.8,
-            velocity: event.velocityX,
-            overshootClamping: true,
-          }),
-        );
-        return;
-      }
-
-      // Start loading the neighboring track as soon as the swipe commits, so
-      // playback can begin while the cover animation finishes.
-      scheduleOnRN(completeCoverSwipe, swipeLeft);
-      const destination = rest + (swipeLeft ? -1 : 1) * Math.max(width, 1);
-      // Move the rest point now so another swipe can start before React
-      // commits this track change.
-      coverRestOffset.set(destination);
-      if (reducedMotion) {
-        coverOffset.set(destination);
-        return;
-      }
-
-      coverOffset.set(
-        withTiming(destination, {
-          duration: 300,
-          easing: Easing.out(Easing.cubic),
-        }),
-      );
-    },
-  });
+  const coverSwipe = {
+    coverOffset,
+    coverGestureStart,
+    coverRestOffset,
+    coverWidth,
+    canSwipeNext,
+    canSwipePrevious,
+    reducedMotion,
+    completeCoverSwipe,
+  };
+  const coverPanGesture = useCoverSwipe(coverSwipe, 8, 30);
+  // Lyrics scroll up and down, so only a clearly sideways drag changes song.
+  const lyricsPanGesture = useCoverSwipe(coverSwipe, 24, 12);
+  const lyricsSlideStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: coverOffset.value - coverRestOffset.value }],
+  }));
   const queueSheetAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: queueSheetTranslateY.value }],
   }));
@@ -1143,6 +1196,25 @@ export function FullPlayer({
     ],
   );
 
+  const lyrics = useTrackLyrics(trackKey);
+  const { preferences, updatePreferences } = usePreferences();
+  const lyricsOpen = isExpanded && preferences.showLyrics && lyrics !== null;
+  const toggleLyrics = () =>
+    void updatePreferences({ showLyrics: !preferences.showLyrics });
+  useEffect(() => {
+    const guard = lyricsGuard.current;
+    // Under the queue sheet, Back keeps its usual meaning.
+    guard.close =
+      lyricsOpen && !isQueueOpen
+        ? () => void updatePreferences({ showLyrics: false })
+        : null;
+    // An overlay that goes away never reports the finger lifting.
+    if (!lyricsOpen) guard.touching = false;
+    return () => {
+      guard.close = null;
+    };
+  }, [lyricsOpen, isQueueOpen, lyricsGuard, updatePreferences]);
+
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1">
       <View
@@ -1206,41 +1278,61 @@ export function FullPlayer({
         className="flex-1 items-center justify-center px-8 py-6"
         style={{ paddingBottom: PLAYER_HEADER_HEIGHT + spacing.lg }}
       >
-        <GestureDetector gesture={coverPanGesture}>
-          <View
-            className="overflow-hidden rounded-md3-lg bg-surface-container-high"
-            style={{ width: artworkSize, height: artworkSize }}
-          >
-            {previousCover && previousCoverKey ? (
+        {/* The lyrics are siblings of the gesture, so touching them never
+            swipes the cover. */}
+        <View style={{ width: artworkSize, height: artworkSize }}>
+          <GestureDetector gesture={coverPanGesture}>
+            <View
+              className="overflow-hidden rounded-md3-lg bg-surface-container-high"
+              style={{ width: artworkSize, height: artworkSize }}
+            >
+              {previousCover && previousCoverKey ? (
+                <CoverLayer
+                  key={previousCoverKey}
+                  uri={previousCover.artworkUri}
+                  size={artworkSize}
+                  colors={colors}
+                  slot={coverSlots.get(previousCoverKey) ?? currentSlot - 1}
+                  offset={coverOffset}
+                />
+              ) : null}
               <CoverLayer
-                key={previousCoverKey}
-                uri={previousCover.artworkUri}
+                key={currentCoverKey}
+                uri={artworkUri}
                 size={artworkSize}
                 colors={colors}
-                slot={coverSlots.get(previousCoverKey) ?? currentSlot - 1}
+                slot={currentSlot}
                 offset={coverOffset}
               />
-            ) : null}
-            <CoverLayer
-              key={currentCoverKey}
-              uri={artworkUri}
+              {nextCover && nextCoverKey ? (
+                <CoverLayer
+                  key={nextCoverKey}
+                  uri={nextCover.artworkUri}
+                  size={artworkSize}
+                  colors={colors}
+                  slot={coverSlots.get(nextCoverKey) ?? currentSlot + 1}
+                  offset={coverOffset}
+                />
+              ) : null}
+            </View>
+          </GestureDetector>
+          {lyrics ? (
+            <LyricsOverlay
+              trackKey={trackKey}
+              swipeGesture={lyricsPanGesture}
+              slideStyle={lyricsSlideStyle}
+              lyrics={lyrics}
+              open={lyricsOpen}
+              onToggle={toggleLyrics}
+              artworkUri={artworkUri}
               size={artworkSize}
-              colors={colors}
-              slot={currentSlot}
-              offset={coverOffset}
+              onSeek={onSeek}
+              onTouchingChange={touching => {
+                lyricsGuard.current.touching = touching;
+              }}
             />
-            {nextCover && nextCoverKey ? (
-              <CoverLayer
-                key={nextCoverKey}
-                uri={nextCover.artworkUri}
-                size={artworkSize}
-                colors={colors}
-                slot={coverSlots.get(nextCoverKey) ?? currentSlot + 1}
-                offset={coverOffset}
-              />
-            ) : null}
-          </View>
-        </GestureDetector>
+          ) : null}
+        </View>
 
         <View className="mt-8 w-full">
           <View className="flex-row items-center gap-2">

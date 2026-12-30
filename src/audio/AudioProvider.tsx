@@ -91,7 +91,7 @@ interface AudioReactContextValue {
   playTrack: (
     uri: string,
     context: PlaybackContext,
-    options?: { shuffle?: boolean },
+    options?: { shuffle?: boolean; startAtSeconds?: number },
   ) => Promise<void>;
   playPrevious: (options?: {
     restartCurrent?: boolean;
@@ -131,7 +131,7 @@ export interface AudioActionsContextValue {
   playTrack: (
     uri: string,
     context: PlaybackContext,
-    options?: { shuffle?: boolean },
+    options?: { shuffle?: boolean; startAtSeconds?: number },
   ) => Promise<void>;
   playPrevious: (options?: {
     restartCurrent?: boolean;
@@ -645,8 +645,9 @@ export function AudioProvider({ children }: PropsWithChildren) {
     async (
       uri: string,
       context: PlaybackContext,
-      options?: { shuffle?: boolean },
+      options?: { shuffle?: boolean; startAtSeconds?: number },
     ) => {
+      const startAtSeconds = options?.startAtSeconds;
       const requestedQueue = context.queue.includes(uri)
         ? context.queue
         : [uri];
@@ -669,7 +670,15 @@ export function AudioProvider({ children }: PropsWithChildren) {
       });
 
       try {
-        if (currentUriRef.current === firstUri) {
+        // A chosen position overrides the tap behavior of the current song.
+        if (startAtSeconds !== undefined) {
+          const { sourceUri, isLoading } = audioEngine.getSnapshot();
+          if (currentUriRef.current === firstUri && sourceUri && !isLoading) {
+            audioEngine.seekTo(startAtSeconds);
+            await audioEngine.play();
+            return;
+          }
+        } else if (currentUriRef.current === firstUri) {
           if (!isPlayingRef.current) {
             // A row tap starts this song. The player controls still resume
             // from the restored position.
@@ -694,7 +703,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
           emitListeningEvent('userTrackChange');
         }
         audioEngine.stop();
-        await audioEngine.load(firstUri);
+        await audioEngine.load(firstUri, { startAtSeconds });
         prefetchUpcoming();
       } catch (error) {
         console.error('[Audio] Failed to play track', { uri, error });

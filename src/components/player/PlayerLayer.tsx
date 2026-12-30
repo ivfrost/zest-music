@@ -1,5 +1,6 @@
 import { getCurrentTrackInfo, getSongDisplayInfo } from '@/audio/trackHelpers';
 import { FullPlayer } from '@/components/player/FullPlayer';
+import type { LyricsGuard } from './LyricsOverlay';
 import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
 import { addSongToPlaylist, removeSongFromPlaylist } from '@/db/library';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
@@ -409,6 +410,7 @@ export function PlayerLayer({
   );
 
   const expandedProgress = useSharedValue(0);
+  const lyricsGuard = useRef<LyricsGuard>({ touching: false, close: null });
 
   const closePlayer = useCallback(() => {
     expandedProgress.value = withTiming(0, { duration: 220 }, finished => {
@@ -483,6 +485,8 @@ export function PlayerLayer({
       PanResponder.create({
         onMoveShouldSetPanResponder: (_event, gesture) => {
           if (!currentUri) return false;
+          // A touch on the lyrics scrolls them.
+          if (lyricsGuard.current.touching) return false;
           if (gesture.x0 >= windowWidth - 32) return false;
           if (!isPlayerExpanded) {
             return (
@@ -546,6 +550,11 @@ export function PlayerLayer({
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
+        // Back leaves the lyrics first, then the player.
+        if (lyricsGuard.current.close) {
+          lyricsGuard.current.close();
+          return true;
+        }
         expandedProgress.value = withTiming(0, { duration: 220 }, finished => {
           if (finished) scheduleOnRN(setIsPlayerExpanded, false);
         });
@@ -638,6 +647,7 @@ export function PlayerLayer({
           onToggle={() => void togglePlayback()}
           onNext={() => void playNext()}
           onSeek={seekTo}
+          lyricsGuard={lyricsGuard}
           onCollapse={closePlayer}
           onAddToPlaylist={
             displayedSong ? () => onAddToPlaylist(displayedSong.id) : undefined

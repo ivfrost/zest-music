@@ -10,6 +10,10 @@ export const LISTENBRAINZ_CONSENT_PARAGRAPHS = [
   'Zest Music will send your existing listening history and Favorites to ListenBrainz, then new listens, favorite changes, and metadata lookups by artist and title. Listens and favorited tracks are public and may remain in published copies after deletion.',
 ] as const;
 
+export const LRCLIB_CONSENT_PARAGRAPHS = [
+  'Zest Music will send the title, artist, album and length of songs without synced lyrics to LRCLIB to download them. Your music files and the lyrics in them are not sent.',
+] as const;
+
 export type PrivacyServiceNotice = {
   id: string;
   title: string;
@@ -52,6 +56,14 @@ export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
     trigger: 'Off by default. On only after you connect an account.',
     service: 'ListenBrainz (api.listenbrainz.org)',
     sent: 'Completed listens and Favorites, including earlier ones when you connect, favorite changes, artist and title lookups, your username to read recommendations and listen history, and track IDs to fetch their details. ListenBrainz sees your IP address.',
+  },
+  {
+    id: 'lrclib',
+    title: 'Synced lyrics',
+    trigger:
+      'Off by default. On, while the app is open, for songs without synced lyrics.',
+    service: 'LRCLIB (lrclib.net/api/get)',
+    sent: 'Title, artist, album and length of those songs. LRCLIB receives these details and sees your IP address. Music files and lyrics are not sent.',
   },
   {
     id: 'find-it',

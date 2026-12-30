@@ -7,10 +7,17 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.audio.SupportedFileFormat
+import org.jaudiotagger.audio.exceptions.CannotReadException
+import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
 import org.jaudiotagger.tag.TagTextField
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -60,6 +67,8 @@ private val RELEASE_TYPE_KEYS = listOf(
     "----:com.apple.iTunes:MusicBrainz Album Type",
     "TXXX:MusicBrainz Album Type",
 )
+/** Vorbis comment names that `FieldKey.LYRICS` does not cover. */
+private val EXTRA_LYRICS_KEYS = listOf("UNSYNCEDLYRICS", "SYNCEDLYRICS")
 private val COVER_EXTENSIONS = mapOf(
     "image/jpeg" to ".jpg",
     "image/jpg" to ".jpg",
@@ -151,15 +160,64 @@ class AudioTagsModule : Module() {
             Logger.getLogger("org.jaudiotagger").level = Level.OFF
         }
 
+        // Lyrics only: no artwork and no other tags. Null means this parser
+        // cannot read the format and the caller should use its own.
+        AsyncFunction("readLyrics") Coroutine { uriString: String ->
+            val context = appContext.reactContext
+                ?: throw IllegalStateException("React context is not available")
+            val uri = Uri.parse(uriString)
+            val extension = extensionOf(uri)
+
+            withContext(Dispatchers.IO) {
+                if (SupportedFileFormat.values().none { it.filesuffix == extension }) {
+                    return@withContext null
+                }
+                val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+                    ?: throw IllegalStateException("Provider returned no descriptor")
+                descriptor.use {
+                    try {
+                        val tag = AudioFileIO.readAs(
+                            File("/proc/self/fd/${it.fd}"),
+                            extension,
+                        ).tag
+                        (all(tag, FieldKey.LYRICS) + allMatching(tag, EXTRA_LYRICS_KEYS))
+                            .distinct()
+                    } catch (error: CannotReadException) {
+                        null
+                    } catch (error: InvalidAudioFrameException) {
+                        null
+                    }
+                }
+            }
+        }
+
+        // A small text file such as an .lrc. Null when too large or binary.
+        AsyncFunction("readText") Coroutine { uriString: String, maxBytes: Int ->
+            val context = appContext.reactContext
+                ?: throw IllegalStateException("React context is not available")
+
+            withContext(Dispatchers.IO) {
+                val input = context.contentResolver.openInputStream(Uri.parse(uriString))
+                    ?: throw IllegalStateException("Provider returned no stream")
+                input.use {
+                    val bytes = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (bytes.size() <= maxBytes) {
+                        val count = it.read(buffer)
+                        if (count < 0) break
+                        bytes.write(buffer, 0, count)
+                    }
+                    if (bytes.size() > maxBytes) null else decodeText(bytes.toByteArray())
+                }
+            }
+        }
+
         AsyncFunction("read") Coroutine { uriString: String ->
             val context = appContext.reactContext
                 ?: throw IllegalStateException("React context is not available")
 
             val uri = Uri.parse(uriString)
-            val extension = uri.lastPathSegment
-                ?.substringAfterLast('.', "")
-                ?.lowercase(Locale.US)
-                .orEmpty()
+            val extension = extensionOf(uri)
 
             // Parsing tags and writing embedded covers is blocking disk IO.
             // Keep it off the JavaScript thread so the UI stays responsive.
@@ -209,6 +267,31 @@ class AudioTagsModule : Module() {
                     descriptor.close()
                 }
             }
+        }
+    }
+
+    private fun extensionOf(uri: Uri): String =
+        uri.lastPathSegment
+            ?.substringAfterLast('.', "")
+            ?.lowercase(Locale.US)
+            .orEmpty()
+
+    /** Decodes by byte order mark, then strict UTF-8, then Windows-1252. */
+    private fun decodeText(bytes: ByteArray): String? {
+        fun startsWith(vararg mark: Int) =
+            bytes.size >= mark.size && mark.indices.all { bytes[it] == mark[it].toByte() }
+        fun decode(charset: Charset, skip: Int) =
+            String(bytes, skip, bytes.size - skip, charset)
+
+        if (startsWith(0xEF, 0xBB, 0xBF)) return decode(Charsets.UTF_8, 3)
+        if (startsWith(0xFF, 0xFE)) return decode(Charsets.UTF_16LE, 2)
+        if (startsWith(0xFE, 0xFF)) return decode(Charsets.UTF_16BE, 2)
+        if (bytes.contains(0.toByte())) return null
+
+        return try {
+            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (error: CharacterCodingException) {
+            decode(Charset.forName("windows-1252"), 0)
         }
     }
 

@@ -25,6 +25,8 @@ export type NativeAudioTags = {
 type AudioTagsModuleType = {
   read(uri: string): Promise<NativeAudioTags>;
   clearArtworkCache(): void;
+  readLyrics?(uri: string): Promise<string[] | null>;
+  readText?(uri: string, maxBytes: number): Promise<string | null>;
 };
 
 let nativeModule: AudioTagsModuleType | null = null;
@@ -56,6 +58,25 @@ export async function readAudioTags(
   } catch {
     return null;
   }
+}
+
+/**
+ * Embedded lyrics only. Null when the native parser cannot read this format.
+ * Unlike `readAudioTags`, a read error rejects, so it is not taken to mean
+ * that the file has no lyrics.
+ */
+export async function readEmbeddedLyrics(
+  uri: string,
+): Promise<string[] | null> {
+  return (await getModule()?.readLyrics?.(uri)) ?? null;
+}
+
+/** A small text file. Null when too large, binary or unsupported here. */
+export async function readTextFile(
+  uri: string,
+  maxBytes = 524288,
+): Promise<string | null> {
+  return (await getModule()?.readText?.(uri, maxBytes)) ?? null;
 }
 
 /** Clears the per-release cover cache so the next scan picks up changed tags. */

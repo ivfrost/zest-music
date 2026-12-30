@@ -6,6 +6,7 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { ArtistRow } from '@/components/ArtistRow';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
+import { LyricMatches } from '@/components/LyricMatches';
 import { PlayButton } from '@/components/PlayButton';
 import { PressableScale } from '@/components/PressableScale';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
@@ -15,6 +16,7 @@ import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { useArtistImages } from '@/hooks/useArtistImages';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useLyricSearch } from '@/hooks/useLyricSearch';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { type PlaylistSummary, usePlaylists } from '@/hooks/usePlaylists';
@@ -222,6 +224,8 @@ export function SearchOverlay({
       .map(entry => entry.song);
   }, [songs, artistNameById, normalized, songPlayCounts]);
 
+  const lyricMatches = useLyricSearch(query, songResults);
+
   const artistResults = useMemo(() => {
     if (!normalized) return [];
     return artists
@@ -342,7 +346,7 @@ export function SearchOverlay({
     : 'Find songs, artists, albums and playlists';
 
   const scopeCounts: Record<SearchScope, number> = {
-    songs: songResults.length,
+    songs: songResults.length + lyricMatches.length,
     artists: artistResults.length,
     albums: albumResults.length,
     playlists: playlistResults.length,
@@ -430,7 +434,7 @@ export function SearchOverlay({
 
   const activeResultCount =
     scope === 'songs'
-      ? songResults.length
+      ? songResults.length + lyricMatches.length
       : scope === 'artists'
         ? artistResults.length
         : scope === 'albums'
@@ -591,14 +595,47 @@ export function SearchOverlay({
                       </View>
                     ) : undefined
                   }
-                  ListFooterComponent={youtubeFooter}
+                  ListFooterComponent={
+                    <>
+                      <LyricMatches
+                        matches={lyricMatches}
+                        describe={song => ({
+                          ...getSongDisplayInfo(song, artistNameById),
+                          artworkUri: songArtworkById.get(song.id) ?? null,
+                        })}
+                        currentUri={currentUri}
+                        iconColor={colors.onSurfaceVariant}
+                        rippleColor={rippleColor}
+                        onPress={match =>
+                          void playTrack(
+                            match.uri,
+                            {
+                              currentRoute,
+                              label: 'Search results',
+                              queue: createQueueFromSongList(
+                                lyricMatches.map(item => item.song),
+                                match.uri,
+                              ),
+                            },
+                            {
+                              startAtSeconds: match.timeSeconds ?? undefined,
+                            },
+                          )
+                        }
+                        onLongPress={setActionSong}
+                      />
+                      {youtubeFooter}
+                    </>
+                  }
                   ListEmptyComponent={
-                    <EmptyState
-                      title={emptyTitle}
-                      description={emptyDescription}
-                      icon={SEARCH_ICON}
-                      action={emptyStateAction}
-                    />
+                    lyricMatches.length > 0 ? undefined : (
+                      <EmptyState
+                        title={emptyTitle}
+                        description={emptyDescription}
+                        icon={SEARCH_ICON}
+                        action={emptyStateAction}
+                      />
+                    )
                   }
                   renderItem={({ item: song, index }) => {
                     const release = releaseById.get(song.releaseId);

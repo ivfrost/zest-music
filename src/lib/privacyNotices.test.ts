@@ -2,6 +2,7 @@ import {
   ARTIST_IMAGE_CONSENT_PARAGRAPHS,
   DEEZER_CONSENT_PARAGRAPHS,
   LISTENING_DATA_PRIVACY_TEXT,
+  LRCLIB_CONSENT_PARAGRAPHS,
   PRIVACY_SERVICE_NOTICES,
 } from '@/lib/privacyNotices';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +14,7 @@ describe('privacy notices', () => {
       'deezer',
       'external-search',
       'listenbrainz',
+      'lrclib',
       'find-it',
     ]);
     for (const notice of PRIVACY_SERVICE_NOTICES) {
@@ -38,9 +40,18 @@ describe('privacy notices', () => {
 
   it('covers ListenBrainz and Find it in the privacy screen data', () => {
     expect(PRIVACY_SERVICE_NOTICES[3].sent).toMatch(/artist and title lookups/);
-    expect(PRIVACY_SERVICE_NOTICES[4].title).toBe('Find it');
-    expect(PRIVACY_SERVICE_NOTICES[4].service).toMatch(/MusicBrainz/);
-    expect(PRIVACY_SERVICE_NOTICES[4].service).toMatch(/Bandcamp/);
+    expect(PRIVACY_SERVICE_NOTICES[5].title).toBe('Find it');
+    expect(PRIVACY_SERVICE_NOTICES[5].service).toMatch(/MusicBrainz/);
+    expect(PRIVACY_SERVICE_NOTICES[5].service).toMatch(/Bandcamp/);
+  });
+
+  it('says what LRCLIB receives, and never that nothing is uploaded', () => {
+    const text = [
+      ...LRCLIB_CONSENT_PARAGRAPHS,
+      PRIVACY_SERVICE_NOTICES[4].sent,
+    ].join(' ');
+    expect(text).toMatch(/title, artist, album and length/i);
+    expect(text).not.toMatch(/nothing is uploaded/i);
   });
 
   it('states that listening data is local and excluded from backups', () => {

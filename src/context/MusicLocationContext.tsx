@@ -14,6 +14,8 @@ import {
   loadLibrarySnapshot,
   saveLibrarySnapshot,
 } from '@/lib/librarySnapshot';
+import { indexLyrics, removeLyricsExcept } from '@/lib/lyrics/library';
+import type { LyricsFile } from '@/lib/lyrics/read';
 import {
   CURRENT_METADATA_REVISION,
   type LibraryAudioFile,
@@ -250,6 +252,15 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
+  const dropRemovedLyrics = useCallback(async () => {
+    try {
+      const live = await readIndexedFiles(db);
+      await removeLyricsExcept(new Set(live.keys()));
+    } catch (error) {
+      console.warn('[Lyrics] Could not remove old lyrics:', error);
+    }
+  }, [db]);
+
   const scanLocations = useCallback(
     async (
       savedLocations: MusicLocation[],
@@ -269,6 +280,8 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       const indexed = await readIndexedFiles(db);
 
       const pending: LibraryAudioFile[] = [];
+      /** Every file seen, changed or not: a `.lrc` can change on its own. */
+      const walked: LyricsFile[] = [];
       let didChange = false;
       const changed = (file: LibraryAudioFile) => {
         if (needsReleaseYearBackfill) return true;
@@ -334,6 +347,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
             lastModified: item.lastModified,
           };
           seen.add(file.uri);
+          walked.push(file);
 
           // A large SAF folder would otherwise hold the JS thread for the whole walk.
           if (seen.size % 100 === 0) {
@@ -373,6 +387,7 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
               for (const file of nativeResult.files) {
                 if (isCancelled()) return [];
                 seen.add(file.uri);
+                walked.push(file);
                 if (!changed(file)) continue;
                 pending.push(file);
                 if (pending.length >= INDEX_BATCH_SIZE) await flush();
@@ -434,11 +449,21 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
         await storage.setItem(STORAGE_KEYS.releaseYearBackfill, '1');
       }
       await pruneArtwork();
+      await dropRemovedLyrics();
+      // A folder removed meanwhile must not be indexed again.
+      if (!isCancelled()) indexLyrics(walked);
       // Publish the new library once after the walk instead of in batches.
       if (!didChange) return songsRef.current;
       return loadLibraryFromDatabase(source, () => !isCancelled());
     },
-    [db, loadLibraryFromDatabase, reportSong, retainNowPlaying, pruneArtwork],
+    [
+      db,
+      loadLibraryFromDatabase,
+      reportSong,
+      retainNowPlaying,
+      pruneArtwork,
+      dropRemovedLyrics,
+    ],
   );
 
   const refresh = useCallback(
@@ -701,9 +726,17 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
       await flusher.drain();
       if (isCancelled()) return [];
       await pruneArtwork();
+      await dropRemovedLyrics();
       return loadLibraryFromDatabase(source, () => !isCancelled());
     },
-    [db, loadLibraryFromDatabase, reportSong, retainNowPlaying, pruneArtwork],
+    [
+      db,
+      loadLibraryFromDatabase,
+      reportSong,
+      retainNowPlaying,
+      pruneArtwork,
+      dropRemovedLyrics,
+    ],
   );
 
   const removeAllMusicLocations = useCallback(async () => {
@@ -775,11 +808,12 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
         await deleteSongsByUris(db, [uri]);
         await purgeOrphanedRows(db);
         await pruneArtwork();
+        await dropRemovedLyrics();
       } catch (error) {
         console.warn('Could not remove missing song:', { uri, error });
       }
     },
-    [db, pruneArtwork],
+    [db, pruneArtwork, dropRemovedLyrics],
   );
 
   const releaseById = useMemo(
