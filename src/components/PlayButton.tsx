@@ -98,7 +98,6 @@ export function PlayButton({
         hitSlop={hitSlop > 0 ? hitSlop : undefined}
         android_ripple={{
           color: withAlpha(contentColor, 0.24),
-          borderless: true,
         }}
         pressedScale={PRESS_SCALE_BUTTON}
         style={{

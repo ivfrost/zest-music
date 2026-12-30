@@ -86,9 +86,9 @@ export function FilterChip({
           accessibilityRole="button"
           accessibilityLabel={dismissLabel}
           onPress={() => onDismissRef.current()}
-          android_ripple={{ color: rippleColor, borderless: true }}
+          android_ripple={{ color: rippleColor, foreground: true }}
           hitSlop={8}
-          className="rounded-md3-full p-1"
+          className="overflow-hidden rounded-md3-full p-1"
         >
           <SymbolView
             name={{ ios: 'xmark.circle.fill', android: 'close', web: 'close' }}

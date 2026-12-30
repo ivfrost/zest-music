@@ -108,7 +108,6 @@ export function SegmentedControl<T extends string>({
                 color: selected
                   ? withAlpha(colors.onPrimaryContainer, 0.16)
                   : rippleColor,
-                borderless: true,
               }}
               className="flex-1 items-center justify-center rounded-md3-full"
             >

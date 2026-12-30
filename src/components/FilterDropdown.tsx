@@ -128,7 +128,7 @@ export function FilterDropdown({
           onPress={() => setIsSheetOpen(true)}
           style={triggerStyle}
           hitSlop={4}
-          android_ripple={{ color: rippleColor, borderless: true }}
+          android_ripple={{ color: rippleColor }}
         >
           {content}
         </PressableScale>
@@ -163,7 +163,7 @@ export function FilterDropdown({
                 onPress={() => setIsExpanded(true)}
                 style={triggerStyle}
                 hitSlop={4}
-                android_ripple={{ color: rippleColor, borderless: true }}
+                android_ripple={{ color: rippleColor }}
               >
                 {content}
               </PressableScale>

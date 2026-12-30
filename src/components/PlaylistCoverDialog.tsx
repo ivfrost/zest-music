@@ -257,7 +257,6 @@ export function PlaylistCoverDialog({
                         onPress={() => setIconKey(item.key)}
                         android_ripple={{
                           color: rippleColor,
-                          borderless: true,
                         }}
                         className="items-center justify-center rounded-md3-full"
                         style={{
@@ -312,7 +311,6 @@ export function PlaylistCoverDialog({
                         onPress={() => setColorKey(color.key)}
                         android_ripple={{
                           color: rippleColor,
-                          borderless: true,
                         }}
                         className="items-center justify-center rounded-md3-full"
                         style={{
@@ -361,7 +359,7 @@ export function PlaylistCoverDialog({
             accessibilityLabel="Cancel"
             hitSlop={{ top: 3, bottom: 3 }}
             onPress={onClose}
-            android_ripple={{ color: rippleColor, borderless: true }}
+            android_ripple={{ color: rippleColor }}
             className="min-h-12 items-center justify-center rounded-md3-full px-3"
           >
             <Text className="text-label-large font-semibold text-primary">

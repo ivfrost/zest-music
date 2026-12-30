@@ -50,7 +50,7 @@ export function ConsentDialog({
             accessibilityRole="button"
             accessibilityLabel="Details"
             onPress={onDetails}
-            android_ripple={{ color: rippleColor, borderless: true }}
+            android_ripple={{ color: rippleColor }}
             className="mt-2 min-h-12 items-center justify-center self-start rounded-md3-full px-6"
           >
             <Text className="text-label-large font-semibold text-primary">
@@ -64,7 +64,7 @@ export function ConsentDialog({
             accessibilityRole="button"
             accessibilityLabel={cancelLabel}
             onPress={onClose}
-            android_ripple={{ color: rippleColor, borderless: true }}
+            android_ripple={{ color: rippleColor }}
             className="min-h-12 items-center justify-center rounded-md3-full px-4"
           >
             <Text className="text-label-large font-semibold text-primary">

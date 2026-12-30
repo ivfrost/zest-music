@@ -109,7 +109,7 @@ export default function PrivacyScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Clear listening history"
                     onPress={() => setConfirmVisible(true)}
-                    android_ripple={{ color: rippleColor, borderless: true }}
+                    android_ripple={{ color: rippleColor }}
                     className="min-h-12 w-full items-center justify-center rounded-md3-full bg-error-container px-5"
                   >
                     <Text className="text-label-large font-medium text-on-error-container">
@@ -144,7 +144,7 @@ export default function PrivacyScreen() {
               accessibilityRole="link"
               accessibilityLabel="Delete account on MetaBrainz"
               onPress={() => void Linking.openURL(METABRAINZ_PROFILE_URL)}
-              android_ripple={{ color: rippleColor, borderless: true }}
+              android_ripple={{ color: rippleColor }}
               className="min-h-12 w-full items-center justify-center rounded-md3-full bg-error-container px-5"
             >
               <Text className="text-label-large font-medium text-on-error-container">
@@ -157,7 +157,7 @@ export default function PrivacyScreen() {
               accessibilityRole="button"
               accessibilityLabel="Cancel"
               onPress={() => setConfirmVisible(false)}
-              android_ripple={{ color: rippleColor, borderless: true }}
+              android_ripple={{ color: rippleColor }}
               className="min-h-12 items-center justify-center rounded-md3-full px-4"
             >
               <Text className="text-label-large font-semibold text-primary">

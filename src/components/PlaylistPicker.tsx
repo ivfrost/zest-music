@@ -150,7 +150,7 @@ export function PlaylistPicker({
               accessibilityRole="button"
               accessibilityLabel="Back to playlists"
               onPress={() => setMode('list')}
-              android_ripple={{ color: rippleColor, borderless: true }}
+              android_ripple={{ color: rippleColor }}
               className="min-h-12 items-center justify-center rounded-md3-full px-4"
             >
               <Text className="text-label-large font-semibold text-primary">

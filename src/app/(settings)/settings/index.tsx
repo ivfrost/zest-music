@@ -94,7 +94,6 @@ function RadioGroup<T extends string>({
               onPress={() => onChange(option.value)}
               android_ripple={{
                 color: rippleColor,
-                borderless: true,
               }}
               className={`h-11 items-center justify-center rounded-md3-sm ${
                 selected ? 'bg-primary-container' : ''
@@ -335,50 +334,18 @@ export default function SettingsScreen() {
 
             <Section title="Library">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Add music folder"
-                  disabled={isAdding}
-                  onPress={() => void addMusicFolder()}
-                  android_ripple={{ color: rippleColor, foreground: true }}
-                  style={({ pressed }) =>
-                    pressed ? { opacity: 0.7 } : undefined
-                  }
-                  className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
-                >
-                  <View className="h-14 w-14 items-center justify-center rounded-md3-md bg-surface-variant">
-                    <SymbolView
-                      name={{
-                        ios: 'folder.badge.plus',
-                        android: 'create_new_folder',
-                        web: 'create_new_folder',
-                      }}
-                      size={ICON_SIZES.large}
-                      tintColor={colors.onSurfaceVariant}
-                    />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-body-large text-on-surface">
-                      Add music folder
-                    </Text>
-                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      {isAdding
-                        ? 'Opening folder picker…'
-                        : 'Choose a folder to scan for music'}
-                    </Text>
-                  </View>
-                </Pressable>
-
-                {locations.map(location => {
+                {locations.map((location, index) => {
                   const { name, volume } = folderInfo(location.uri);
                   const isScanningThis =
                     isScanning && scanningLocationUri === location.uri;
                   return (
                     <View key={location.uri}>
-                      <RowSeparator
-                        dividerColor={dividerColor}
-                        insetStart={88}
-                      />
+                      {index > 0 ? (
+                        <RowSeparator
+                          dividerColor={dividerColor}
+                          insetStart={88}
+                        />
+                      ) : null}
                       <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
                         <View className="h-14 w-14 items-center justify-center rounded-md3-md bg-surface-variant">
                           <SymbolView
@@ -430,7 +397,7 @@ export default function SettingsScreen() {
                             accessibilityLabel={`Remove ${name}`}
                             android_ripple={{
                               color: rippleColor,
-                              borderless: true,
+                              foreground: true,
                             }}
                             style={({ pressed }) =>
                               pressed ? { opacity: 0.7 } : undefined
@@ -438,7 +405,7 @@ export default function SettingsScreen() {
                             onPress={() =>
                               confirmRemoveLocation(location, name)
                             }
-                            className="h-12 w-12 items-center justify-center rounded-md3-full"
+                            className="h-12 w-12 items-center justify-center overflow-hidden rounded-md3-full"
                           >
                             <SymbolView
                               name={{
@@ -458,12 +425,35 @@ export default function SettingsScreen() {
 
                 {locations.length === 0 ? (
                   <>
-                    <RowSeparator dividerColor={dividerColor} insetStart={88} />
                     <Text className="px-4 py-3 text-body-medium text-on-surface-variant">
                       No folders added yet
                     </Text>
                   </>
                 ) : null}
+              </View>
+
+              <View className="mt-3 overflow-hidden rounded-md3-full">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add music folder"
+                  disabled={isAdding}
+                  onPress={() => void addMusicFolder()}
+                  android_ripple={{ color: rippleColor }}
+                  className="h-12 w-full flex-row items-center justify-center gap-2 rounded-md3-full bg-primary-container px-5"
+                >
+                  <SymbolView
+                    name={{
+                      ios: 'folder.badge.plus',
+                      android: 'create_new_folder',
+                      web: 'create_new_folder',
+                    }}
+                    size={ICON_SIZES.medium}
+                    tintColor={colors.onPrimaryContainer}
+                  />
+                  <Text className="text-label-large font-medium text-on-primary-container">
+                    {isAdding ? 'Opening folder picker…' : 'Add music folder'}
+                  </Text>
+                </Pressable>
               </View>
 
               {locations.length > 0 ? (
@@ -473,14 +463,11 @@ export default function SettingsScreen() {
                     accessibilityLabel="Rescan library"
                     disabled={isScanning}
                     onPress={() => void refresh()}
-                    android_ripple={{ color: rippleColor, borderless: true }}
-                    className="h-12 w-full flex-row items-center justify-center gap-2 rounded-md3-full bg-primary-container px-5"
+                    android_ripple={{ color: rippleColor }}
+                    className="h-12 w-full flex-row items-center justify-center gap-2 rounded-md3-full border border-outline px-5"
                   >
                     {isScanning ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={colors.onPrimaryContainer}
-                      />
+                      <ActivityIndicator size="small" color={colors.primary} />
                     ) : (
                       <SymbolView
                         name={{
@@ -489,10 +476,10 @@ export default function SettingsScreen() {
                           web: 'refresh',
                         }}
                         size={ICON_SIZES.medium}
-                        tintColor={colors.onPrimaryContainer}
+                        tintColor={colors.primary}
                       />
                     )}
-                    <Text className="text-label-large font-medium text-on-primary-container">
+                    <Text className="text-label-large font-medium text-primary">
                       {isScanning ? 'Scanning…' : 'Rescan library'}
                     </Text>
                   </Pressable>
