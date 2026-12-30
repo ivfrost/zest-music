@@ -1,7 +1,7 @@
 import { MarqueeText } from '@/components/MarqueeText';
 import { ICON_SIZES } from '@/hooks/materialPalette';
-import { useAudioProgress } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { useCoverablePosition } from '@/hooks/usePlaybackState';
 import { PRESS_SCALE_ROW } from '@/theme/motion';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
@@ -22,7 +22,6 @@ type MiniPlayerProps = {
   artist: string;
   artworkUri: string | null;
   isPlaying: boolean;
-  isLoading: boolean;
   hasTrack: boolean;
   isSimilarQueue: boolean;
   durationSeconds: number;
@@ -38,7 +37,7 @@ type MiniPlayerProps = {
 
 /** Isolated so position ticks do not re-render the bar's controls. */
 function PlaybackProgress({ durationSeconds }: { durationSeconds: number }) {
-  const { positionSeconds } = useAudioProgress();
+  const positionSeconds = useCoverablePosition();
   const fraction =
     durationSeconds > 0
       ? Math.min(1, Math.max(0, positionSeconds / durationSeconds))
@@ -90,7 +89,6 @@ export function MiniPlayerContent({
   artist,
   artworkUri,
   isPlaying,
-  isLoading,
   hasTrack,
   isSimilarQueue,
   durationSeconds,
@@ -170,7 +168,7 @@ export function MiniPlayerContent({
               : `${title} by ${artist}`
           }
           accessibilityHint={
-            onLocate ? 'Long press to locate in Songs' : undefined
+            onLocate ? 'Long press to locate the song' : undefined
           }
           onPress={onExpand}
           onLongPress={onLocate}
@@ -195,7 +193,7 @@ export function MiniPlayerContent({
         size={44}
         iconSize={22}
         isPlaying={isPlaying}
-        disabled={!hasTrack || isLoading}
+        disabled={!hasTrack}
         onPress={onToggle}
         accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
       />
@@ -206,7 +204,7 @@ export function MiniPlayerContent({
           web: 'skip_next',
         }}
         accessibilityLabel="Next track"
-        disabled={!hasTrack || !canSkipNext || isLoading}
+        disabled={!canSkipNext}
         onPress={onNext}
         size={40}
         iconSize={22}

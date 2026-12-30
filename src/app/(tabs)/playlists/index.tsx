@@ -13,9 +13,10 @@ import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { deletePlaylist, setPlaylistPinned } from '@/db/library';
-import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { useCurrentSongUri } from '@/hooks/usePlaybackState';
 import {
   type PlaylistSummary,
   useLibraryDatabase,
@@ -30,7 +31,7 @@ import {
 } from '@/lib/listVirtualization';
 import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { spacing } from '@/theme';
-import { router, usePathname } from 'expo-router';
+import { router, useIsFocused, usePathname } from 'expo-router';
 import { type ComponentProps, Fragment, useMemo, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
 
@@ -70,6 +71,8 @@ function playlistActions(playlist: PlaylistSummary | null): string[] {
 }
 
 export default function PlaylistTab() {
+  const isFocused = useIsFocused();
+  const currentUri = useCurrentSongUri(isFocused);
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
   const { songs, releaseById } = useMusicLocations();
@@ -87,7 +90,6 @@ export default function PlaylistTab() {
   const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const currentRoute = usePathname();
   const { queueEnqueue, queuePlayNext } = useAudioActions();
-  const { currentUri } = useAudio();
   const [isCreating, setIsCreating] = useState(false);
   const [isDescending, setIsDescending] = useState(false);
   const [actionPlaylist, setActionPlaylist] = useState<PlaylistSummary | null>(

@@ -14,9 +14,10 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { SongRow } from '@/components/SongRow';
 import { useArtistImages } from '@/hooks/useArtistImages';
-import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { useCurrentSongUri } from '@/hooks/usePlaybackState';
 import { type PlaylistSummary, usePlaylists } from '@/hooks/usePlaylists';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useSimilarQueue } from '@/hooks/useSimilarQueue';
@@ -145,7 +146,7 @@ export function SearchOverlay({
     [songs, releaseById],
   );
   const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
-  const { currentUri } = useAudio();
+  const currentUri = useCurrentSongUri();
   const { playSimilar } = useSimilarQueue();
   const [actionSong, setActionSong] = useState<Song | null>(null);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);

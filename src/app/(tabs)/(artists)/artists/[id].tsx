@@ -8,9 +8,10 @@ import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { useArtistImages } from '@/hooks/useArtistImages';
-import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { useCurrentSongUri } from '@/hooks/usePlaybackState';
 import { usePreferences } from '@/hooks/usePreferences';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { ARTIST_HERO_SIZE } from '@/lib/artistImagePolicy';
@@ -30,7 +31,13 @@ import { artistImageSource } from '@/lib/preferences';
 import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { spacing } from '@/theme';
 import { Image } from 'expo-image';
-import { Stack, router, useLocalSearchParams, usePathname } from 'expo-router';
+import {
+  Stack,
+  router,
+  useIsFocused,
+  useLocalSearchParams,
+  usePathname,
+} from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
@@ -42,13 +49,14 @@ const ALBUM_ICON = {
 } as const;
 
 export default function ArtistDetailScreen() {
+  const isFocused = useIsFocused();
+  const currentUri = useCurrentSongUri(isFocused);
   const { id } = useLocalSearchParams<{ id: string }>();
   const currentRoute = usePathname();
   const { artists, songs, releaseById } = useMusicLocations();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const { preferences } = usePreferences();
   const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
-  const { currentUri } = useAudio();
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);

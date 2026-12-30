@@ -1,4 +1,5 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback } from 'react';
+import { useHeldWhileHidden } from './playerCover';
 
 export type PlayStats = {
   /** Last actual start this session, keyed by song URI. */
@@ -80,5 +81,5 @@ export function usePlayStats(enabled = true): PlayStats {
       enabled ? subscribeToPlayStats(listener) : () => {},
     [enabled],
   );
-  return useSyncExternalStore(subscribe, getPlayStats);
+  return useHeldWhileHidden(subscribe, getPlayStats);
 }

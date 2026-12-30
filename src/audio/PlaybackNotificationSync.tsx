@@ -1,7 +1,8 @@
 import { audioEngine } from '@/audio/audioEngine';
-import { useAudioActions } from '@/hooks/useAudio';
+import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { buildPlaybackNotificationInfo } from '@/lib/playbackMetadata';
+import { skipControls } from '@/lib/skipControls';
 import { useCallback, useEffect, useRef } from 'react';
 import {
   AudioManager,
@@ -22,9 +23,15 @@ const CONTROLS = [
   'seekTo',
 ] as const;
 
-function enablePlaybackControls() {
+function enablePlaybackControls(skip: ReturnType<typeof skipControls>) {
   for (const control of CONTROLS) {
-    void PlaybackNotificationManager.enableControl(control, true).catch(
+    const enabled =
+      control === 'nextTrack'
+        ? skip.canSkipNext
+        : control === 'previousTrack'
+          ? skip.canSkipPrevious
+          : true;
+    void PlaybackNotificationManager.enableControl(control, enabled).catch(
       () => {},
     );
   }
@@ -40,6 +47,14 @@ export function PlaybackNotificationSync() {
     useAudioActions();
   const { songs, artistNameById, releaseById, removedNowPlaying } =
     useMusicLocations();
+  const { queueIndex, queueUris, repeatMode } = useAudio();
+  const { canSkipNext, canSkipPrevious } = skipControls(
+    queueIndex,
+    queueUris.length,
+    repeatMode,
+  );
+  const skipRef = useRef({ canSkipNext, canSkipPrevious });
+  skipRef.current = { canSkipNext, canSkipPrevious };
 
   const libraryRef = useRef({
     songs,
@@ -54,7 +69,7 @@ export function PlaybackNotificationSync() {
     removedNowPlaying,
   };
 
-  const isPlayingRef = useRef(audioEngine.getSnapshot().isPlaying);
+  const wantsPlayRef = useRef(audioEngine.getSnapshot().wantsPlay);
   const togglePlaybackRef = useRef(togglePlayback);
   togglePlaybackRef.current = togglePlayback;
   const stopAndClearQueueRef = useRef(stopAndClearQueue);
@@ -65,7 +80,6 @@ export function PlaybackNotificationSync() {
   playNextRef.current = playNext;
   const playPreviousRef = useRef(playPrevious);
   playPreviousRef.current = playPrevious;
-  const wasPlayingBeforeInterruption = useRef(false);
   const controlsApplied = useRef(false);
   const permissionRequested = useRef(false);
   const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -85,8 +99,8 @@ export function PlaybackNotificationSync() {
 
   const showCurrent = useCallback(() => {
     const snapshot = audioEngine.getSnapshot();
-    const { currentUri, isPlaying, duration } = snapshot;
-    isPlayingRef.current = isPlaying;
+    const { currentUri, isPlaying, wantsPlay, duration } = snapshot;
+    wantsPlayRef.current = wantsPlay;
 
     if (!currentUri) {
       controlsApplied.current = false;
@@ -117,7 +131,7 @@ export function PlaybackNotificationSync() {
       removedNowPlaying: libraries.removedNowPlaying,
       durationSeconds: duration,
       elapsedSeconds: snapshot.currentTime,
-      isPlaying,
+      isPlaying: wantsPlay,
     });
     lastSentElapsed.current = snapshot.currentTime;
 
@@ -127,7 +141,7 @@ export function PlaybackNotificationSync() {
         // Some Android versions only apply control flags once a session exists.
         if (!controlsApplied.current) {
           controlsApplied.current = true;
-          enablePlaybackControls();
+          enablePlaybackControls(skipRef.current);
         }
       },
       error => {
@@ -161,7 +175,7 @@ export function PlaybackNotificationSync() {
       ios: { category: 'playback', mode: 'default' },
     });
 
-    enablePlaybackControls();
+    enablePlaybackControls(skipRef.current);
   }, []);
 
   useEffect(() => {
@@ -173,27 +187,20 @@ export function PlaybackNotificationSync() {
             shouldResume: event.shouldResume,
           });
         }
-        if (event.type === 'began') {
-          wasPlayingBeforeInterruption.current = isPlayingRef.current;
-          if (isPlayingRef.current) void togglePlaybackRef.current();
-        } else if (event.type === 'ended' && event.shouldResume) {
-          if (wasPlayingBeforeInterruption.current && !isPlayingRef.current) {
-            void togglePlaybackRef.current();
-          }
-        }
+        audioEngine.handleInterruption(event);
       },
     );
 
     const play = PlaybackNotificationManager.addEventListener(
       'playbackNotificationPlay',
       () => {
-        if (!isPlayingRef.current) void togglePlaybackRef.current();
+        if (!wantsPlayRef.current) void togglePlaybackRef.current();
       },
     );
     const pause = PlaybackNotificationManager.addEventListener(
       'playbackNotificationPause',
       () => {
-        if (isPlayingRef.current) void togglePlaybackRef.current();
+        if (wantsPlayRef.current) void togglePlaybackRef.current();
       },
     );
     const stop = PlaybackNotificationManager.addEventListener(
@@ -233,6 +240,13 @@ export function PlaybackNotificationSync() {
     };
   }, []);
 
+  // The queue decides which skip buttons work, never the loading state.
+  useEffect(() => {
+    enqueueNotification(async () => {
+      enablePlaybackControls({ canSkipNext, canSkipPrevious });
+    });
+  }, [canSkipNext, canSkipPrevious, enqueueNotification]);
+
   // Repaint the notification when the library metadata behind it changes.
   useEffect(() => {
     showCurrent();
@@ -243,15 +257,17 @@ export function PlaybackNotificationSync() {
   useEffect(() => {
     let lastUri: string | null | undefined;
     let lastPlaying: boolean | undefined;
+    let lastWantsPlay: boolean | undefined;
     let lastDuration: number | undefined;
 
     const refreshIfChanged = () => {
       const snapshot = audioEngine.getSnapshot();
-      isPlayingRef.current = snapshot.isPlaying;
+      wantsPlayRef.current = snapshot.wantsPlay;
 
       const metadataChanged =
         snapshot.currentUri !== lastUri ||
         snapshot.isPlaying !== lastPlaying ||
+        snapshot.wantsPlay !== lastWantsPlay ||
         snapshot.duration !== lastDuration;
       const threshold = snapshot.isPlaying
         ? PLAYING_SEEK_THRESHOLD_SECONDS
@@ -264,6 +280,7 @@ export function PlaybackNotificationSync() {
 
       lastUri = snapshot.currentUri;
       lastPlaying = snapshot.isPlaying;
+      lastWantsPlay = snapshot.wantsPlay;
       lastDuration = snapshot.duration;
       showCurrent();
     };
@@ -271,8 +288,9 @@ export function PlaybackNotificationSync() {
     const initial = audioEngine.getSnapshot();
     lastUri = initial.currentUri;
     lastPlaying = initial.isPlaying;
+    lastWantsPlay = initial.wantsPlay;
     lastDuration = initial.duration;
-    isPlayingRef.current = initial.isPlaying;
+    wantsPlayRef.current = initial.wantsPlay;
 
     const unsubscribe = audioEngine.subscribe(refreshIfChanged);
     return () => {

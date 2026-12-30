@@ -2,11 +2,12 @@ import { createQueueFromSongList } from '@/audio/trackHelpers';
 import { IconButton } from '@/components/IconButton';
 import { PressableScale } from '@/components/PressableScale';
 import { addSongToPlaylist } from '@/db/library';
-import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useDiscoverVersion, useLibraryMatcher } from '@/hooks/useDiscover';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useFavoriteSync } from '@/hooks/useListenBrainz';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { useCurrentSongUri } from '@/hooks/usePlaybackState';
 import { useLibraryDatabase } from '@/hooks/usePlaylists';
 import { getDiscoverStore, notifyDiscover } from '@/lib/discover/service';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
@@ -23,7 +24,7 @@ export function GotItCard() {
   const { playlistId: favoritesId } = useFavorites();
   const { noteFavoriteChange } = useFavoriteSync();
   const { playTrack } = useAudioActions();
-  const { currentUri } = useAudio();
+  const currentUri = useCurrentSongUri();
   const currentRoute = usePathname();
 
   useEffect(() => {

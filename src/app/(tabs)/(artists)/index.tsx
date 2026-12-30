@@ -15,9 +15,10 @@ import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { TabMenuButton } from '@/components/TabMenuButton';
 import { TabScreen } from '@/components/TabScreen';
 import { useArtistImages } from '@/hooks/useArtistImages';
-import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { useCurrentSongUri } from '@/hooks/usePlaybackState';
 import { usePreferences } from '@/hooks/usePreferences';
 import { artistImageUrl } from '@/lib/artistImages';
 import { artistSongs as songsForArtist } from '@/lib/artistSongs';
@@ -29,7 +30,7 @@ import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { useTabReselect } from '@/lib/tabReselect';
 import { spacing } from '@/theme';
 import type { Artist } from '@/types/artists';
-import { router, usePathname } from 'expo-router';
+import { router, useIsFocused, usePathname } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
@@ -49,6 +50,8 @@ const SORT_OPTIONS = ['Name A–Z', 'Name Z–A'];
 const ARTIST_ACTIONS = ['Play all next', 'Add all to queue', 'Add to playlist'];
 
 export default function ArtistTab() {
+  const isFocused = useIsFocused();
+  const currentUri = useCurrentSongUri(isFocused);
   const { artists, songs, isScanning: isLibraryLoading } = useMusicLocations();
   const songCountByArtist = useMemo(() => {
     const counts = new Map<string, number>();
@@ -136,7 +139,6 @@ export default function ArtistTab() {
   const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);
   const currentRoute = usePathname();
   const { queueEnqueue, queuePlayNext } = useAudioActions();
-  const { currentUri } = useAudio();
   const [actionArtist, setActionArtist] = useState<Artist | null>(null);
   const [pickerSongIds, setPickerSongIds] = useState<readonly string[] | null>(
     null,

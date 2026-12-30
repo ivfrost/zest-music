@@ -17,12 +17,21 @@ import {
   TAB_BAR_HEIGHT,
 } from '@/lib/layout';
 import { requestLocateSong } from '@/lib/locateSong';
+import { setPlayerCovering } from '@/lib/playerCover';
 import { openSearch } from '@/lib/searchOverlay';
+import { skipControls } from '@/lib/skipControls';
 import { radius } from '@/theme';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   BackHandler,
   PanResponder,
@@ -40,12 +49,23 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+/** Keeps the last render of something that cannot be seen. */
+const HeldWhileHidden = memo(
+  ({ children }: { hidden: boolean; children: ReactNode }) => children,
+  (_previous, next) => next.hidden,
+);
+
 type PlayerLayerProps = {
   layoutHeight: number;
   onAddToPlaylist: (songId: string) => void;
   onSnackbar: (text: string) => void;
 };
 
+/**
+ * Owns the mini and full player. It is a child of the tabs layout so playback
+ * state changes re-render this layer only, rather than the whole tab
+ * navigator and every mounted tab screen.
+ */
 /** Shows the playing song where its queue started, or in Songs. */
 function useLocateCurrentSong() {
   const { currentUri, queueRoute } = useAudio();
@@ -67,11 +87,6 @@ function useLocateCurrentSong() {
   }, [currentUri, queueRoute, playlists]);
 }
 
-/**
- * Owns the mini and full player. It is a child of the tabs layout so playback
- * state changes re-render this layer only, rather than the whole tab
- * navigator and every mounted tab screen.
- */
 export function PlayerLayer({
   layoutHeight,
   onAddToPlaylist,
@@ -131,56 +146,6 @@ export function PlayerLayer({
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
-  // Swipe bursts update the engine immediately so the next track starts at
-  // once. Controls freeze on the previously displayed track until the burst
-  // settles, then sync once to the latest state.
-  const latestPlaybackRef = useRef({
-    uri: currentUri,
-    isPlaying,
-    isLoading,
-    duration: durationSeconds,
-  });
-  latestPlaybackRef.current = {
-    uri: currentUri,
-    isPlaying,
-    isLoading,
-    duration: durationSeconds,
-  };
-  const [displayedPlayback, setDisplayedPlayback] = useState(
-    latestPlaybackRef.current,
-  );
-  const [isSwipeSettling, setIsSwipeSettling] = useState(false);
-  const swipeSettleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (swipeSettleTimer.current) return;
-    setDisplayedPlayback(prev =>
-      prev.uri === currentUri &&
-      prev.isPlaying === isPlaying &&
-      prev.isLoading === isLoading &&
-      prev.duration === durationSeconds
-        ? prev
-        : { uri: currentUri, isPlaying, isLoading, duration: durationSeconds },
-    );
-  }, [currentUri, isPlaying, isLoading, durationSeconds]);
-
-  const handleCoverSwipeCommit = useCallback(() => {
-    if (swipeSettleTimer.current) clearTimeout(swipeSettleTimer.current);
-    setIsSwipeSettling(true);
-    swipeSettleTimer.current = setTimeout(() => {
-      swipeSettleTimer.current = null;
-      setDisplayedPlayback(latestPlaybackRef.current);
-      setIsSwipeSettling(false);
-    }, 320);
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (swipeSettleTimer.current) clearTimeout(swipeSettleTimer.current);
-    },
-    [],
-  );
-
   const { currentSong, currentTitle, currentArtist } = useMemo(
     () => getCurrentTrackInfo(songs, currentUri, artistNameById, isLoading),
     [songs, currentUri, artistNameById, isLoading],
@@ -220,15 +185,16 @@ export function PlayerLayer({
   }, [currentSong, releaseById, removedNowPlaying]);
   const playingArtworkUri = removedNowPlaying?.artworkUri ?? currentArtworkUri;
   const hasTrack = Boolean(currentUri || removedNowPlaying);
-  const canSkipNext =
-    hasTrack &&
-    queueIndex >= 0 &&
-    (queueIndex < queueUris.length - 1 || repeatMode === 'all');
+  const { canSkipNext, canSkipPrevious } = skipControls(
+    queueIndex,
+    queueUris.length,
+    repeatMode,
+  );
 
-  const displayedUri = displayedPlayback.uri;
-  const displayedIsPlaying = displayedPlayback.isPlaying;
-  const displayedIsLoading = displayedPlayback.isLoading;
-  const displayedDuration = displayedPlayback.duration;
+  const displayedUri = currentUri;
+  const displayedIsPlaying = isPlaying;
+  const displayedIsLoading = isLoading;
+  const displayedDuration = durationSeconds;
   const {
     currentSong: displayedSong,
     currentTitle: displayedTitleRaw,
@@ -310,74 +276,29 @@ export function PlayerLayer({
     },
     [queueUris, songByUri, releaseById],
   );
-  const previousCover = useMemo(() => {
-    if (!hasTrack) return null;
-    if (queueIndex > 0) {
-      return {
-        artworkUri: coverArtworkAt(queueIndex - 1),
-        trackKey: queueUris[queueIndex - 1] ?? `prev-${queueIndex - 1}`,
-      };
-    }
-    // playPrevious restarts the current track at the start of the queue.
-    return {
-      artworkUri: playingArtworkUri ?? null,
-      trackKey: `${currentUri ?? 'current'}#restart`,
-    };
-  }, [
-    hasTrack,
-    queueIndex,
-    coverArtworkAt,
-    queueUris,
-    currentUri,
-    playingArtworkUri,
-  ]);
-  const nextCover = useMemo(() => {
-    if (!hasTrack || queueIndex < 0 || queueUris.length === 0) return null;
-    const nextIndex =
-      queueIndex + 1 < queueUris.length
-        ? queueIndex + 1
-        : repeatMode === 'all'
-          ? 0
-          : -1;
-    if (nextIndex < 0) return null;
-    const currentKey = queueUris[queueIndex] ?? currentUri ?? 'current';
-    const nextKey = queueUris[nextIndex] ?? `next-${nextIndex}`;
-    return {
-      artworkUri: coverArtworkAt(nextIndex),
-      trackKey: nextKey === currentKey ? `${nextKey}#repeat` : nextKey,
-    };
-  }, [hasTrack, queueIndex, queueUris, repeatMode, coverArtworkAt, currentUri]);
-  // Keep nearby covers decoded so fast swipes show the neighbor immediately.
-  const nearbyArtworkUris = useMemo(() => {
-    if (!hasTrack || queueIndex < 0 || queueUris.length === 0) return [];
-    const uris = new Set<string>();
-    for (let offset = -2; offset <= 6; offset += 1) {
-      const targetIndex = queueIndex + offset;
-      let index = targetIndex;
-      if (repeatMode === 'all' && targetIndex >= queueUris.length) {
-        index = targetIndex % queueUris.length;
+  const queueCovers = useMemo(
+    () => ({
+      uris: queueUris,
+      index: queueIndex,
+      wraps: repeatMode === 'all',
+      coverAt: coverArtworkAt,
+    }),
+    [queueUris, queueIndex, repeatMode, coverArtworkAt],
+  );
+  /** A swipe landed. Loads at once: the finger is up and the cover at rest. */
+  const settleCoverSlot = useCallback(
+    (slot: number) => {
+      if (slot >= 0) {
+        void playQueueTrackAt(slot % queueUris.length, { skip: false });
+      } else if (queueIndex > 0) {
+        void playQueueTrackAt(0, { skip: false });
+      } else {
+        // Swiping back from the first song restarts it.
+        void playPrevious({ restartCurrent: false });
       }
-      if (index < 0 || index >= queueUris.length) continue;
-      const artworkUri = coverArtworkAt(index);
-      if (artworkUri) uris.add(artworkUri);
-    }
-    if (playingArtworkUri) uris.add(playingArtworkUri);
-    return [...uris];
-  }, [
-    hasTrack,
-    queueIndex,
-    queueUris.length,
-    repeatMode,
-    coverArtworkAt,
-    playingArtworkUri,
-  ]);
-
-  useEffect(() => {
-    if (nearbyArtworkUris.length === 0) return;
-    void Image.prefetch(nearbyArtworkUris, {
-      cachePolicy: 'memory-disk',
-    }).catch(() => {});
-  }, [nearbyArtworkUris]);
+    },
+    [playQueueTrackAt, playPrevious, queueIndex, queueUris.length],
+  );
 
   const queueTracks = useMemo(() => {
     if (queueUris.length === 0) return [];
@@ -430,12 +351,24 @@ export function PlayerLayer({
   );
 
   const expandedProgress = useSharedValue(0);
+  // Screens behind must be current from the first frame that shows them.
+  const [isRevealing, setIsRevealing] = useState(false);
+  const isCovering = isPlayerExpanded && !isRevealing;
+  useEffect(() => {
+    setPlayerCovering(isCovering);
+    return () => setPlayerCovering(false);
+  }, [isCovering]);
+  const finishClosing = useCallback(() => {
+    setIsPlayerExpanded(false);
+    setIsRevealing(false);
+  }, []);
 
   const closePlayer = useCallback(() => {
+    setIsRevealing(true);
     expandedProgress.value = withTiming(0, { duration: 220 }, finished => {
-      if (finished) scheduleOnRN(setIsPlayerExpanded, false);
+      if (finished) scheduleOnRN(finishClosing);
     });
-  }, [expandedProgress]);
+  }, [expandedProgress, finishClosing]);
   const openArtist = useCallback(
     (artistId: string) => {
       closePlayer();
@@ -494,11 +427,14 @@ export function PlayerLayer({
     };
   });
 
+  // A drag on the up next sheet scrolls it and must not collapse the player.
+  const isTouchingQueue = useRef(false);
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_event, gesture) => {
-          if (!currentUri) return false;
+          if (!currentUri || isTouchingQueue.current) return false;
           if (gesture.x0 >= windowWidth - 32) return false;
           if (!isPlayerExpanded) {
             return (
@@ -507,6 +443,9 @@ export function PlayerLayer({
           }
 
           return gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx);
+        },
+        onPanResponderGrant: () => {
+          if (isPlayerExpanded) setIsRevealing(true);
         },
         onPanResponderMove: (_event, gesture) => {
           const travelDistance = Math.max(
@@ -524,11 +463,12 @@ export function PlayerLayer({
                 0,
                 { duration: 220 },
                 finished => {
-                  if (finished) runOnJS(setIsPlayerExpanded)(false);
+                  if (finished) runOnJS(finishClosing)();
                 },
               );
             } else {
               expandedProgress.value = withTiming(1, { duration: 240 });
+              setIsRevealing(false);
             }
             return;
           }
@@ -541,6 +481,7 @@ export function PlayerLayer({
           }
         },
         onPanResponderTerminate: () => {
+          setIsRevealing(false);
           expandedProgress.value = withTiming(isPlayerExpanded ? 1 : 0, {
             duration: 180,
           });
@@ -549,6 +490,7 @@ export function PlayerLayer({
     [
       currentUri,
       expandedProgress,
+      finishClosing,
       isPlayerExpanded,
       layoutHeight,
       miniPlayerBottom,
@@ -562,15 +504,13 @@ export function PlayerLayer({
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
-        expandedProgress.value = withTiming(0, { duration: 220 }, finished => {
-          if (finished) scheduleOnRN(setIsPlayerExpanded, false);
-        });
+        closePlayer();
         return true;
       },
     );
 
     return () => subscription.remove();
-  }, [expandedProgress, isPlayerExpanded]);
+  }, [closePlayer, isPlayerExpanded]);
 
   useEffect(() => {
     if (!playbackError) return;
@@ -595,27 +535,28 @@ export function PlayerLayer({
         pointerEvents={isPlayerExpanded ? 'none' : 'auto'}
         style={[{ flex: 1 }, playerContentAnimatedStyle]}
       >
-        <MiniPlayerContent
-          title={hasTrack ? playingTitle : 'Nothing playing'}
-          artist={hasTrack ? playingArtist : 'Choose a song to start'}
-          artworkUri={playingArtworkUri}
-          isPlaying={isPlaying}
-          isLoading={isLoading}
-          hasTrack={hasTrack}
-          isSimilarQueue={isSimilarQueue}
-          durationSeconds={durationSeconds}
-          onToggle={togglePlayback}
-          onNext={playNext}
-          canSkipNext={canSkipNext}
-          onSearch={openSearch}
-          onLocate={locateCurrentSong}
-          onExpand={() => {
-            expandedProgress.value = withTiming(1, { duration: 240 });
-            setIsPlayerExpanded(true);
-          }}
-          iconColor={colors.onSurface}
-          rippleColor={rippleColor}
-        />
+        <HeldWhileHidden hidden={isCovering}>
+          <MiniPlayerContent
+            title={hasTrack ? playingTitle : 'Nothing playing'}
+            artist={hasTrack ? playingArtist : 'Choose a song to start'}
+            artworkUri={playingArtworkUri}
+            isPlaying={isPlaying}
+            hasTrack={hasTrack}
+            isSimilarQueue={isSimilarQueue}
+            durationSeconds={durationSeconds}
+            onToggle={togglePlayback}
+            onNext={playNext}
+            canSkipNext={canSkipNext}
+            onSearch={openSearch}
+            onLocate={locateCurrentSong}
+            onExpand={() => {
+              expandedProgress.value = withTiming(1, { duration: 240 });
+              setIsPlayerExpanded(true);
+            }}
+            iconColor={colors.onSurface}
+            rippleColor={rippleColor}
+          />
+        </HeldWhileHidden>
       </Animated.View>
       <Animated.View
         pointerEvents={isPlayerExpanded ? 'auto' : 'none'}
@@ -637,22 +578,22 @@ export function PlayerLayer({
           artistLinks={displayedArtistLinks}
           album={displayedAlbum}
           artworkUri={playingArtworkUri}
-          previousCover={previousCover}
-          nextCover={nextCover}
+          queueCovers={queueCovers}
+          onSettleSlot={settleCoverSlot}
           queueLabel={queueLabel}
-          trackKey={currentUri}
           artworkSize={Math.min(windowWidth - 64, layoutHeight * 0.44)}
           isPlaying={displayedIsPlaying}
-          isLoading={displayedIsLoading}
           isShuffling={isShuffling}
           repeatMode={repeatMode}
-          durationSeconds={displayedDuration}
+          // The library's figure shows at once; the engine's arrives after loading.
+          durationSeconds={displayedSong?.duration ?? displayedDuration}
           onShuffle={toggleShuffle}
           onLoop={toggleLoop}
           onPrevious={() => void playPrevious()}
-          onSwipePrevious={() => void playPrevious({ restartCurrent: false })}
           onToggle={() => void togglePlayback()}
           onNext={() => void playNext()}
+          canSkipPrevious={canSkipPrevious}
+          canSkipNext={canSkipNext}
           onSeek={seekTo}
           onCollapse={closePlayer}
           onAddToPlaylist={
@@ -672,11 +613,12 @@ export function PlayerLayer({
           onOpenAlbum={openAlbum}
           queueTracks={queueTracks}
           pausedTracks={pausedTracks}
+          onQueueTouch={isTouching => {
+            isTouchingQueue.current = isTouching;
+          }}
           onSelectQueueTrack={index => {
             void playQueueTrackAt(index);
           }}
-          progressFrozen={isSwipeSettling}
-          onCoverSwipeCommit={handleCoverSwipeCommit}
           colors={colors}
           rippleColor={rippleColor}
         />
@@ -713,10 +655,11 @@ export function MiniPlayerAccessory() {
     : null;
   const playingArtworkUri = removedNowPlaying?.artworkUri ?? currentArtworkUri;
   const hasTrack = Boolean(currentUri || removedNowPlaying);
-  const canSkipNext =
-    hasTrack &&
-    queueIndex >= 0 &&
-    (queueIndex < queueUris.length - 1 || repeatMode === 'all');
+  const { canSkipNext } = skipControls(
+    queueIndex,
+    queueUris.length,
+    repeatMode,
+  );
   const locateCurrentSong = useLocateCurrentSong();
 
   return (
@@ -725,7 +668,6 @@ export function MiniPlayerAccessory() {
       artist={hasTrack ? playingArtist : 'Choose a song to start'}
       artworkUri={playingArtworkUri}
       isPlaying={isPlaying}
-      isLoading={isLoading}
       hasTrack={hasTrack}
       isSimilarQueue={isSimilarQueue}
       durationSeconds={durationSeconds}

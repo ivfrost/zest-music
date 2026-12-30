@@ -21,10 +21,11 @@ import {
   reorderPlaylistSongs,
   setPlaylistCoverSong,
 } from '@/db/library';
-import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useFavoriteSync } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { useCurrentSongUri } from '@/hooks/usePlaybackState';
 import {
   useLibraryDatabase,
   usePlaylistSongIds,
@@ -130,7 +131,7 @@ export default function PlaylistDetailScreen() {
   }, [pendingOrder, songIds]);
 
   const isFocused = useIsFocused();
-  const { currentUri } = useAudio();
+  const currentUri = useCurrentSongUri(isFocused);
   const locateRequest = useLocateSongRequest();
   const listRef = useRef<FlatList<Song>>(null);
   const [listHeight, setListHeight] = useState(0);

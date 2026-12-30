@@ -20,6 +20,11 @@ import {
   touchCacheEntry,
 } from './audioCache';
 
+/** A skip this soon after the previous one is part of a burst. */
+const SKIP_BURST_MS = 350;
+/** How long a burst must pause before the track it landed on loads. */
+const SKIP_SETTLE_MS = 220;
+
 /** Output categories that are the phone itself. Everything else is external. */
 const BUILT_IN_OUTPUTS = new Set(['Built-in Speaker', 'Built-in Earpiece']);
 
@@ -31,6 +36,11 @@ interface PlaybackState {
   /** Bumped to rebuild the native source node for the same `sourceUri`. */
   sourceGeneration: number;
   isPlaying: boolean;
+  /**
+   * Whether playback should be running. Controls show this: unlike `isPlaying`
+   * it holds while a track loads, and only commands and real stops change it.
+   */
+  wantsPlay: boolean;
   isLoading: boolean;
   currentTime: number;
   duration: number;
@@ -53,12 +63,16 @@ class AudioEngine {
   private handle: AudioTagHandle | null = null;
   private mediaSource: MediaElementAudioSourceNode | null = null;
   private loadId = 0;
+  private lastSkipAt = Number.NEGATIVE_INFINITY;
+  /** The load waiting for a burst to end. A newer load or stop outdates it. */
+  private settlingLoadId = -1;
   private endedNaturally = false;
   private state: PlaybackState = {
     currentUri: null,
     sourceUri: null,
     sourceGeneration: 0,
     isPlaying: false,
+    wantsPlay: false,
     isLoading: false,
     currentTime: 0,
     duration: 0,
@@ -85,6 +99,7 @@ class AudioEngine {
   private playReported = false;
   private pendingStartAt = 0;
   private autoplayOnLoad = true;
+  private resumeAfterInterruption = false;
   /** Open SAF descriptor for the current track, if the provider supplied one. */
   private fdHandle: number | null = null;
   /**
@@ -147,7 +162,7 @@ class AudioEngine {
 
         if (Platform.OS === 'ios') {
           // AVAudioSession reports losing the active route as this reason.
-          if (reason === 'OldDeviceUnavailable' && this.state.isPlaying) {
+          if (reason === 'OldDeviceUnavailable' && this.state.wantsPlay) {
             if (__DEV__) console.info('[Audio] Output route lost, pausing');
             this.releaseOutputFocus();
             this.pause();
@@ -164,7 +179,7 @@ class AudioEngine {
           this.externalOutputs.size > 0 && external.size === 0;
         this.externalOutputs = external;
 
-        if (lostLastExternal && this.state.isPlaying) {
+        if (lostLastExternal && this.state.wantsPlay) {
           if (__DEV__) {
             console.info('[Audio] External output disconnected, pausing');
           }
@@ -223,8 +238,17 @@ class AudioEngine {
 
   getCurrentTime = (): number => this.state.currentTime;
 
-  handlePositionChange = (seconds: number) => {
-    if (Number.isFinite(seconds)) {
+  /** Events still arriving from a replaced source are dropped. */
+  handlePositionChange = (
+    sourceUri: string | null,
+    generation: number,
+    seconds: number,
+  ) => {
+    if (
+      sourceUri === this.state.sourceUri &&
+      generation === this.state.sourceGeneration &&
+      Number.isFinite(seconds)
+    ) {
       this.update({ currentTime: Math.max(0, seconds) });
     }
   };
@@ -251,6 +275,13 @@ class AudioEngine {
     const currentTime = Math.max(0, Math.min(seconds, maximum));
     this.handle?.seekToTime(currentTime);
   };
+
+  /** Whether `uri` is the track that a seek would move right now. */
+  canSeek = (uri: string | null): boolean =>
+    this.handle !== null && this.state.currentUri === uri;
+
+  /** How far into the track the listener is; a track still loading is at 0. */
+  getHeardSeconds = (): number => (this.handle ? this.state.currentTime : 0);
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -287,6 +318,7 @@ class AudioEngine {
       next.sourceUri === previous.sourceUri &&
       next.sourceGeneration === previous.sourceGeneration &&
       next.isPlaying === previous.isPlaying &&
+      next.wantsPlay === previous.wantsPlay &&
       next.isLoading === previous.isLoading &&
       next.currentTime === previous.currentTime &&
       next.duration === previous.duration
@@ -312,6 +344,10 @@ class AudioEngine {
    * Prepares a track and starts it. With `announce: false`, the current track
    * stays on screen until this one is ready. This avoids flicker when a queued
    * file is gone.
+   *
+   * With `skip: true`, a track change that follows another within a moment is
+   * announced at once but loads only when the skipping pauses, so songs passed
+   * over are never opened, played or counted.
    */
   async load(
     uri: string,
@@ -319,15 +355,28 @@ class AudioEngine {
       autoplay?: boolean;
       startAtSeconds?: number;
       announce?: boolean;
+      skip?: boolean;
     } = {},
   ) {
-    const { autoplay = true, startAtSeconds = 0, announce = true } = options;
+    const {
+      autoplay = true,
+      startAtSeconds = 0,
+      announce = true,
+      skip = false,
+    } = options;
     const loadId = ++this.loadId;
+    let inBurst = false;
+    if (skip) {
+      const now = Date.now();
+      inBurst = now - this.lastSkipAt < SKIP_BURST_MS;
+      this.lastSkipAt = now;
+    }
     this.endedNaturally = false;
     this.playReported = false;
     this.pendingStartAt = Math.max(0, startAtSeconds);
     this.autoplayOnLoad = autoplay;
     this.releaseSource();
+    this.update({ wantsPlay: autoplay });
     if (announce) {
       this.update({
         currentUri: uri,
@@ -339,6 +388,13 @@ class AudioEngine {
       });
     }
 
+    if (inBurst) {
+      this.settlingLoadId = loadId;
+      await new Promise(resolve => setTimeout(resolve, SKIP_SETTLE_MS));
+      if (loadId !== this.loadId) return;
+      this.settlingLoadId = -1;
+    }
+
     try {
       const sourceUri = await this.resolveSource(uri, loadId);
       if (loadId !== this.loadId || !sourceUri) return;
@@ -347,7 +403,12 @@ class AudioEngine {
       if (loadId !== this.loadId) return;
       if (announce) {
         console.error('[Audio] Could not prepare track', { uri, error });
-        this.update({ currentUri: null, isPlaying: false, isLoading: false });
+        this.update({
+          currentUri: null,
+          isPlaying: false,
+          wantsPlay: false,
+          isLoading: false,
+        });
       }
       throw error;
     }
@@ -408,7 +469,8 @@ class AudioEngine {
   handleError = (error: Error) => {
     console.error('[Audio] Playback error', error);
     this.releaseOutputFocus();
-    this.update({ isPlaying: false, isLoading: false });
+    this.autoplayOnLoad = false;
+    this.update({ isPlaying: false, wantsPlay: false, isLoading: false });
   };
 
   async play() {
@@ -418,19 +480,21 @@ class AudioEngine {
       // Still preparing the source: play once it loads.
       if (this.state.isLoading) {
         this.autoplayOnLoad = true;
-        this.update({ isPlaying: true });
+        this.update({ wantsPlay: true });
       }
       return;
     }
 
     this.requestOutputFocus();
     this.handle.play();
-    this.update({ isPlaying: true });
+    this.update({ isPlaying: true, wantsPlay: true });
   }
 
   pause() {
     this.handle?.pause();
-    this.update({ isPlaying: false });
+    // A source still being prepared must not start once it is ready.
+    if (!this.handle) this.autoplayOnLoad = false;
+    this.update({ isPlaying: false, wantsPlay: false });
   }
 
   stop() {
@@ -446,14 +510,32 @@ class AudioEngine {
       currentUri: null,
       sourceUri: null,
       isPlaying: false,
+      wantsPlay: false,
       isLoading: false,
       currentTime: 0,
       duration: 0,
     });
   }
 
+  /** Nothing follows the track that ended. */
+  endQueue() {
+    this.update({ isPlaying: false, wantsPlay: false });
+  }
+
+  /** Another app took audio focus, or gave it back. */
+  handleInterruption(event: { type: string; shouldResume?: boolean }) {
+    if (event.type === 'began') {
+      this.resumeAfterInterruption = this.state.wantsPlay;
+      if (this.state.wantsPlay) this.pause();
+    } else if (event.type === 'ended' && event.shouldResume) {
+      if (this.resumeAfterInterruption && !this.state.wantsPlay) {
+        void this.play();
+      }
+    }
+  }
+
   async togglePlayback() {
-    if (this.state.isPlaying) {
+    if (this.state.wantsPlay) {
       this.pause();
     } else {
       await this.play();
@@ -469,14 +551,14 @@ class AudioEngine {
       // Still preparing the source: start from zero once it loads.
       if (this.state.isLoading) {
         this.autoplayOnLoad = true;
-        this.update({ isPlaying: true, currentTime: 0 });
+        this.update({ wantsPlay: true, currentTime: 0 });
       }
       return;
     }
 
     this.handle.seekToTime(0);
     this.handle.play();
-    this.update({ isPlaying: true, currentTime: 0 });
+    this.update({ isPlaying: true, wantsPlay: true, currentTime: 0 });
   }
 
   /**
@@ -497,6 +579,7 @@ class AudioEngine {
     this.update({
       sourceGeneration: this.state.sourceGeneration + 1,
       isPlaying: false,
+      wantsPlay: true,
       isLoading: true,
       currentTime: 0,
     });
@@ -628,6 +711,9 @@ class AudioEngine {
    * copy. This never throws.
    */
   async prefetch(uri: string): Promise<void> {
+    // Neighbors of a track that is only being passed over are wasted work.
+    if (this.settlingLoadId === this.loadId) return;
+
     if (uri.startsWith('content://') && this.fdSourceStatus !== 'unusable') {
       if (uri === this.state.currentUri || this.prewarmedSources.has(uri)) {
         return;

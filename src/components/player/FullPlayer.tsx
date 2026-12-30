@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   FlatList,
@@ -31,13 +32,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { audioEngine } from '@/audio/audioEngine';
 import { FilterDropdown } from '@/components/FilterDropdown';
 import { IconButton } from '@/components/IconButton';
 import { MarqueeText } from '@/components/MarqueeText';
 import { PlayButton } from '@/components/PlayButton';
 import { ICON_SIZES } from '@/hooks/materialPalette';
-import { useAudioProgress } from '@/hooks/useAudio';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { usePlaybackPosition } from '@/hooks/usePlaybackState';
 import { openExternalSearch } from '@/lib/externalSearch';
 import {
   LIBRARY_LIST_PROPS,
@@ -52,7 +54,8 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { type CoverQueue, CoverStrip } from './CoverStrip';
 
 type MaterialColors = ReturnType<typeof useMaterialTheme>['colors'];
 
@@ -119,24 +122,20 @@ type FullPlayerProps = {
   /** `id` is null when the playing file is no longer in the library. */
   album: { id: string | null; title: string } | null;
   artworkUri: string | null;
-  previousCover: { artworkUri: string | null; trackKey: string } | null;
-  nextCover: { artworkUri: string | null; trackKey: string } | null;
+  queueCovers: CoverQueue;
   queueLabel: string;
-  trackKey: string | null;
   artworkSize: number;
   isPlaying: boolean;
-  isLoading: boolean;
-  progressFrozen?: boolean;
-  onCoverSwipeCommit?: () => void;
   isShuffling: boolean;
   repeatMode: RepeatMode;
   durationSeconds: number;
   onShuffle: () => void;
   onLoop: () => void;
   onPrevious: () => void | Promise<void>;
-  onSwipePrevious?: () => void | Promise<void>;
   onToggle: () => void;
   onNext: () => void | Promise<void>;
+  canSkipPrevious: boolean;
+  canSkipNext: boolean;
   onSeek: (seconds: number) => void;
   onCollapse: () => void;
   onAddToPlaylist?: () => void;
@@ -152,6 +151,9 @@ type FullPlayerProps = {
   queueTracks: QueueTrack[];
   pausedTracks: QueueTrack[];
   onSelectQueueTrack: (index: number) => void;
+  /** The artwork was swiped to another queue position and has landed. */
+  onSettleSlot: (slot: number) => void;
+  onQueueTouch: (isTouching: boolean) => void;
   colors: MaterialColors;
   rippleColor: string;
 };
@@ -174,7 +176,9 @@ function SeekBar({
   durationSeconds,
   onSeek,
   colors,
+  trackUri,
 }: {
+  trackUri: string | null;
   positionSeconds: number;
   durationSeconds: number;
   onSeek: (seconds: number) => void;
@@ -184,6 +188,10 @@ function SeekBar({
   const widthRef = useRef(0);
   const durationRef = useRef(durationSeconds);
   const onSeekRef = useRef(onSeek);
+  const trackUriRef = useRef(trackUri);
+  trackUriRef.current = trackUri;
+  /** The track a drag started on; it must not seek the one that follows. */
+  const dragTrackRef = useRef<string | null>(null);
   const startFraction = useRef(0);
   const latestFraction = useRef(0);
   const fineStartFraction = useRef(0);
@@ -319,15 +327,31 @@ function SeekBar({
       (fraction * durationRef.current) / (fineScrubbingRef.current ? 1 : 5),
     );
 
+  // A new track starts clean, whatever was being dragged or awaited.
+  useEffect(() => {
+    clearHoldTimer();
+    if (pendingSeekTimer.current) clearTimeout(pendingSeekTimer.current);
+    pendingSeekTimer.current = null;
+    pendingSeekFraction.current = null;
+    fineScrubbingRef.current = false;
+    setFineScrubbing(false);
+    setDraftFraction(null);
+  }, [trackUri]);
+
+  const canDrag = () =>
+    durationRef.current > 0 && audioEngine.canSeek(trackUriRef.current);
+  const isStaleDrag = () => dragTrackRef.current !== trackUriRef.current;
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponderCapture: () => durationRef.current > 0,
-        onMoveShouldSetPanResponderCapture: () => durationRef.current > 0,
-        onStartShouldSetPanResponder: () => durationRef.current > 0,
-        onMoveShouldSetPanResponder: () => durationRef.current > 0,
+        onStartShouldSetPanResponderCapture: canDrag,
+        onMoveShouldSetPanResponderCapture: canDrag,
+        onStartShouldSetPanResponder: canDrag,
+        onMoveShouldSetPanResponder: canDrag,
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: event => {
+          dragTrackRef.current = trackUriRef.current;
           pendingSeekFraction.current = null;
           if (pendingSeekTimer.current) clearTimeout(pendingSeekTimer.current);
           pendingSeekTimer.current = null;
@@ -343,6 +367,7 @@ function SeekBar({
           scheduleFineScrub();
         },
         onPanResponderMove: (_event, gesture) => {
+          if (isStaleDrag()) return;
           const rawFraction = clampFraction(
             fineScrubbingRef.current
               ? fineStartFraction.current +
@@ -377,6 +402,7 @@ function SeekBar({
         },
         onPanResponderRelease: _event => {
           clearHoldTimer();
+          if (isStaleDrag()) return;
           const fraction = fineScrubbingRef.current
             ? clampFraction(
                 Math.round(latestFraction.current * durationRef.current) /
@@ -409,6 +435,7 @@ function SeekBar({
   );
 
   const seekBy = (delta: number) => {
+    if (!audioEngine.canSeek(trackUri)) return;
     onSeek(Math.min(durationSeconds, Math.max(0, positionSeconds + delta)));
   };
 
@@ -485,7 +512,6 @@ function SeekBar({
               top: '50%',
               marginLeft: -8,
               backgroundColor: colors.primary,
-              opacity: durationSeconds > 0 ? 1 : 0,
             },
             thumbAnimatedStyle,
           ]}
@@ -582,83 +608,24 @@ function SeekBarWithProgress({
   durationSeconds,
   onSeek,
   colors,
-  frozen = false,
+  isShown,
 }: Pick<FullPlayerProps, 'durationSeconds' | 'onSeek' | 'colors'> & {
-  frozen?: boolean;
+  isShown: boolean;
 }) {
-  const { positionSeconds } = useAudioProgress();
-  const lastPositionRef = useRef(positionSeconds);
-  if (!frozen) lastPositionRef.current = positionSeconds;
-  const shownPosition = frozen ? lastPositionRef.current : positionSeconds;
+  const positionSeconds = usePlaybackPosition(isShown);
+  const trackUri = useSyncExternalStore(
+    audioEngine.subscribe,
+    () => audioEngine.getSnapshot().currentUri,
+  );
 
   return (
     <SeekBar
-      positionSeconds={shownPosition}
+      trackUri={trackUri}
+      positionSeconds={positionSeconds}
       durationSeconds={durationSeconds}
       onSeek={onSeek}
       colors={colors}
     />
-  );
-}
-
-function CoverArtwork({
-  uri,
-  size,
-  colors,
-}: {
-  uri: string | null;
-  size: number;
-  colors: MaterialColors;
-}) {
-  return (
-    <View
-      className="items-center justify-center bg-surface-container-high"
-      style={{ width: size, height: size }}
-    >
-      {uri ? (
-        <Image
-          source={{ uri }}
-          style={{ width: '100%', height: '100%' }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-        />
-      ) : (
-        <SymbolView
-          name={{
-            ios: 'music.note',
-            android: 'music_note',
-            web: 'music_note',
-          }}
-          size={ICON_SIZES.display}
-          tintColor={colors.onSurfaceVariant}
-        />
-      )}
-    </View>
-  );
-}
-
-function CoverLayer({
-  uri,
-  size,
-  colors,
-  slot,
-  offset,
-}: {
-  uri: string | null;
-  size: number;
-  colors: MaterialColors;
-  slot: number;
-  offset: SharedValue<number>;
-}) {
-  const layerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: offset.value + slot * size }],
-  }));
-  return (
-    <Animated.View
-      style={[{ position: 'absolute', top: 0, left: 0 }, layerStyle]}
-    >
-      <CoverArtwork uri={uri} size={size} colors={colors} />
-    </Animated.View>
   );
 }
 
@@ -669,24 +636,21 @@ export function FullPlayer({
   artistLinks,
   album,
   artworkUri,
-  previousCover,
-  nextCover,
+  queueCovers,
+  onSettleSlot,
   queueLabel,
-  trackKey,
   artworkSize,
   isPlaying,
-  isLoading,
-  progressFrozen = false,
-  onCoverSwipeCommit,
   isShuffling,
   repeatMode,
   durationSeconds,
   onShuffle,
   onLoop,
   onPrevious,
-  onSwipePrevious,
   onToggle,
   onNext,
+  canSkipPrevious,
+  canSkipNext,
   onSeek,
   onCollapse,
   onAddToPlaylist,
@@ -701,6 +665,7 @@ export function FullPlayer({
   queueTracks,
   pausedTracks,
   onSelectQueueTrack,
+  onQueueTouch,
   colors,
   rippleColor,
 }: FullPlayerProps) {
@@ -771,270 +736,7 @@ export function FullPlayer({
   const [showPaused, setShowPaused] = useState(false);
   // Nothing left to show once similar songs are off.
   if (showPaused && pausedTracks.length === 0) setShowPaused(false);
-  const queueScrollY = useRef(0);
   const artistRowRef = useRef<ComponentRef<typeof View>>(null);
-  const coverOffset = useSharedValue(0);
-  const coverGestureStart = useSharedValue(0);
-  // Rest offset and width live on the UI thread so the pan worklet never
-  // reads a value that lags behind React's track commit.
-  const coverRestOffset = useSharedValue(0);
-  const coverWidth = useSharedValue(artworkSize);
-  const reducedMotion = useReducedMotion();
-  const artworkSizeRef = useRef(artworkSize);
-  const previousArtworkSizeRef = useRef(artworkSize);
-  const trackKeyRef = useRef(trackKey);
-  const lastTrackKeyRef = useRef(trackKey);
-  const currentSlotRef = useRef(0);
-  const renderedCenterSlotRef = useRef(0);
-  const onPreviousRef = useRef(onPrevious);
-  const onSwipePreviousRef = useRef(onSwipePrevious);
-  const onNextRef = useRef(onNext);
-  const onCoverSwipeCommitRef = useRef(onCoverSwipeCommit);
-
-  const pendingCoverTransition = useRef<{
-    fromTrackKey: string | null;
-    slotDelta: number;
-    timeout: ReturnType<typeof setTimeout> | null;
-  } | null>(null);
-
-  // Each visible cover keeps a stable strip slot across swipes. The
-  // offset and slot shift cancel for surviving covers, so recentering needs no
-  // separate animation update and cannot flash between frames.
-  const currentCoverKey = trackKey ?? 'current-empty';
-  const previousCoverKey = previousCover?.trackKey ?? null;
-  const nextCoverKey = nextCover?.trackKey ?? null;
-  const [slotsTrackKey, setSlotsTrackKey] = useState<string | null>(trackKey);
-  const [coverSlots, setCoverSlots] = useState<Map<string, number>>(() => {
-    const initial = new Map<string, number>();
-    if (previousCoverKey) initial.set(previousCoverKey, -1);
-    initial.set(currentCoverKey, 0);
-    if (nextCoverKey) initial.set(nextCoverKey, 1);
-    return initial;
-  });
-
-  if (slotsTrackKey !== trackKey) {
-    const pending = pendingCoverTransition.current;
-    const isSwipeChange =
-      pending !== null && pending.fromTrackKey === slotsTrackKey;
-    const oldCenter = coverSlots.get(slotsTrackKey ?? 'current-empty') ?? 0;
-    const center = isSwipeChange
-      ? (coverSlots.get(currentCoverKey) ?? oldCenter + pending.slotDelta)
-      : oldCenter;
-    const nextSlots = new Map<string, number>();
-    if (previousCoverKey) {
-      nextSlots.set(
-        previousCoverKey,
-        isSwipeChange
-          ? (coverSlots.get(previousCoverKey) ?? center - 1)
-          : center - 1,
-      );
-    }
-    nextSlots.set(currentCoverKey, center);
-    if (nextCoverKey) {
-      nextSlots.set(
-        nextCoverKey,
-        isSwipeChange
-          ? (coverSlots.get(nextCoverKey) ?? center + 1)
-          : center + 1,
-      );
-    }
-    setSlotsTrackKey(trackKey);
-    setCoverSlots(nextSlots);
-  }
-
-  const currentSlot = coverSlots.get(currentCoverKey) ?? 0;
-  const restOffset = -currentSlot * artworkSize;
-  artworkSizeRef.current = artworkSize;
-  trackKeyRef.current = trackKey;
-  currentSlotRef.current = currentSlot;
-  onPreviousRef.current = onPrevious;
-  onSwipePreviousRef.current = onSwipePrevious;
-  onNextRef.current = onNext;
-  onCoverSwipeCommitRef.current = onCoverSwipeCommit;
-
-  useLayoutEffect(() => {
-    coverWidth.value = artworkSize;
-    if (previousArtworkSizeRef.current === artworkSize) return;
-    previousArtworkSizeRef.current = artworkSize;
-    const target = -currentSlotRef.current * artworkSize;
-    coverOffset.value = target;
-    coverRestOffset.value = target;
-  }, [artworkSize, coverOffset, coverRestOffset, coverWidth]);
-
-  const completeCoverSwipe = (swipeLeft: boolean) => {
-    const fromTrackKey = trackKeyRef.current;
-    const existing = pendingCoverTransition.current;
-    // Several swipes can finish before React commits the previous track.
-    // Keep accumulating the slot shift so the strip lands on the right cover.
-    const previousDelta =
-      existing && existing.fromTrackKey === fromTrackKey
-        ? existing.slotDelta
-        : 0;
-    if (existing?.timeout) clearTimeout(existing.timeout);
-    const pending = {
-      fromTrackKey,
-      slotDelta: previousDelta + (swipeLeft ? 1 : -1),
-      timeout: null as ReturnType<typeof setTimeout> | null,
-    };
-    pendingCoverTransition.current = pending;
-    onCoverSwipeCommitRef.current?.();
-
-    const restoreIfTrackDidNotChange = () => {
-      if (
-        pendingCoverTransition.current !== pending ||
-        trackKeyRef.current !== pending.fromTrackKey
-      ) {
-        return;
-      }
-
-      if (pending.timeout) clearTimeout(pending.timeout);
-      pendingCoverTransition.current = null;
-      const target = -currentSlotRef.current * artworkSizeRef.current;
-      coverRestOffset.value = target;
-      if (reducedMotion) {
-        coverOffset.value = target;
-        return;
-      }
-
-      coverOffset.value = withSpring(target, {
-        duration: 300,
-        dampingRatio: 1,
-      });
-    };
-    if (swipeLeft) {
-      void onNextRef.current();
-    } else {
-      const swipePrevious = onSwipePreviousRef.current ?? onPreviousRef.current;
-      void swipePrevious();
-    }
-
-    pending.timeout = setTimeout(restoreIfTrackDidNotChange, 1200);
-  };
-
-  useLayoutEffect(() => {
-    const pending = pendingCoverTransition.current;
-    const trackChanged = lastTrackKeyRef.current !== trackKey;
-    const consumedDelta = currentSlot - renderedCenterSlotRef.current;
-    lastTrackKeyRef.current = trackKey;
-    renderedCenterSlotRef.current = currentSlot;
-
-    if (pending && trackChanged) {
-      // One render can catch up with one swipe or with several swipes queued
-      // before React committed. Consume only the slot movement this render
-      // handled.
-      pending.slotDelta -= consumedDelta;
-      pending.fromTrackKey = trackKey;
-      if (pending.slotDelta === 0) {
-        if (pending.timeout) clearTimeout(pending.timeout);
-        pendingCoverTransition.current = null;
-        // The swipe animation is already heading to this rest offset. Align
-        // the shared rest value with the committed slot map.
-        coverRestOffset.value = restOffset;
-      }
-      return;
-    }
-
-    if (trackChanged && !pending) {
-      // An external change (button, notification, auto-advance) has no slide.
-      cancelAnimation(coverOffset);
-      coverOffset.value = restOffset;
-      coverRestOffset.value = restOffset;
-    }
-  }, [currentSlot, trackKey, restOffset, coverOffset, coverRestOffset]);
-
-  useEffect(() => {
-    const uris = [
-      previousCover?.artworkUri,
-      artworkUri,
-      nextCover?.artworkUri,
-    ].filter((uri): uri is string => Boolean(uri));
-    if (uris.length === 0) return;
-    void Image.prefetch(uris, { cachePolicy: 'memory-disk' }).catch(() => {});
-  }, [previousCover?.artworkUri, artworkUri, nextCover?.artworkUri]);
-
-  useEffect(
-    () => () => {
-      const pending = pendingCoverTransition.current;
-      if (pending?.timeout) clearTimeout(pending.timeout);
-    },
-    [],
-  );
-
-  const canSwipePrevious = previousCover !== null;
-  const canSwipeNext = nextCover !== null;
-  const coverPanGesture = usePanGesture({
-    enabled: true,
-    activeOffsetX: [-8, 8],
-    failOffsetY: [-30, 30],
-    onActivate: () => {
-      cancelAnimation(coverOffset);
-      coverGestureStart.set(coverOffset.get());
-    },
-    onUpdate: event => {
-      const nextOffset = coverGestureStart.get() + event.translationX;
-      const rest = coverRestOffset.get();
-      const width = coverWidth.get();
-      const minOffset = canSwipeNext ? rest - width : rest;
-      const maxOffset = canSwipePrevious ? rest + width : rest;
-      coverOffset.set(Math.max(minOffset, Math.min(maxOffset, nextOffset)));
-    },
-    onDeactivate: event => {
-      if (event.canceled) {
-        coverOffset.set(
-          withSpring(coverRestOffset.get(), {
-            duration: 300,
-            dampingRatio: 0.8,
-            velocity: event.velocityX,
-            overshootClamping: true,
-          }),
-        );
-        return;
-      }
-
-      const rest = coverRestOffset.get();
-      const width = coverWidth.get();
-      const threshold = Math.max(36, width * 0.14);
-      const swipeLeft =
-        canSwipeNext &&
-        (event.translationX < -threshold ||
-          (event.velocityX < -400 && event.translationX < -8));
-      const swipeRight =
-        canSwipePrevious &&
-        (event.translationX > threshold ||
-          (event.velocityX > 400 && event.translationX > 8));
-
-      if (!swipeLeft && !swipeRight) {
-        coverOffset.set(
-          withSpring(rest, {
-            duration: 300,
-            dampingRatio: 0.8,
-            velocity: event.velocityX,
-            overshootClamping: true,
-          }),
-        );
-        return;
-      }
-
-      // Start loading the neighboring track as soon as the swipe commits, so
-      // playback can begin while the cover animation finishes.
-      scheduleOnRN(completeCoverSwipe, swipeLeft);
-      const destination = rest + (swipeLeft ? -1 : 1) * Math.max(width, 1);
-      // Move the rest point now so another swipe can start before React
-      // commits this track change.
-      coverRestOffset.set(destination);
-      if (reducedMotion) {
-        coverOffset.set(destination);
-        return;
-      }
-
-      coverOffset.set(
-        withTiming(destination, {
-          duration: 300,
-          easing: Easing.out(Easing.cubic),
-        }),
-      );
-    },
-  });
   const queueSheetAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: queueSheetTranslateY.value }],
   }));
@@ -1063,30 +765,15 @@ export function FullPlayer({
     setIsQueueDragging(false);
   }, [isExpanded, settleQueueSheet]);
 
-  useEffect(() => {
-    if (!isQueueOpen) queueScrollY.current = 0;
-  }, [isQueueOpen]);
-
-  // Hit testing already limits this responder to the sheet's subtree, so any
-  // vertical drag that reaches it belongs to the queue.
-  const ownsQueueDrag = useCallback(
-    (gesture: { dy: number; dx: number }) => {
-      if (Math.abs(gesture.dy) <= 8) return false;
-      if (Math.abs(gesture.dy) <= Math.abs(gesture.dx)) return false;
-      if (queueSheetLevel !== 'full') return true;
-      return gesture.dy > 0 && queueScrollY.current <= 0;
-    },
-    [queueSheetLevel],
-  );
-
+  // Only the handle moves the sheet, so the list keeps its own vertical drags.
   const queuePanResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => false,
+        // Capture, so a drag takes over from the handle's Pressable.
         onMoveShouldSetPanResponderCapture: (_event, gesture) =>
-          ownsQueueDrag(gesture),
-        onMoveShouldSetPanResponder: (_event, gesture) =>
-          ownsQueueDrag(gesture),
+          Math.abs(gesture.dy) > 8 &&
+          Math.abs(gesture.dy) > Math.abs(gesture.dx),
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
           cancelAnimation(queueSheetTranslateY);
@@ -1134,13 +821,7 @@ export function FullPlayer({
           setIsQueueDragging(false);
         },
       }),
-    [
-      ownsQueueDrag,
-      queueOffsetFor,
-      queueSheetLevel,
-      queueSheetTranslateY,
-      settleQueueSheet,
-    ],
+    [queueOffsetFor, queueSheetLevel, queueSheetTranslateY, settleQueueSheet],
   );
 
   return (
@@ -1206,41 +887,14 @@ export function FullPlayer({
         className="flex-1 items-center justify-center px-8 py-6"
         style={{ paddingBottom: PLAYER_HEADER_HEIGHT + spacing.lg }}
       >
-        <GestureDetector gesture={coverPanGesture}>
-          <View
-            className="overflow-hidden rounded-md3-lg bg-surface-container-high"
-            style={{ width: artworkSize, height: artworkSize }}
-          >
-            {previousCover && previousCoverKey ? (
-              <CoverLayer
-                key={previousCoverKey}
-                uri={previousCover.artworkUri}
-                size={artworkSize}
-                colors={colors}
-                slot={coverSlots.get(previousCoverKey) ?? currentSlot - 1}
-                offset={coverOffset}
-              />
-            ) : null}
-            <CoverLayer
-              key={currentCoverKey}
-              uri={artworkUri}
-              size={artworkSize}
-              colors={colors}
-              slot={currentSlot}
-              offset={coverOffset}
-            />
-            {nextCover && nextCoverKey ? (
-              <CoverLayer
-                key={nextCoverKey}
-                uri={nextCover.artworkUri}
-                size={artworkSize}
-                colors={colors}
-                slot={coverSlots.get(nextCoverKey) ?? currentSlot + 1}
-                offset={coverOffset}
-              />
-            ) : null}
-          </View>
-        </GestureDetector>
+        <CoverStrip
+          // A new queue starts from a fresh strip.
+          queue={queueCovers}
+          artworkUri={artworkUri}
+          size={artworkSize}
+          colors={colors}
+          onSettle={onSettleSlot}
+        />
 
         <View className="mt-8 w-full">
           <View className="flex-row items-center gap-2">
@@ -1391,7 +1045,7 @@ export function FullPlayer({
               }}
               variant="tonal"
               accessibilityLabel="Previous track"
-              disabled={isLoading}
+              disabled={!canSkipPrevious}
               onPress={onPrevious}
               iconSize={24}
             />
@@ -1401,7 +1055,6 @@ export function FullPlayer({
               size={64}
               iconSize={ICON_SIZES.xlarge}
               isPlaying={isPlaying}
-              disabled={isLoading}
               onPress={onToggle}
               accessibilityLabel={
                 isPlaying ? 'Pause playback' : 'Resume playback'
@@ -1415,7 +1068,7 @@ export function FullPlayer({
               }}
               variant="tonal"
               accessibilityLabel="Next track"
-              disabled={isLoading}
+              disabled={!canSkipNext}
               onPress={onNext}
               iconSize={24}
             />
@@ -1441,10 +1094,10 @@ export function FullPlayer({
         </View>
 
         <SeekBarWithProgress
+          isShown={isExpanded}
           durationSeconds={durationSeconds}
           onSeek={onSeek}
           colors={colors}
-          frozen={progressFrozen}
         />
       </View>
       <View
@@ -1460,7 +1113,9 @@ export function FullPlayer({
         }}
       >
         <Animated.View
-          {...queuePanResponder.panHandlers}
+          onTouchStart={() => onQueueTouch(true)}
+          onTouchEnd={() => onQueueTouch(false)}
+          onTouchCancel={() => onQueueTouch(false)}
           style={[
             {
               position: 'absolute',
@@ -1477,7 +1132,10 @@ export function FullPlayer({
             queueSheetAnimatedStyle,
           ]}
         >
-          <View style={{ height: QUEUE_HANDLE_HEIGHT }}>
+          <View
+            {...queuePanResponder.panHandlers}
+            style={{ height: QUEUE_HANDLE_HEIGHT }}
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -1573,10 +1231,10 @@ export function FullPlayer({
                 ) : undefined
               }
               keyExtractor={track => `${track.uri}-${track.queueIndex}`}
-              contentContainerStyle={{ paddingBottom: spacing.xl }}
-              scrollEventThrottle={16}
-              onScroll={event => {
-                queueScrollY.current = event.nativeEvent.contentOffset.y;
+              // Below full, the sheet's foot is off screen; pad past it so
+              // the last rows can still scroll into view.
+              contentContainerStyle={{
+                paddingBottom: spacing.xl + queueOffsetFor(queueSheetLevel),
               }}
               renderItem={({ item: track, index }) => (
                 <Pressable

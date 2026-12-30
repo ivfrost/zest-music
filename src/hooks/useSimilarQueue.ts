@@ -4,7 +4,7 @@ import {
   getRecentSimilarOffers,
   recordSimilarOffers,
 } from '@/db/privateDb';
-import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useAudioActions } from '@/hooks/useAudio';
 import { useRecommendedSongIds } from '@/hooks/useDiscover';
 import { useFavorites } from '@/hooks/useFavorites';
 import useMusicLocations from '@/hooks/useMusicLocation';
@@ -29,9 +29,12 @@ export function useSimilarQueue() {
   const { songs, releaseById } = useMusicLocations();
   const { songIds: favoriteSongIds } = useFavorites();
   const recommendedIds = useRecommendedSongIds();
-  const { currentUri, queueUris, queueIndex, isSimilarQueue } = useAudio();
-  const { playSimilarQueue, replaceUpcomingWithSimilar, appendSimilarUris } =
-    useAudioActions();
+  const {
+    playSimilarQueue,
+    replaceUpcomingWithSimilar,
+    appendSimilarUris,
+    getQueueSnapshot,
+  } = useAudioActions();
 
   const catalog = useMemo<Catalog>(() => {
     const favorites = new Set(favoriteSongIds);
@@ -140,17 +143,11 @@ export function useSimilarQueue() {
       const seed = catalog.byId.get(seedId);
       const label = seed ? `Similar to ${seed.title}` : 'Similar songs';
 
+      const { currentUri, order, currentIndex, isSimilar } = getQueueSnapshot();
       if (currentUri === seedUri) {
         const upcoming = buildUris(
           seedUri,
-          similarInputs(
-            {
-              order: queueUris,
-              currentIndex: queueIndex,
-              isSimilar: isSimilarQueue,
-            },
-            seedUri,
-          ),
+          similarInputs({ order, currentIndex, isSimilar }, seedUri),
         );
         if (upcoming.length === 0) return { kind: 'none' };
         replaceUpcomingWithSimilar(upcoming, label);
@@ -168,11 +165,8 @@ export function useSimilarQueue() {
     [
       buildUris,
       catalog.idByUri,
-      currentUri,
-      isSimilarQueue,
+      getQueueSnapshot,
       playSimilarQueue,
-      queueIndex,
-      queueUris,
       replaceUpcomingWithSimilar,
     ],
   );

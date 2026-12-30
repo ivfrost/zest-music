@@ -1,5 +1,6 @@
 import { usePreferences } from '@/hooks/usePreferences';
 import { buildRestoredQueue, similarHistory } from '@/lib/similarRestore';
+import { nextTarget, previousTarget } from '@/lib/skipControls';
 import type { QueueSnapshot, RepeatMode } from '@/types/playback';
 import {
   type PropsWithChildren,
@@ -106,7 +107,10 @@ interface AudioReactContextValue {
   queueRoute: string;
   isSimilarQueue: boolean;
   similarSeedUri: string | null;
-  playQueueTrackAt: (index: number) => Promise<void>;
+  playQueueTrackAt: (
+    index: number,
+    options?: { skip?: boolean },
+  ) => Promise<void>;
   isShuffling: boolean;
   repeatMode: RepeatMode;
   toggleShuffle: () => void;
@@ -127,6 +131,13 @@ interface AudioReactContextValue {
  * trigger playback (Songs, Artists, Search, playlist detail) do not re-render
  * on every track change.
  */
+export type PlayQueueSnapshot = {
+  currentUri: string | null;
+  order: readonly string[];
+  currentIndex: number;
+  isSimilar: boolean;
+};
+
 export interface AudioActionsContextValue {
   clearPlaybackError: () => void;
   seekTo: (seconds: number) => void;
@@ -139,7 +150,12 @@ export interface AudioActionsContextValue {
     restartCurrent?: boolean;
   }) => Promise<void>;
   playNext: () => Promise<void>;
-  playQueueTrackAt: (index: number) => Promise<void>;
+  playQueueTrackAt: (
+    index: number,
+    options?: { skip?: boolean },
+  ) => Promise<void>;
+  /** The queue as it is now, for callers that must not re-render on changes. */
+  getQueueSnapshot: () => PlayQueueSnapshot;
   toggleShuffle: () => void;
   toggleLoop: () => void;
   togglePlayback: () => Promise<void>;
@@ -264,7 +280,13 @@ const StreamingAudio = memo(function StreamingAudio({
       onPlay={handlePlay}
       onPause={handlePause}
       onEnded={onEnded}
-      onPositionChange={audioEngine.handlePositionChange}
+      onPositionChange={seconds =>
+        audioEngine.handlePositionChange(
+          sourceInfo?.uri ?? null,
+          sourceInfo?.generation ?? 0,
+          seconds,
+        )
+      }
       onWaiting={handleWaiting}
       onPlaying={handlePlaying}
       onError={handleError}
@@ -278,7 +300,9 @@ export function AudioProvider({ children }: PropsWithChildren) {
     audioEngine.subscribe,
     audioEngine.getSnapshot,
   );
-  const { currentUri, isPlaying, isLoading, duration, currentTime } = playback;
+  const { currentUri, isLoading, duration, currentTime } = playback;
+  // Controls follow the intent, so they hold still while a track loads.
+  const isPlaying = playback.wantsPlay;
   const playbackQueue = useRef<PlaybackQueueState | null>(null);
   const [queueVersion, setQueueVersion] = useState(0);
   const [isShuffling, setIsShuffling] = useState(false);
@@ -519,6 +543,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
       );
       if (!played) {
         reportPlaybackError(nextUri, PLAYBACK_FAILED_MESSAGE);
+        audioEngine.endQueue();
         commitQueue(null);
       }
     },
@@ -538,7 +563,10 @@ export function AudioProvider({ children }: PropsWithChildren) {
     emitListeningEvent('naturalEnd');
 
     const activeQueue = playbackQueue.current;
-    if (!activeQueue) return;
+    if (!activeQueue) {
+      audioEngine.endQueue();
+      return;
+    }
 
     if (
       activeQueue.repeatMode === 'one' &&
@@ -569,6 +597,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
           : -1;
     const nextUri = activeQueue.order[resolvedNextIndex];
     if (!nextUri) {
+      audioEngine.endQueue();
       commitQueue(null);
       return;
     }
@@ -708,7 +737,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
   );
 
   const playQueueTrackAt = useCallback(
-    async (index: number) => {
+    async (index: number, { skip = true }: { skip?: boolean } = {}) => {
       const activeQueue = playbackQueue.current;
       const uri = activeQueue?.order[index];
       if (!activeQueue || !uri) return;
@@ -727,7 +756,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
         hasRepeatedCurrentTrack: false,
       });
       try {
-        await audioEngine.load(uri);
+        await audioEngine.load(uri, { skip });
         prefetchUpcoming();
       } catch (error) {
         console.error('[Audio] Could not play queued track', {
@@ -813,21 +842,30 @@ export function AudioProvider({ children }: PropsWithChildren) {
     [commitQueue, prefetchUpcoming, reportPlaybackError],
   );
 
+  const getQueueSnapshot = useCallback(
+    (): PlayQueueSnapshot => ({
+      currentUri: audioEngine.getSnapshot().currentUri,
+      order: playbackQueue.current?.order ?? EMPTY_URIS,
+      currentIndex: playbackQueue.current?.currentIndex ?? -1,
+      isSimilar: playbackQueue.current?.mode === 'similar',
+    }),
+    [],
+  );
+
   const playPrevious = useCallback(
     async (options?: { restartCurrent?: boolean }) => {
       const restartCurrent = options?.restartCurrent ?? true;
-      if (restartCurrent && audioEngine.getCurrentTime() >= 3) {
+      // Read on every call: each tap moves the queue before the next one.
+      const target = previousTarget(
+        playbackQueue.current?.currentIndex ?? -1,
+        restartCurrent ? audioEngine.getHeardSeconds() : 0,
+      );
+      if (target === null) {
         await audioEngine.startOver();
         return;
       }
 
-      const activeQueue = playbackQueue.current;
-      if (!activeQueue || activeQueue.currentIndex === 0) {
-        await audioEngine.startOver();
-        return;
-      }
-
-      await playQueueTrackAt(activeQueue.currentIndex - 1);
+      await playQueueTrackAt(target);
     },
     [playQueueTrackAt],
   );
@@ -836,12 +874,12 @@ export function AudioProvider({ children }: PropsWithChildren) {
     const activeQueue = playbackQueue.current;
     if (!activeQueue) return;
 
-    const nextIndex = activeQueue.currentIndex + 1;
-    if (nextIndex < activeQueue.order.length) {
-      await playQueueTrackAt(nextIndex);
-    } else if (activeQueue.repeatMode === 'all') {
-      await playQueueTrackAt(0);
-    }
+    const target = nextTarget(
+      activeQueue.currentIndex,
+      activeQueue.order.length,
+      activeQueue.repeatMode,
+    );
+    if (target !== null) await playQueueTrackAt(target);
   }, [playQueueTrackAt]);
 
   const toggleShuffle = useCallback(() => {
@@ -1165,8 +1203,10 @@ export function AudioProvider({ children }: PropsWithChildren) {
       appendSimilarUris,
       resetSimilarQueueState,
       stopSimilarQueue,
+      getQueueSnapshot,
     }),
     [
+      getQueueSnapshot,
       clearPlaybackError,
       playTrack,
       playPrevious,
