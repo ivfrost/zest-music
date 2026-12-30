@@ -12,7 +12,7 @@ Each one is off until you turn it on.
 
 - **Artist images.** The app sends artist names to MusicBrainz, then uses the MusicBrainz ID with Wikidata to find an image on Wikimedia Commons.
 - **Deezer fallback.** Deezer also receives the artist name.
-- **ListenBrainz.** After you connect with your user token, the app sends completed listens and favorite changes. To match a favorite, it sends the artist and title, and it can read your recent listens. Listens and favorited tracks are public. Uploading earlier history or Favorites needs a separate confirmation.
+- **ListenBrainz.** When you connect with your user token, the app sends your existing listening history and Favorites, then new listens and favorite changes. To match a favorite, it sends the artist and title, and it can read your recent listens. Listens and favorited tracks are public.
 
 The Privacy screen in Settings lists what each service receives.
 

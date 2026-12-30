@@ -452,12 +452,18 @@ export function createListenBrainzSync(deps: SyncDeps) {
       favorites: store.sentFavorites(),
     }),
 
-    countHistory: (): number => store.countHistory(),
-    uploadHistory(): void {
-      if (store.getMeta('username') === null) return;
+    /**
+     * Queues whatever was never sent, then sends. The connect dialog covers
+     * existing history and Favorites, so this asks nothing.
+     */
+    syncNow(favorites: readonly TrackInfo[]): Promise<void> {
+      if (store.getMeta('username') === null) return Promise.resolve();
       store.queueHistory();
+      for (const track of favorites.filter(isSubmittable)) {
+        store.putFeedback(track, 1);
+      }
       emit();
-      void flush();
+      return flush();
     },
 
     favoritesToUpload(tracks: readonly TrackInfo[]): TrackInfo[] {

@@ -2,6 +2,7 @@ import {
   BEHAVIOR_BONUS_CAP,
   EXACT_GENRE_WEIGHT,
   MIN_SIMILARITY,
+  RECOMMENDED_BONUS,
   SUBFAMILY_GENRE_WEIGHT,
   type SimilaritySong,
   computeSimilarity,
@@ -169,5 +170,22 @@ describe('similarity scoring', () => {
     const items = ['a', 'b', 'c'];
     expect(pickWeighted(items, [10, 0, 0], () => 0)).toBe('a');
     expect(pickWeighted(items, [1, 1, 1], () => 0.99)).toBe('c');
+  });
+});
+
+describe('ListenBrainz recommendations', () => {
+  it('raise the ranking slightly but never qualify a song', () => {
+    const seed = song({ id: 'seed', genres: ['rock'] });
+    const match = song({ artistIds: ['other'], genres: ['rock'] });
+    const plain = computeSimilarity(seed, match);
+    const boosted = computeSimilarity(seed, { ...match, recommended: true });
+    expect(boosted.similarity).toBe(plain.similarity);
+    expect(boosted.score - plain.score).toBeCloseTo(RECOMMENDED_BONUS);
+    expect(
+      computeSimilarity(
+        seed,
+        song({ artistIds: ['other'], genres: ['polka'], recommended: true }),
+      ).qualified,
+    ).toBe(false);
   });
 });

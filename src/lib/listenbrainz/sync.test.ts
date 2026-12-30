@@ -127,7 +127,7 @@ describe('nothing is sent without consent', () => {
     t.play('a');
     t.sync.onListenCompleted('a');
     t.sync.onFavoriteChange([track], 1);
-    t.sync.uploadHistory();
+    void t.sync.syncNow([]);
     t.sync.setPaused(false);
     await t.sync.flush();
     expect(t.requests).toEqual([]);
@@ -170,16 +170,35 @@ describe('nothing is sent without consent', () => {
   });
 });
 
+describe('sync now', () => {
+  it('sends nothing while never connected', async () => {
+    const t = setup();
+    t.play('a');
+    await t.sync.syncNow([track]);
+    expect(t.requests).toEqual([]);
+  });
+
+  it('sends unsent history and favorites together', async () => {
+    const t = setup();
+    t.play('a');
+    await t.connect();
+    await t.sync.syncNow([{ ...track, recordingMbid: 'mbid' }]);
+    expect(t.requests.map(r => r.url.split('/1/')[1])).toEqual([
+      'submit-listens',
+      'feedback/recording-feedback',
+    ]);
+  });
+});
+
 describe('listens', () => {
   it('uploads only completed plays from history, once', async () => {
     const t = setup();
     t.play('a');
     t.play('b', false);
     await t.connect();
-    expect(t.sync.countHistory()).toBe(1);
-    t.sync.uploadHistory();
+    void t.sync.syncNow([]);
     await t.sync.flush();
-    t.sync.uploadHistory();
+    void t.sync.syncNow([]);
     await t.sync.flush();
     expect(t.requests).toHaveLength(1);
     expect(t.requests[0].body.listen_type).toBe('single');
@@ -227,7 +246,7 @@ describe('listens', () => {
     t.play('b', true, 'Bad');
     t.play('c');
     await t.connect();
-    t.sync.uploadHistory();
+    void t.sync.syncNow([]);
     await t.sync.flush();
     expect(t.sync.getStatus().pendingListens).toBe(0);
     // The rejected one is not reported as uploaded.

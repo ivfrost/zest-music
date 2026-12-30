@@ -15,6 +15,8 @@ export type SimilaritySong = {
   playCount: number;
   skipCount: number;
   offeredCount: number;
+  /** Recommended by ListenBrainz, read from the local cache. */
+  recommended?: boolean;
 };
 
 export type GenreStats = {
@@ -35,6 +37,7 @@ export type SimilarityBreakdown = {
   playBonus: number;
   skipPenalty: number;
   offerPenalty: number;
+  recommendedBonus: number;
 };
 
 export type SimilarityResult = {
@@ -62,6 +65,8 @@ export const SKIP_PENALTY_WEIGHT = 0.4;
 export const SKIP_PENALTY_CAP = 1.6;
 export const OFFER_DECAY_WEIGHT = 0.75;
 export const OFFER_DECAY_CAP = 2.25;
+/** Small on purpose, and ranking only: it never makes a song qualify. */
+export const RECOMMENDED_BONUS = 0.75;
 
 /** Every pick must clear this similarity, not only the rare slot. */
 export const MIN_SIMILARITY = 0.5;
@@ -80,6 +85,7 @@ const EMPTY_BREAKDOWN: SimilarityBreakdown = {
   playBonus: 0,
   skipPenalty: 0,
   offerPenalty: 0,
+  recommendedBonus: 0,
 };
 
 function normalizedGenres(genres: readonly string[]): string[] {
@@ -249,6 +255,8 @@ export function computeSimilarity(
     OFFER_DECAY_CAP,
   );
 
+  const recommendedBonus = candidate.recommended ? RECOMMENDED_BONUS : 0;
+
   const similarity =
     exactGenres +
     subfamilyGenres +
@@ -262,7 +270,8 @@ export function computeSimilarity(
   return {
     qualified: true,
     similarity,
-    score: similarity + behavior - skipPenalty - offerPenalty,
+    score:
+      similarity + behavior + recommendedBonus - skipPenalty - offerPenalty,
     breakdown: {
       exactGenres,
       subfamilyGenres,
@@ -276,6 +285,7 @@ export function computeSimilarity(
       playBonus,
       skipPenalty,
       offerPenalty,
+      recommendedBonus,
     },
   };
 }

@@ -1,6 +1,12 @@
+import { useListenBrainzStatus } from '@/hooks/useListenBrainz';
 import useMusicLocations from '@/hooks/useMusicLocation';
-import { createMatcher } from '@/lib/discover/matching';
-import { getDiscoverVersion, subscribeDiscover } from '@/lib/discover/service';
+import { createMatcher, recommendedSongIds } from '@/lib/discover/matching';
+import {
+  getCachedRecommendations,
+  getDiscoverStore,
+  getDiscoverVersion,
+  subscribeDiscover,
+} from '@/lib/discover/service';
 import { useMemo, useSyncExternalStore } from 'react';
 
 /** Changes whenever the wishlist, hidden items or matches change. */
@@ -22,4 +28,27 @@ export function useLibraryMatcher() {
       ),
     [songs, artistNameById],
   );
+}
+
+/**
+ * Owned songs ListenBrainz recommends, from the cache only. Empty when not
+ * connected. The set changes only when its contents do.
+ */
+export function useRecommendedSongIds(): ReadonlySet<string> {
+  const status = useListenBrainzStatus();
+  const version = useDiscoverVersion();
+  const find = useLibraryMatcher();
+  const key = useMemo(() => {
+    void version;
+    if (!status?.connected) return '';
+    const hidden = new Set(
+      getDiscoverStore()
+        ?.list('hidden')
+        .map(item => item.recordingMbid),
+    );
+    return recommendedSongIds(getCachedRecommendations(), hidden, find)
+      .sort()
+      .join('\n');
+  }, [status, version, find]);
+  return useMemo(() => new Set(key ? key.split('\n') : []), [key]);
 }

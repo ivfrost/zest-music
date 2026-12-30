@@ -7,7 +7,7 @@ export const DEEZER_CONSENT_PARAGRAPHS = [
 ] as const;
 
 export const LISTENBRAINZ_CONSENT_PARAGRAPHS = [
-  'Zest Music will send completed listens, favorite changes, and metadata lookups by artist and title to ListenBrainz. Listens and favorited tracks are public and may remain in published copies after deletion.',
+  'Zest Music will send your existing listening history and Favorites to ListenBrainz, then new listens, favorite changes, and metadata lookups by artist and title. Listens and favorited tracks are public and may remain in published copies after deletion.',
 ] as const;
 
 export type PrivacyServiceNotice = {
@@ -51,7 +51,7 @@ export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
     title: 'ListenBrainz',
     trigger: 'Off by default. On only after you connect an account.',
     service: 'ListenBrainz (api.listenbrainz.org)',
-    sent: 'Completed listens, favorite changes, artist and title lookups, your username to read recommendations and listen history, and track IDs to fetch their details. ListenBrainz sees your IP address.',
+    sent: 'Completed listens and Favorites, including earlier ones when you connect, favorite changes, artist and title lookups, your username to read recommendations and listen history, and track IDs to fetch their details. ListenBrainz sees your IP address.',
   },
   {
     id: 'find-it',

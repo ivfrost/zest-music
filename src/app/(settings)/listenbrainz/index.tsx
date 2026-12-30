@@ -29,8 +29,6 @@ const LISTENBRAINZ_SETTINGS_URL = 'https://listenbrainz.org/settings/';
 /** ListenBrainz accounts are MetaBrainz accounts; deletion is done there. */
 const METABRAINZ_PROFILE_URL = 'https://metabrainz.org/profile';
 
-type Upload = { kind: 'history' } | { kind: 'favorites' };
-
 function ActionButton({
   label,
   onPress,
@@ -137,13 +135,8 @@ export default function ListenBrainzScreen() {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [upload, setUpload] = useState<Upload | null>(null);
-  /** After connecting, Favorites are offered once history is answered. */
-  const [askFavoritesNext, setAskFavoritesNext] = useState(false);
 
   const connected = Boolean(status?.connected) && !status?.authError;
-  const historyCount = engine && status?.connected ? engine.countHistory() : 0;
-  const favorites = status?.connected ? favoritesToUpload() : [];
 
   const connect = async () => {
     if (!engine) return;
@@ -161,18 +154,12 @@ export default function ListenBrainzScreen() {
       return;
     }
     setToken('');
-    if (engine.countHistory() > 0) {
-      setUpload({ kind: 'history' });
-      setAskFavoritesNext(true);
-    } else if (favoritesToUpload().length > 0) {
-      setUpload({ kind: 'favorites' });
-    }
+    await sync();
   };
 
-  const closeUpload = () => {
-    const next = askFavoritesNext && favorites.length > 0;
-    setAskFavoritesNext(false);
-    setUpload(next ? { kind: 'favorites' } : null);
+  /** Sends new items and anything from before that was never sent. */
+  const sync = async () => {
+    await engine?.syncNow(favoritesToUpload());
   };
 
   const confirmDisconnect = () => {
@@ -230,22 +217,20 @@ export default function ListenBrainzScreen() {
                     ListenBrainz yet
                   </Text>
                 ) : null}
-                {waiting > 0 && !status?.paused ? (
-                  <View className="mt-3">
-                    <ActionButton
-                      label={status?.sending ? 'Sending…' : 'Retry now'}
-                      filled
-                      icon={{
-                        ios: 'arrow.clockwise',
-                        android: 'refresh',
-                        web: 'refresh',
-                      }}
-                      busy={status?.sending}
-                      disabled={status?.sending}
-                      onPress={() => void engine.flush()}
-                    />
-                  </View>
-                ) : null}
+                <View className="mt-3">
+                  <ActionButton
+                    label={status?.sending ? 'Syncing…' : 'Sync now'}
+                    filled
+                    icon={{
+                      ios: 'arrow.clockwise',
+                      android: 'refresh',
+                      web: 'refresh',
+                    }}
+                    busy={status?.sending}
+                    disabled={status?.sending || status?.paused}
+                    onPress={() => void sync()}
+                  />
+                </View>
               </View>
 
               <View className="flex-row items-center gap-4 rounded-md3-xl bg-surface-container p-4">
@@ -276,16 +261,6 @@ export default function ListenBrainzScreen() {
                 onPress={() =>
                   router.push('/(settings)/listenbrainz/sent' as never)
                 }
-              />
-              <ActionButton
-                label={`Upload listening history (${historyCount})`}
-                disabled={historyCount === 0}
-                onPress={() => setUpload({ kind: 'history' })}
-              />
-              <ActionButton
-                label={`Upload Favorites (${favorites.length})`}
-                disabled={favorites.length === 0}
-                onPress={() => setUpload({ kind: 'favorites' })}
               />
               <ActionButton
                 label="Delete account on MetaBrainz"
@@ -342,34 +317,6 @@ export default function ListenBrainzScreen() {
           router.push('/(settings)/privacy');
         }}
         onConfirm={() => void connect()}
-      />
-      <ConsentDialog
-        visible={upload?.kind === 'history'}
-        title="Upload listening history?"
-        paragraphs={[
-          `This sends ${historyCount} completed plays from this device to ListenBrainz. They will be public.`,
-        ]}
-        cancelLabel="Cancel"
-        confirmLabel="Upload"
-        onClose={closeUpload}
-        onConfirm={() => {
-          engine?.uploadHistory();
-          closeUpload();
-        }}
-      />
-      <ConsentDialog
-        visible={upload?.kind === 'favorites'}
-        title="Upload Favorites?"
-        paragraphs={[
-          `This sends ${favorites.length} favorited tracks from this device to ListenBrainz as public favorites.`,
-        ]}
-        cancelLabel="Cancel"
-        confirmLabel="Upload"
-        onClose={closeUpload}
-        onConfirm={() => {
-          engine?.onFavoriteChange(favorites, 1);
-          closeUpload();
-        }}
       />
     </View>
   );

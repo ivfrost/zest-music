@@ -38,3 +38,15 @@ export function createMatcher(library: readonly LibraryEntry[]) {
       : undefined) ??
     null;
 }
+
+/** Library ids of recommendations, leaving out the ones marked not interested. */
+export function recommendedSongIds(
+  recommendations: readonly Matchable[],
+  hidden: ReadonlySet<string>,
+  find: (item: Matchable) => string | null,
+): string[] {
+  return recommendations.flatMap(item => {
+    const songId = hidden.has(item.recordingMbid) ? null : find(item);
+    return songId ? [songId] : [];
+  });
+}
