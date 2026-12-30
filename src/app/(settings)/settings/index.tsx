@@ -1,3 +1,4 @@
+import { ConsentDialog } from '@/components/ConsentDialog';
 import RowSeparator from '@/components/RowSeparator';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -7,9 +8,14 @@ import {
   effectiveExternalSearchTarget,
   externalSearchTargets,
 } from '@/lib/externalSearch';
+import {
+  ARTIST_IMAGE_CONSENT_PARAGRAPHS,
+  DEEZER_CONSENT_PARAGRAPHS,
+} from '@/lib/privacyNotices';
 import type { MusicLocation } from '@/types/musicLocation';
 import type { TapBehavior } from '@/types/preferences';
 import { pickDirectory } from '@react-native-documents/picker';
+import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { type ReactNode, useState } from 'react';
 import {
@@ -129,6 +135,9 @@ export default function SettingsScreen() {
     dividerColor,
   } = useMaterialTheme();
   const [isAdding, setIsAdding] = useState(false);
+  const [consentDialog, setConsentDialog] = useState<
+    'artist-images' | 'deezer' | null
+  >(null);
   const imagesDisabled = preferences.artistImages === 'off';
 
   const addMusicFolder = async () => {
@@ -249,17 +258,23 @@ export default function SettingsScreen() {
                       Show artist images
                     </Text>
                     <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      Portraits from Wikimedia Commons
+                      Off by default. Portraits from Wikimedia Commons; sends
+                      artist names to Wikidata, MusicBrainz and Wikimedia.
                     </Text>
                   </View>
                   <Switch
                     accessibilityLabel="Show artist images"
                     value={!imagesDisabled}
-                    onValueChange={value =>
+                    onValueChange={value => {
+                      if (value) {
+                        setConsentDialog('artist-images');
+                        return;
+                      }
                       void updatePreferences({
-                        artistImages: value ? 'wikimedia' : 'off',
-                      })
-                    }
+                        artistImages: 'off',
+                        artistImageDeezerFallback: false,
+                      });
+                    }}
                     trackColor={{
                       false: colors.outlineVariant,
                       true: colors.primary,
@@ -280,19 +295,25 @@ export default function SettingsScreen() {
                       Deezer fallback
                     </Text>
                     <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      Look up artists missing from Wikimedia. Sends their names
-                      to Deezer.
+                      Separate opt-in. Sends artist names to Deezer when no
+                      Wikimedia portrait is found.
                     </Text>
                   </View>
                   <Switch
                     accessibilityLabel="Look up missing artists on Deezer"
                     disabled={imagesDisabled}
-                    value={preferences.artistImageDeezerFallback}
-                    onValueChange={value =>
-                      void updatePreferences({
-                        artistImageDeezerFallback: value,
-                      })
+                    value={
+                      !imagesDisabled && preferences.artistImageDeezerFallback
                     }
+                    onValueChange={value => {
+                      if (value) {
+                        setConsentDialog('deezer');
+                        return;
+                      }
+                      void updatePreferences({
+                        artistImageDeezerFallback: false,
+                      });
+                    }}
                     trackColor={{
                       false: colors.outlineVariant,
                       true: colors.primary,
@@ -474,9 +495,71 @@ export default function SettingsScreen() {
                 </View>
               ) : null}
             </Section>
+
+            <Section title="Privacy">
+              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open privacy information"
+                  onPress={() => router.push('/(settings)/privacy')}
+                  android_ripple={{ color: rippleColor, foreground: true }}
+                  style={({ pressed }) =>
+                    pressed ? { opacity: 0.7 } : undefined
+                  }
+                  className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
+                >
+                  <View className="flex-1">
+                    <Text className="text-body-large text-on-surface">
+                      Privacy
+                    </Text>
+                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                      What is stored and what is sent
+                    </Text>
+                  </View>
+                  <SymbolView
+                    name={{
+                      ios: 'chevron.right',
+                      android: 'chevron_right',
+                      web: 'chevron_right',
+                    }}
+                    size={ICON_SIZES.medium}
+                    tintColor={colors.onSurfaceVariant}
+                  />
+                </Pressable>
+              </View>
+            </Section>
           </View>
         </ScrollView>
       </SafeAreaView>
+
+      <ConsentDialog
+        visible={consentDialog === 'artist-images'}
+        title="Turn on artist images?"
+        paragraphs={ARTIST_IMAGE_CONSENT_PARAGRAPHS}
+        confirmLabel="Turn on"
+        onClose={() => setConsentDialog(null)}
+        onConfirm={() => {
+          setConsentDialog(null);
+          void updatePreferences({
+            artistImages: 'wikimedia',
+            artistImagesPrivacyMigrated: true,
+          });
+        }}
+      />
+      <ConsentDialog
+        visible={consentDialog === 'deezer'}
+        title="Turn on Deezer fallback?"
+        paragraphs={DEEZER_CONSENT_PARAGRAPHS}
+        confirmLabel="Turn on Deezer"
+        onClose={() => setConsentDialog(null)}
+        onConfirm={() => {
+          setConsentDialog(null);
+          void updatePreferences({
+            artistImagesPrivacyMigrated: true,
+            artistImageDeezerFallback: true,
+          });
+        }}
+      />
     </View>
   );
 }

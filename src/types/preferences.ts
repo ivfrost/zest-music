@@ -11,8 +11,11 @@ export const ExternalSearchTargetSchema = z.enum([
 ]);
 
 export const AppPreferencesSchema = z.object({
-  artistImages: ArtistImagesSchema.default('wikimedia'),
-  // Opt-in: the only lookup that sends artist names to a non-Wikimedia server.
+  artistImages: ArtistImagesSchema.default('off'),
+  // Set after the one-time reset of legacy default-on lookups, or by an
+  // explicit choice on the consent dialog.
+  artistImagesPrivacyMigrated: z.boolean().default(false),
+  // Separate opt-in: sends artist names to Deezer.
   artistImageDeezerFallback: z.boolean().default(false),
   currentPlayingTapBehavior: TapBehaviorSchema.default('none'),
   externalSearchTarget: ExternalSearchTargetSchema.default('youtube'),

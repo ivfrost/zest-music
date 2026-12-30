@@ -1,9 +1,11 @@
-import { STORAGE_KEYS, storage } from '@/lib/storage';
 import {
-  type AppPreferences,
-  AppPreferencesSchema,
-  type ArtistImageSource,
-} from '@/types/preferences';
+  artistImageSource,
+  migrateArtistImagesPrivacy,
+} from '@/lib/artistImagePolicy';
+import { STORAGE_KEYS, storage } from '@/lib/storage';
+import { type AppPreferences, AppPreferencesSchema } from '@/types/preferences';
+
+export { artistImageSource };
 
 const defaults = (): AppPreferences => AppPreferencesSchema.parse({});
 
@@ -18,16 +20,6 @@ function emit() {
 
 export const getPreferences = (): AppPreferences => current;
 
-/** Collapses the two image switches into one lookup strategy. */
-export function artistImageSource(
-  preferences: AppPreferences,
-): ArtistImageSource {
-  if (preferences.artistImages === 'off') return 'off';
-  return preferences.artistImageDeezerFallback
-    ? 'wikimedia-deezer'
-    : 'wikimedia';
-}
-
 export function subscribeToPreferences(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -40,12 +32,13 @@ export function loadPreferences(): Promise<void> {
 
   if (!loadPromise) {
     loadPromise = (async () => {
+      let stored: AppPreferences | null = null;
       try {
         const json = await storage.getItem(STORAGE_KEYS.preferences);
         if (json !== null) {
           const result = AppPreferencesSchema.safeParse(JSON.parse(json));
           if (result.success) {
-            current = result.data;
+            stored = result.data;
           } else {
             console.warn('[Preferences] Discarding invalid saved values.');
             await storage.removeItem(STORAGE_KEYS.preferences);
@@ -54,10 +47,22 @@ export function loadPreferences(): Promise<void> {
       } catch (error) {
         console.warn('[Preferences] Could not load saved values', error);
         await storage.removeItem(STORAGE_KEYS.preferences);
-      } finally {
-        loaded = true;
-        emit();
       }
+
+      const migrated = migrateArtistImagesPrivacy(stored ?? defaults());
+      current = migrated.preferences;
+      if (migrated.changed) {
+        try {
+          await storage.setItem(
+            STORAGE_KEYS.preferences,
+            JSON.stringify(current),
+          );
+        } catch (error) {
+          console.warn('[Preferences] Could not save migrated values', error);
+        }
+      }
+      loaded = true;
+      emit();
     })();
   }
 

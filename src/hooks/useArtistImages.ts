@@ -1,13 +1,15 @@
 import {
   type ArtistImage,
   fetchArtistImage,
+  isArtistImageCancellation,
   isFetchingPaused,
   noteFetchFailure,
   readCachedArtistImages,
+  readOfflineCachedArtistImages,
 } from '@/lib/artistImages';
 import type { Artist } from '@/types/artists';
 import type { ArtistImageSource } from '@/types/preferences';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 /** MusicBrainz allows one request per second. */
 const REQUEST_INTERVAL_MS = 1_200;
@@ -27,8 +29,18 @@ export function useArtistImages(
   useEffect(() => {
     let cancelled = false;
 
-    const mode = source === 'off' ? null : source;
-    if (!mode || artists.length === 0) {
+    if (source === 'off') {
+      void (async () => {
+        const cached = await readOfflineCachedArtistImages(artists);
+        if (!cancelled) setImages(new Map(cached));
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const mode = source;
+    if (artists.length === 0) {
       setImages(new Map());
       return;
     }
@@ -39,6 +51,7 @@ export function useArtistImages(
       setImages(new Map(cached));
 
       for (const artist of artists) {
+        if (cancelled) return;
         // Only rows on screen ask the network and decode artwork.
         if (visible && !visible.has(artist.id)) continue;
         if (
@@ -55,19 +68,17 @@ export function useArtistImages(
           if (cancelled) return;
           setImages(previous => new Map(previous).set(artist.id, url));
         } catch (error) {
+          if (cancelled || isArtistImageCancellation(error)) return;
           if (noteFetchFailure(error)) break;
-          if (cancelled) return;
           const key = `${mode}:${artist.id}`;
           if (failed.has(key)) continue;
           failed.add(key);
-          console.warn('[ArtistImages] Lookup failed', {
-            artist: artist.name,
-            error,
-          });
+          console.warn('[ArtistImages] Lookup failed', { error });
           setImages(previous => new Map(previous).set(artist.id, null));
         }
 
         await new Promise(resolve => setTimeout(resolve, REQUEST_INTERVAL_MS));
+        if (cancelled) return;
       }
     })();
 
@@ -76,5 +87,20 @@ export function useArtistImages(
     };
   }, [artists, source, visible]);
 
-  return images;
+  return useMemo(() => {
+    if (source === 'off') {
+      return new Map(
+        [...images].filter(([, image]) => image?.kind === 'local'),
+      );
+    }
+    if (source === 'wikimedia') {
+      // A remote Deezer URL would fetch from Deezer if rendered.
+      return new Map(
+        [...images].filter(
+          ([, image]) => image === null || image.kind !== 'deezer',
+        ),
+      );
+    }
+    return images;
+  }, [images, source]);
 }

@@ -46,6 +46,7 @@
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "db:studio": "expo start",
+    "test": "vitest run",
     "prepare": "husky"
   },
   "private": true,
@@ -60,7 +61,8 @@
     "patch-package": "^8.0.1",
     "prettier-plugin-tailwindcss": "^0.5.14",
     "tailwindcss": "^3.4.19",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^3.2.7"
   },
   "license": "Apache-2.0"
 }

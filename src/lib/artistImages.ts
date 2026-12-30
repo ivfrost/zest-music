@@ -1,4 +1,6 @@
+import { artistImageSource } from '@/lib/artistImagePolicy';
 import { USER_AGENT } from '@/lib/http';
+import { getPreferences, subscribeToPreferences } from '@/lib/preferences';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import type { Artist } from '@/types/artists';
 import type { ArtistImageSource } from '@/types/preferences';
@@ -28,6 +30,51 @@ const DOWNLOAD_INTERVAL_MS = 500;
 const THROTTLE_RETRY_MS = 60_000;
 
 let pausedUntil = 0;
+
+class ArtistImageRequestCancelled extends Error {
+  constructor() {
+    super('Artist image request cancelled');
+    this.name = 'AbortError';
+  }
+}
+
+export function isArtistImageCancellation(error: unknown): boolean {
+  return (
+    error instanceof ArtistImageRequestCancelled ||
+    (error instanceof Error && error.name === 'AbortError')
+  );
+}
+
+let networkAbort = new AbortController();
+let watchedSource: ArtistImageSource | null = null;
+let stopWatchingSource: (() => void) | null = null;
+
+function currentSource(): ArtistImageSource {
+  return artistImageSource(getPreferences());
+}
+
+/** Aborts in-flight lookups whenever the enabled artist image sources narrow. */
+function ensureSourceWatch() {
+  if (stopWatchingSource) return;
+  watchedSource = currentSource();
+  stopWatchingSource = subscribeToPreferences(() => {
+    const next = currentSource();
+    if (next === watchedSource) return;
+    watchedSource = next;
+    networkAbort.abort();
+    networkAbort = new AbortController();
+  });
+}
+
+function networkSignal(): AbortSignal {
+  ensureSourceWatch();
+  if (currentSource() === 'off') throw new ArtistImageRequestCancelled();
+  return networkAbort.signal;
+}
+
+function throwIfCancelled(signal: AbortSignal): void {
+  if (signal.aborted) throw new ArtistImageRequestCancelled();
+}
 
 type EnabledSource = Exclude<ArtistImageSource, 'off'>;
 
@@ -213,16 +260,25 @@ async function getJson(
   url: string,
   headers: Record<string, string> = {},
   attempt = 0,
+  signal?: AbortSignal,
 ): Promise<unknown> {
+  const activeSignal = signal ?? networkSignal();
+  throwIfCancelled(activeSignal);
+
   let response: Response;
   try {
     response = await fetch(url, {
       headers: { ...DEFAULT_HEADERS, ...headers },
+      signal: activeSignal,
     });
   } catch (error) {
+    if (activeSignal.aborted || isArtistImageCancellation(error)) {
+      throw new ArtistImageRequestCancelled();
+    }
     noteFetchFailure(error);
     throw error;
   }
+  throwIfCancelled(activeSignal);
   if (response.ok) return response.json();
 
   // MusicBrainz throttles bursts with 403, 429, and 503. One retry is enough.
@@ -232,20 +288,29 @@ async function getJson(
     response.status === 503;
   if (retryable && attempt === 0) {
     await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
-    return getJson(url, headers, attempt + 1);
+    throwIfCancelled(activeSignal);
+    return getJson(url, headers, attempt + 1, activeSignal);
   }
 
   throw new Error(`Request failed with status ${response.status}`);
 }
 
 /** Covers files whose tags carry no musicbrainz_artistid. */
-async function findMusicBrainzId(name: string): Promise<string | null> {
+async function findMusicBrainzId(
+  name: string,
+  signal: AbortSignal,
+): Promise<string | null> {
   const query = new URLSearchParams({
     query: `artist:"${name.replaceAll('"', '')}"`,
     fmt: 'json',
     limit: '1',
   });
-  const data = (await getJson(`${MUSICBRAINZ_API}/artist?${query}`)) as {
+  const data = (await getJson(
+    `${MUSICBRAINZ_API}/artist?${query}`,
+    {},
+    0,
+    signal,
+  )) as {
     artists?: { id?: unknown; score?: unknown }[];
   };
 
@@ -256,14 +321,17 @@ async function findMusicBrainzId(name: string): Promise<string | null> {
   return score >= MIN_MATCH_SCORE ? best.id : null;
 }
 
-async function findWikidataId(musicBrainzId: string): Promise<string | null> {
+async function findWikidataId(
+  musicBrainzId: string,
+  signal: AbortSignal,
+): Promise<string | null> {
   const query = new URLSearchParams({
     action: 'query',
     list: 'search',
     srsearch: `haswbstatement:P434=${musicBrainzId}`,
     format: 'json',
   });
-  const data = (await getJson(`${WIKIDATA_API}?${query}`)) as {
+  const data = (await getJson(`${WIKIDATA_API}?${query}`, {}, 0, signal)) as {
     query?: { search?: { title?: unknown }[] };
   };
 
@@ -271,14 +339,17 @@ async function findWikidataId(musicBrainzId: string): Promise<string | null> {
   return typeof title === 'string' ? title : null;
 }
 
-async function findImageFile(wikidataId: string): Promise<string | null> {
+async function findImageFile(
+  wikidataId: string,
+  signal: AbortSignal,
+): Promise<string | null> {
   const query = new URLSearchParams({
     action: 'wbgetclaims',
     entity: wikidataId,
     property: 'P18',
     format: 'json',
   });
-  const data = (await getJson(`${WIKIDATA_API}?${query}`)) as {
+  const data = (await getJson(`${WIKIDATA_API}?${query}`, {}, 0, signal)) as {
     claims?: { P18?: { mainsnak?: { datavalue?: { value?: unknown } } }[] };
   };
 
@@ -292,11 +363,17 @@ function stripFilePrefix(fileName: string): string {
 
 async function findWikimediaImage(
   artist: ArtistIdentity,
+  signal: AbortSignal,
 ): Promise<ArtistImage | null> {
+  throwIfCancelled(signal);
   const musicBrainzId =
-    artist.musicBrainzId ?? (await findMusicBrainzId(artist.name));
-  const wikidataId = musicBrainzId ? await findWikidataId(musicBrainzId) : null;
-  const file = wikidataId ? await findImageFile(wikidataId) : null;
+    artist.musicBrainzId ?? (await findMusicBrainzId(artist.name, signal));
+  throwIfCancelled(signal);
+  const wikidataId = musicBrainzId
+    ? await findWikidataId(musicBrainzId, signal)
+    : null;
+  throwIfCancelled(signal);
+  const file = wikidataId ? await findImageFile(wikidataId, signal) : null;
   return file ? { kind: 'commons', file: stripFilePrefix(file) } : null;
 }
 
@@ -309,9 +386,12 @@ function normalizeName(value: string): string {
   return stripped.replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-async function findDeezerImage(name: string): Promise<ArtistImage | null> {
+async function findDeezerImage(
+  name: string,
+  signal: AbortSignal,
+): Promise<ArtistImage | null> {
   const query = new URLSearchParams({ q: name, limit: '5' });
-  const data = (await getJson(`${DEEZER_API}?${query}`)) as {
+  const data = (await getJson(`${DEEZER_API}?${query}`, {}, 0, signal)) as {
     data?: { name?: unknown; picture_xl?: unknown }[];
   };
 
@@ -330,6 +410,8 @@ async function findDeezerImage(name: string): Promise<ArtistImage | null> {
 
 /** An entry only counts if it was resolved with the currently enabled sources. */
 function matchesMode(entry: CacheEntry, mode: EnabledSource): boolean {
+  // Local files are already on the device; showing them makes no request.
+  if (entry.image?.kind === 'local') return true;
   if (mode === 'wikimedia') return entry.lookedWith === 'wikimedia';
   return entry.lookedWith === 'wikimedia-deezer' || entry.image !== null;
 }
@@ -374,6 +456,22 @@ export async function readCachedArtistImages(
   return result;
 }
 
+/**
+ * Already-downloaded portraits only. Safe to show while networking is off:
+ * remote cached URLs are skipped because rendering them could make a request.
+ */
+export async function readOfflineCachedArtistImages(
+  artists: readonly ArtistIdentity[],
+): Promise<Map<string, ArtistImage | null>> {
+  const index = await loadCache();
+  const result = new Map<string, ArtistImage | null>();
+  for (const artist of artists) {
+    const image = index[artist.id]?.image;
+    if (image?.kind === 'local') result.set(artist.id, image);
+  }
+  return result;
+}
+
 function artistImageDirectory(): Directory {
   const directory = new Directory(Paths.document, ARTIST_IMAGE_DIRECTORY);
   if (!directory.exists) {
@@ -403,9 +501,23 @@ const lookups = new Map<string, Promise<ArtistImage | null>>();
 
 let nextDownloadAt = 0;
 
-async function waitForDownloadSlot(): Promise<void> {
+async function waitForDownloadSlot(signal: AbortSignal): Promise<void> {
+  throwIfCancelled(signal);
   const wait = nextDownloadAt - Date.now();
-  if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+  if (wait > 0) {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      }, wait);
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(new ArtistImageRequestCancelled());
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+  throwIfCancelled(signal);
   nextDownloadAt = Date.now() + DOWNLOAD_INTERVAL_MS;
 }
 
@@ -418,15 +530,33 @@ async function downloadTo(
   directory: Directory,
   name: string,
   url: string,
+  signal: AbortSignal,
 ): Promise<File> {
+  throwIfCancelled(signal);
   const target = new File(directory, name);
-  await waitForDownloadSlot();
+  await waitForDownloadSlot(signal);
+  throwIfCancelled(signal);
   const partial = new File(directory, `${name}.part`);
   if (partial.exists) partial.delete();
-  // Wikimedia rejects requests without a descriptive User-Agent (403).
-  await File.downloadFileAsync(url, partial, {
-    headers: { 'User-Agent': USER_AGENT },
-  });
+  try {
+    // Wikimedia rejects requests without a descriptive User-Agent (403).
+    await File.downloadFileAsync(url, partial, {
+      headers: { 'User-Agent': USER_AGENT },
+    });
+    throwIfCancelled(signal);
+  } catch (error) {
+    if (partial.exists) {
+      try {
+        partial.delete();
+      } catch {
+        // A leftover partial file is harmless.
+      }
+    }
+    if (signal.aborted || isArtistImageCancellation(error)) {
+      throw new ArtistImageRequestCancelled();
+    }
+    throw error;
+  }
   if (target.exists) target.delete();
   partial.move(target);
   return target;
@@ -439,7 +569,9 @@ async function downloadTo(
 async function materializeArtistImage(
   artistId: string,
   image: ArtistImage,
+  signal: AbortSignal,
 ): Promise<ArtistImage> {
+  throwIfCancelled(signal);
   if (
     image.kind === 'local' ||
     materializing.has(artistId) ||
@@ -457,20 +589,22 @@ async function materializeArtistImage(
       directory,
       `${artistId}-hero.jpg`,
       artistImageUrl(image, 'hero'),
+      signal,
     );
     const thumbFile = await downloadTo(
       directory,
       `${artistId}-thumb.jpg`,
       artistImageUrl(image, 'thumb'),
+      signal,
     );
 
     return { kind: 'local', thumb: thumbFile.uri, hero: heroFile.uri };
   } catch (error) {
+    if (signal.aborted || isArtistImageCancellation(error)) {
+      throw new ArtistImageRequestCancelled();
+    }
     if (!noteFetchFailure(error)) {
-      console.warn('[ArtistImages] Could not cache image locally', {
-        artistId,
-        error,
-      });
+      console.warn('[ArtistImages] Could not cache image locally', { error });
     }
     return image;
   } finally {
@@ -486,8 +620,15 @@ export function fetchArtistImage(
   const running = lookups.get(key);
   if (running) return running;
 
+  let signal: AbortSignal;
+  try {
+    signal = networkSignal();
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
   // Concurrent readers share one request, so a 503 is reported once.
-  const lookup = lookupArtistImage(artist, mode).finally(() => {
+  const lookup = lookupArtistImage(artist, mode, signal).finally(() => {
     lookups.delete(key);
   });
   lookups.set(key, lookup);
@@ -497,15 +638,27 @@ export function fetchArtistImage(
 async function lookupArtistImage(
   artist: ArtistIdentity,
   mode: EnabledSource,
+  signal: AbortSignal,
 ): Promise<ArtistImage | null> {
+  throwIfCancelled(signal);
   const index = await loadCache();
+  throwIfCancelled(signal);
 
-  let image = await findWikimediaImage(artist);
-  if (!image && mode === 'wikimedia-deezer') {
-    image = await findDeezerImage(artist.name);
+  let image = await findWikimediaImage(artist, signal);
+  throwIfCancelled(signal);
+  if (
+    !image &&
+    mode === 'wikimedia-deezer' &&
+    getPreferences().artistImageDeezerFallback
+  ) {
+    image = await findDeezerImage(artist.name, signal);
+    throwIfCancelled(signal);
   }
 
-  const cached = image ? await materializeArtistImage(artist.id, image) : null;
+  const cached = image
+    ? await materializeArtistImage(artist.id, image, signal)
+    : null;
+  throwIfCancelled(signal);
   // No artwork means no stale downloaded cover may remain for this artist.
   if (!cached) deleteArtistImageFiles(artist.id);
 
