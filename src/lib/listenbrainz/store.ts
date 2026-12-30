@@ -24,6 +24,10 @@ export const LISTENBRAINZ_SCHEMA = `
     revision INTEGER NOT NULL DEFAULT 1,
     state TEXT NOT NULL DEFAULT 'pending'
   );
+  CREATE TABLE IF NOT EXISTS lb_recommendations (
+    position INTEGER PRIMARY KEY,
+    item TEXT NOT NULL
+  );
 `;
 
 /** The slice of expo-sqlite used here, so tests can run the same SQL. */
@@ -38,9 +42,22 @@ export type MetaKey =
   | 'lastUsername'
   | 'paused'
   | 'authError'
-  | 'offerShown';
+  | 'offerShown'
+  | 'recommendationsFetchedAt';
 
 export type PendingListen = ListenInfo & { playLogId: string };
+
+export type Recommendation = {
+  recordingMbid: string;
+  score: number;
+  title: string;
+  artist: string;
+  firstArtist: string | null;
+  release: string | null;
+  releaseMbid: string | null;
+  artistMbid: string | null;
+  year: number | null;
+};
 
 export type FeedbackRow = TrackInfo & {
   stableKey: string;
@@ -224,6 +241,24 @@ export function createListenBrainzStore(db: SqlDatabase) {
       );
     },
 
+    replaceRecommendations(items: readonly Recommendation[]): void {
+      db.runSync('DELETE FROM lb_recommendations');
+      items.forEach((item, position) => {
+        db.runSync(
+          'INSERT INTO lb_recommendations (position, item) VALUES (?, ?)',
+          position,
+          JSON.stringify(item),
+        );
+      });
+    },
+    recommendations(): Recommendation[] {
+      return db
+        .getAllSync<{ item: string }>(
+          'SELECT item FROM lb_recommendations ORDER BY position',
+        )
+        .map(row => JSON.parse(row.item) as Recommendation);
+    },
+
     /** Disconnect: unsent items go; sent markers stay for the same account. */
     dropPending(): void {
       db.runSync('DELETE FROM lb_listens WHERE sent = 0');
@@ -233,6 +268,8 @@ export function createListenBrainzStore(db: SqlDatabase) {
     resetAccount(): void {
       db.runSync('DELETE FROM lb_listens');
       db.runSync('DELETE FROM lb_feedback');
+      db.runSync('DELETE FROM lb_recommendations');
+      db.runSync("DELETE FROM lb_meta WHERE key = 'recommendationsFetchedAt'");
     },
   };
 }

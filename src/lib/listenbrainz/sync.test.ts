@@ -46,8 +46,9 @@ function setup(
   const retries: number[] = [];
   let token: string | null = null;
   let clock = 0;
+  const store = createListenBrainzStore(db);
   const sync = createListenBrainzSync({
-    store: createListenBrainzStore(db),
+    store,
     tokens: {
       get: async () => token,
       set: async value => {
@@ -64,13 +65,14 @@ function setup(
         ? { status: 200, body: { valid: true, user_name: 'me' } }
         : reply(url, body);
       if (result === 'offline') throw new TypeError('Network request failed');
-      return new Response(JSON.stringify(result.body ?? {}), {
+      const json = JSON.stringify(result.body ?? {});
+      return new Response(result.status === 204 ? null : json, {
         status: result.status,
       });
     },
     userAgent: 'test',
     clientVersion: '1.0.0',
-    now: () => clock,
+    now: () => clock + 100_000_000,
     sleep: async ms => {
       clock += ms;
     },
@@ -99,7 +101,7 @@ function setup(
     await sync.flush();
     requests.length = 0;
   };
-  return { sync, requests, retries, play, connect, token: () => token };
+  return { store, sync, requests, retries, play, connect, token: () => token };
 }
 
 describe('nothing is sent without consent', () => {
@@ -329,6 +331,60 @@ describe('favorites', () => {
     expect(t.sync.takeConnectOffer(2)).toBe(false);
     expect(t.sync.takeConnectOffer(3)).toBe(true);
     expect(t.sync.takeConnectOffer(4)).toBe(false);
+  });
+});
+
+describe('recommendations', () => {
+  const reply = (url: string) =>
+    url.includes('/cf/')
+      ? {
+          status: 200,
+          body: { payload: { mbids: [{ recording_mbid: 'm', score: 2 }] } },
+        }
+      : {
+          status: 200,
+          body: {
+            m: {
+              recording: { name: 'Title' },
+              artist: {
+                name: 'Who',
+                artists: [{ name: 'Who', artist_mbid: 'a' }],
+              },
+              release: { name: 'R', mbid: 'r', year: 2001 },
+            },
+          },
+        };
+
+  it('are not requested while disconnected or paused', async () => {
+    const t = setup(reply);
+    await t.sync.refreshRecommendations(true);
+    expect(t.requests).toEqual([]);
+    await t.connect();
+    t.sync.setPaused(true);
+    await t.sync.refreshRecommendations(true);
+    expect(t.requests).toEqual([]);
+  });
+
+  it('are cached with names and not refetched while fresh', async () => {
+    const t = setup(reply);
+    await t.connect();
+    expect(await t.sync.refreshRecommendations(false)).toBe('updated');
+    expect(await t.sync.refreshRecommendations(false)).toBe('skipped');
+    expect(t.requests).toHaveLength(2);
+    expect(t.requests[1].body).toEqual({
+      recording_mbids: ['m'],
+      inc: 'artist release',
+    });
+    expect(t.store.recommendations()).toMatchObject([
+      { title: 'Title', artist: 'Who', releaseMbid: 'r', year: 2001 },
+    ]);
+  });
+
+  it('treats 204 as none yet', async () => {
+    const t = setup(() => ({ status: 204 }));
+    await t.connect();
+    expect(await t.sync.refreshRecommendations(true)).toBe('updated');
+    expect(t.store.recommendations()).toEqual([]);
   });
 });
 

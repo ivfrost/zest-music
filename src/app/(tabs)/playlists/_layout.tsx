@@ -14,6 +14,7 @@ export default function PlaylistsLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="discover" options={{ title: 'Discover' }} />
       <Stack.Screen name="[id]" options={{ title: 'Playlist' }} />
     </Stack>
   );

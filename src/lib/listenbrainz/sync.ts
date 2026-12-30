@@ -5,12 +5,19 @@ import {
   isSubmittable,
   trackKey,
 } from './payload';
-import type { FeedbackRow, ListenBrainzStore, PendingListen } from './store';
+import type {
+  FeedbackRow,
+  ListenBrainzStore,
+  PendingListen,
+  Recommendation,
+} from './store';
 
 const LISTEN_BATCH = 100;
 const FIRST_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 15 * 60_000;
 export const OFFER_AT_FAVORITES = 3;
+const RECOMMENDATION_COUNT = 100;
+const RECOMMENDATION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 export type TokenStore = {
   get(): Promise<string | null>;
@@ -252,6 +259,58 @@ export function createListenBrainzSync(deps: SyncDeps) {
     } while (again);
   };
 
+  const fetchRecommendations = async (
+    signal: AbortSignal,
+    token: string,
+  ): Promise<Recommendation[]> => {
+    const user = encodeURIComponent(store.getMeta('username') ?? '');
+    const result = await call(
+      signal,
+      token,
+      `/1/cf/recommendation/user/${user}/recording?count=${RECOMMENDATION_COUNT}`,
+    );
+    // 204 and 404 both mean there is nothing for this user yet.
+    if (result.status === 204 || result.status === 404) return [];
+    if (result.status !== 200) throw new StopFlush(null);
+    const entries = field(field(result.body, 'payload'), 'mbids');
+    const scores = new Map<string, number>();
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      const mbid = text(field(entry, 'recording_mbid'));
+      if (mbid) scores.set(mbid, Number(field(entry, 'score')) || 0);
+    }
+    if (scores.size === 0) return [];
+
+    const metadata = await call(signal, token, '/1/metadata/recording/', {
+      recording_mbids: [...scores.keys()],
+      inc: 'artist release',
+    });
+    if (metadata.status !== 200) throw new StopFlush(null);
+
+    const items: Recommendation[] = [];
+    for (const [mbid, score] of scores) {
+      const info = field(metadata.body, mbid);
+      const artist = field(info, 'artist');
+      const credits = field(artist, 'artists');
+      const first = Array.isArray(credits) ? credits[0] : undefined;
+      const release = field(info, 'release');
+      const title = text(field(field(info, 'recording'), 'name'));
+      const artistName = text(field(artist, 'name'));
+      if (!title || !artistName) continue;
+      items.push({
+        recordingMbid: mbid,
+        score,
+        title,
+        artist: artistName,
+        firstArtist: text(field(first, 'name')),
+        release: text(field(release, 'name')),
+        releaseMbid: text(field(release, 'mbid')),
+        artistMbid: text(field(first, 'artist_mbid')),
+        year: Number(field(release, 'year')) || null,
+      });
+    }
+    return items;
+  };
+
   /** One flush at a time; calls during a flush run it once more. */
   function flush(): Promise<void> {
     if (flushing) {
@@ -332,6 +391,30 @@ export function createListenBrainzSync(deps: SyncDeps) {
       }
       emit();
       void flush();
+    },
+
+    async refreshRecommendations(
+      force: boolean,
+    ): Promise<'updated' | 'skipped' | 'failed'> {
+      if (!canSend()) return 'skipped';
+      const fetchedAt = Number(store.getMeta('recommendationsFetchedAt'));
+      if (!force && deps.now() - fetchedAt < RECOMMENDATION_MAX_AGE_MS) {
+        return 'skipped';
+      }
+      const signal = abort.signal;
+      const token = await tokens.get();
+      if (!token || signal.aborted) return 'skipped';
+      try {
+        const items = await fetchRecommendations(signal, token);
+        store.replaceRecommendations(items);
+        store.setMeta('recommendationsFetchedAt', String(deps.now()));
+        return 'updated';
+      } catch (error) {
+        if (!(error instanceof StopFlush)) throw error;
+        return signal.aborted ? 'skipped' : 'failed';
+      } finally {
+        emit();
+      }
     },
 
     countHistory: (): number => store.countHistory(),

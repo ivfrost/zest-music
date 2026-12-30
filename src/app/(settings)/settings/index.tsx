@@ -1,4 +1,5 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
+import { HiddenRecommendations } from '@/components/HiddenRecommendations';
 import RowSeparator from '@/components/RowSeparator';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useListenBrainzStatus } from '@/hooks/useListenBrainz';
@@ -498,6 +499,8 @@ export default function SettingsScreen() {
                 </View>
               ) : null}
             </Section>
+
+            <HiddenRecommendations />
 
             <Section title="Removed songs">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">

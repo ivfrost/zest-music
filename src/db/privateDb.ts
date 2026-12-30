@@ -1,10 +1,11 @@
+import { DISCOVER_SCHEMA } from '@/lib/discover/store';
 import { LISTENBRAINZ_SCHEMA } from '@/lib/listenbrainz/store';
 import { randomUUID } from 'expo-crypto';
 import { type SQLiteDatabase, openDatabaseSync } from 'expo-sqlite';
 import { getPrivateDirectory } from '../../modules/private-storage';
 
 const PRIVATE_DB_NAME = 'zestmusic-private';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 let database: SQLiteDatabase | null = null;
 
@@ -71,6 +72,7 @@ export function getPrivateDatabase(): SQLiteDatabase {
       offered_at INTEGER NOT NULL
     );
     ${LISTENBRAINZ_SCHEMA}
+    ${DISCOVER_SCHEMA}
     PRAGMA user_version = ${SCHEMA_VERSION};
   `);
 

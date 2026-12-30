@@ -45,6 +45,12 @@ const QUEUE_ICON = {
   web: 'queue_music',
 } as const;
 
+const DISCOVER_ICON = {
+  ios: 'sparkles',
+  android: 'explore',
+  web: 'explore',
+} as const;
+
 const songLabel = (count: number) =>
   count === 1 ? '1 song' : `${count} songs`;
 
@@ -276,6 +282,16 @@ export default function PlaylistTab() {
                     setPinnedHeight(event.nativeEvent.layout.height)
                   }
                 >
+                  <Row
+                    dense
+                    title="Discover"
+                    subtitle="Recommendations and wishlist"
+                    icon={DISCOVER_ICON}
+                    iconColor={colors.onSurfaceVariant}
+                    rippleColor={rippleColor}
+                    onPress={() => router.push('/playlists/discover' as never)}
+                    showChevron
+                  />
                   <View className="h-8 justify-center px-4">
                     <Text className="text-label-medium font-medium text-on-surface-variant">
                       Pinned

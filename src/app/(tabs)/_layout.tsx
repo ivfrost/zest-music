@@ -1,3 +1,4 @@
+import { GotItCard } from '@/components/GotItCard';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { SearchOverlay } from '@/components/SearchOverlay';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
@@ -103,6 +104,8 @@ export default function TabsLayout() {
         onSnackbar={showSnackbar}
         onUndoSnackbar={showUndoSnackbar}
       />
+
+      <GotItCard />
 
       {playlistSongId ? (
         <PlaylistPicker
