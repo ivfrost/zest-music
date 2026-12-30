@@ -13,6 +13,8 @@ const DISCOVER_ICON = {
 } as const;
 
 const COVER_SIZE = 48;
+// Matches the artwork of a now-playing row.
+const COVER_RADIUS = 14;
 
 type PlaylistTilesProps = {
   /** Undefined only until the playlist query has answered. */
@@ -52,8 +54,8 @@ export function PlaylistTiles({
             colorKey={favorites?.coverColor}
             artworkUri={favoritesArtworkUri}
             fallback={favorites?.coverFallback}
-            starBadge
             size={COVER_SIZE}
+            radius={COVER_RADIUS}
           />
           <View className="flex-1">
             <Text

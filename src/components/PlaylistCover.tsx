@@ -23,15 +23,10 @@ type PlaylistCoverProps = {
   fallbackIcon?: SymbolViewProps['name'];
   /** Preset shown when there is no artwork or it cannot be read. */
   fallback?: { icon: string; color: string } | null;
-  /** Marks the corner with a star unless the square already shows one. */
-  starBadge?: boolean;
 };
 
-export function PlaylistCover({
-  starBadge = false,
-  ...props
-}: PlaylistCoverProps) {
-  const { colors, isDark } = useMaterialTheme();
+export function PlaylistCover(props: PlaylistCoverProps) {
+  const { isDark } = useMaterialTheme();
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const artworkUri =
     props.artworkUri === failedUri ? null : (props.artworkUri ?? null);
@@ -44,32 +39,13 @@ export function PlaylistCover({
           props.fallback?.color,
           isDark,
         ));
-  const square = (
+  return (
     <CoverSquare
       {...props}
       preset={preset}
       artworkUri={artworkUri}
       onArtworkError={() => setFailedUri(artworkUri)}
     />
-  );
-
-  if (!starBadge || preset?.iconKey === 'star') return square;
-
-  return (
-    <View>
-      {square}
-      <View
-        className="absolute -bottom-1 -right-1 items-center justify-center rounded-md3-full bg-primary"
-        style={{ width: 20, height: 20 }}
-      >
-        <SymbolView
-          name={{ ios: 'star.fill', android: 'star', web: 'star' }}
-          weight={FILLED_SYMBOL_WEIGHT}
-          size={14}
-          tintColor={colors.onPrimary}
-        />
-      </View>
-    </View>
   );
 }
 
@@ -81,7 +57,7 @@ function CoverSquare({
   radius,
   iconSize,
   fallbackIcon,
-}: Omit<PlaylistCoverProps, 'starBadge'> & {
+}: PlaylistCoverProps & {
   preset: ReturnType<typeof getPlaylistCoverPreset>;
   onArtworkError: () => void;
 }) {
