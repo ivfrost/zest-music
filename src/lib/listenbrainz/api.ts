@@ -3,6 +3,8 @@ export const LISTENBRAINZ_API = 'https://api.listenbrainz.org';
 
 /** ListenBrainz asks clients never to exceed one request per second. */
 const MIN_REQUEST_GAP_MS = 1100;
+/** React Native sets no timeout, so a stalled request would block the queue. */
+export const REQUEST_TIMEOUT_MS = 60_000;
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -30,6 +32,8 @@ export type ApiRequest = {
 export function createApi(deps: ApiDeps) {
   let nextAllowedAt = 0;
   let chain: Promise<unknown> = Promise.resolve();
+  let inFlight: { controller: AbortController; startedAt: number } | null =
+    null;
 
   async function send(request: ApiRequest): Promise<ApiResult> {
     const wait = nextAllowedAt - deps.now();
@@ -40,6 +44,11 @@ export function createApi(deps: ApiDeps) {
     }
 
     nextAllowedAt = deps.now() + MIN_REQUEST_GAP_MS;
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    request.signal?.addEventListener('abort', cancel);
+    const timer = setTimeout(cancel, REQUEST_TIMEOUT_MS);
+    inFlight = { controller, startedAt: deps.now() };
     try {
       const response = await deps.fetch(`${LISTENBRAINZ_API}${request.path}`, {
         method: request.body === undefined ? 'GET' : 'POST',
@@ -53,7 +62,7 @@ export function createApi(deps: ApiDeps) {
         },
         body:
           request.body === undefined ? undefined : JSON.stringify(request.body),
-        signal: request.signal,
+        signal: controller.signal,
       });
 
       const resetIn = Number(response.headers.get('X-RateLimit-Reset-In'));
@@ -75,13 +84,31 @@ export function createApi(deps: ApiDeps) {
       };
     } catch {
       return { status: 0, body: null, retryAfterMs: null };
+    } finally {
+      clearTimeout(timer);
+      request.signal?.removeEventListener('abort', cancel);
+      inFlight = null;
     }
   }
 
   /** Requests run one after another so the rate limit holds. */
-  return function request(input: ApiRequest): Promise<ApiResult> {
+  function request(input: ApiRequest): Promise<ApiResult> {
     const result = chain.then(() => send(input));
     chain = result.catch(() => {});
     return result;
+  }
+
+  /**
+   * Timers pause while the app is in the background, so a new sync also checks
+   * the age of the request in flight.
+   */
+  request.abortStale = (): boolean => {
+    if (!inFlight || deps.now() - inFlight.startedAt < REQUEST_TIMEOUT_MS) {
+      return false;
+    }
+    inFlight.controller.abort();
+    return true;
   };
+
+  return request;
 }

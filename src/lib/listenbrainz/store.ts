@@ -43,7 +43,8 @@ export type MetaKey =
   | 'paused'
   | 'authError'
   | 'offerShown'
-  | 'recommendationsFetchedAt';
+  | 'recommendationsFetchedAt'
+  | 'lastError';
 
 export type PendingListen = ListenInfo & { playLogId: string };
 
@@ -60,7 +61,7 @@ export type Recommendation = {
 };
 
 export type FeedbackRow = TrackInfo & {
-  stableKey: string;
+  id: number;
   recordingMsid: string | null;
   score: number;
   revision: number;
@@ -97,6 +98,19 @@ export function createListenBrainzStore(db: SqlDatabase) {
     FROM play_log p
     WHERE p.completed_at IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM lb_listens l WHERE l.play_log_id = p.id)`;
+
+  // Re-key rows written with the old separator. Does nothing once done.
+  for (const row of db.getAllSync<TrackInfo & { id: number }>(
+    `SELECT rowid AS id, artist, title, release_name AS release,
+       recording_mbid AS recordingMbid
+     FROM lb_feedback WHERE instr(stable_key, char(31)) = 0`,
+  )) {
+    db.runSync(
+      'UPDATE OR REPLACE lb_feedback SET stable_key = ? WHERE rowid = ?',
+      favoriteKey(row),
+      row.id,
+    );
+  }
 
   return {
     getMeta(key: MetaKey): string | null {
@@ -165,6 +179,30 @@ export function createListenBrainzStore(db: SqlDatabase) {
         playLogId,
       );
     },
+    /** 2: never uploaded, because it was rejected or has no usable tags. */
+    markListenSkipped(playLogId: string): void {
+      db.runSync(
+        'UPDATE lb_listens SET sent = 2 WHERE play_log_id = ?',
+        playLogId,
+      );
+    },
+    sentListens(
+      limit: number,
+    ): { artist: string; title: string; startedAtMs: number }[] {
+      return db.getAllSync(
+        `SELECT p.artist_name AS artist, p.title AS title,
+           p.started_at AS startedAtMs
+         FROM lb_listens l JOIN play_log p ON p.id = l.play_log_id
+         WHERE l.sent = 1 ORDER BY p.started_at DESC LIMIT ?`,
+        limit,
+      );
+    },
+    sentFavorites(): { artist: string; title: string; score: number }[] {
+      return db.getAllSync(
+        `SELECT artist, title, score FROM lb_feedback
+         WHERE state = 'sent' ORDER BY rowid DESC`,
+      );
+    },
     countPendingListens(): number {
       return count('SELECT COUNT(*) AS n FROM lb_listens WHERE sent = 0');
     },
@@ -201,7 +239,7 @@ export function createListenBrainzStore(db: SqlDatabase) {
     },
     pendingFeedback(): FeedbackRow[] {
       return db.getAllSync<FeedbackRow>(
-        `SELECT stable_key AS stableKey, artist, title, release_name AS release,
+        `SELECT rowid AS id, artist, title, release_name AS release,
            recording_mbid AS recordingMbid, recording_msid AS recordingMsid,
            score, revision
          FROM lb_feedback WHERE state = 'pending'`,
@@ -210,19 +248,19 @@ export function createListenBrainzStore(db: SqlDatabase) {
     setFeedbackIds(row: FeedbackRow): void {
       db.runSync(
         `UPDATE lb_feedback SET recording_mbid = ?, recording_msid = ?
-         WHERE stable_key = ?`,
+         WHERE rowid = ?`,
         row.recordingMbid,
         row.recordingMsid,
-        row.stableKey,
+        row.id,
       );
     },
     /** A newer toggle bumps the revision, so it stays pending. */
     finishFeedback(row: FeedbackRow, state: 'sent' | 'unresolved'): void {
       db.runSync(
         `UPDATE lb_feedback SET state = ?
-         WHERE stable_key = ? AND revision = ?`,
+         WHERE rowid = ? AND revision = ?`,
         state,
-        row.stableKey,
+        row.id,
         row.revision,
       );
     },

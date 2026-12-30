@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildListen } from './payload';
+import { buildListen, favoriteKey } from './payload';
 import {
   LISTENBRAINZ_SCHEMA,
   type SqlDatabase,
@@ -22,7 +22,7 @@ const track = {
   recordingMbid: null as string | null,
 };
 
-type Reply = { status: number; body?: unknown } | 'offline';
+type Reply = { status: number; body?: unknown } | 'offline' | 'hang';
 
 function setup(
   reply: (url: string, body: Body) => Reply = () => ({ status: 200 }),
@@ -65,6 +65,11 @@ function setup(
         ? { status: 200, body: { valid: true, user_name: 'me' } }
         : reply(url, body);
       if (result === 'offline') throw new TypeError('Network request failed');
+      if (result === 'hang') {
+        return new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new Error()));
+        });
+      }
       const json = JSON.stringify(result.body ?? {});
       return new Response(result.status === 204 ? null : json, {
         status: result.status,
@@ -101,7 +106,19 @@ function setup(
     await sync.flush();
     requests.length = 0;
   };
-  return { store, sync, requests, retries, play, connect, token: () => token };
+  const advance = (ms: number) => {
+    clock += ms;
+  };
+  return {
+    advance,
+    store,
+    sync,
+    requests,
+    retries,
+    play,
+    connect,
+    token: () => token,
+  };
 }
 
 describe('nothing is sent without consent', () => {
@@ -213,6 +230,8 @@ describe('listens', () => {
     t.sync.uploadHistory();
     await t.sync.flush();
     expect(t.sync.getStatus().pendingListens).toBe(0);
+    // The rejected one is not reported as uploaded.
+    expect(t.sync.sentItems().listens).toHaveLength(2);
   });
 
   it('wipes queued listens with the listening history', async () => {
@@ -245,6 +264,40 @@ describe('listens', () => {
   });
 });
 
+describe('stalled requests', () => {
+  it('are dropped by the next sync, which then sends the queue', async () => {
+    let hang = true;
+    const t = setup(() => (hang ? 'hang' : { status: 200 }));
+    await t.connect().catch(() => {});
+    t.play('a');
+    t.sync.onListenCompleted('a');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(t.sync.getStatus().sending).toBe(true);
+    hang = false;
+    t.advance(61_000);
+    t.play('b');
+    t.sync.onListenCompleted('b');
+    await t.sync.flush();
+    expect(t.sync.getStatus()).toMatchObject({
+      pendingListens: 0,
+      sending: false,
+    });
+  });
+
+  it('record why a send failed, then clear it', async () => {
+    let status = 403;
+    const t = setup(() => ({ status }));
+    await t.connect();
+    t.play('a');
+    t.sync.onListenCompleted('a');
+    await t.sync.flush();
+    expect(t.sync.getStatus().lastError).toBe(403);
+    status = 200;
+    await t.sync.flush();
+    expect(t.sync.getStatus().lastError).toBeNull();
+  });
+});
+
 describe('pause during a flush', () => {
   it('still sends the queue after an immediate resume', async () => {
     let interrupt = () => {};
@@ -266,6 +319,15 @@ describe('pause during a flush', () => {
 });
 
 describe('favorites', () => {
+  it('are marked sent, with keys the phone database can read back', async () => {
+    const t = setup();
+    await t.connect();
+    t.sync.onFavoriteChange([{ ...track, recordingMbid: 'mbid' }], 1);
+    await t.sync.flush();
+    expect(t.sync.getStatus().pendingFavorites).toBe(0);
+    expect(favoriteKey(track)).not.toContain('\u0000');
+  });
+
   it('looks up an MBID, then sends score 1', async () => {
     const t = setup(url => ({
       status: 200,

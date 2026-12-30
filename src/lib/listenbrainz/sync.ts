@@ -41,6 +41,10 @@ export type SyncStatus = {
   pendingListens: number;
   pendingFavorites: number;
   unmatchedFavorites: number;
+  /** HTTP status of the last failed send; 0 when nothing answered. */
+  lastError: number | null;
+  /** A send is running, whether started by the user or by the app. */
+  sending: boolean;
 };
 
 export type ConnectResult =
@@ -69,6 +73,7 @@ export function createListenBrainzSync(deps: SyncDeps) {
   let abort = new AbortController();
   let flushing: Promise<void> | null = null;
   let again = false;
+  let timedOut = false;
   let retryMs = FIRST_RETRY_MS;
   let cancelRetry: (() => void) | null = null;
 
@@ -82,6 +87,10 @@ export function createListenBrainzSync(deps: SyncDeps) {
       pendingListens: store.countPendingListens(),
       pendingFavorites: store.countFeedback('pending'),
       unmatchedFavorites: store.countFeedback('unresolved'),
+      sending: flushing !== null,
+      lastError: store.getMeta('lastError')
+        ? Number(store.getMeta('lastError'))
+        : null,
     };
   };
   let status = read();
@@ -103,6 +112,12 @@ export function createListenBrainzSync(deps: SyncDeps) {
     store.getMeta('paused') !== '1' &&
     store.getMeta('authError') !== '1';
 
+  /** Remembers why a send failed. Only the status is kept. */
+  const fail = (status: number, retryAfterMs: number | null) => {
+    store.setMeta('lastError', String(status));
+    return new StopFlush(retryAfterMs);
+  };
+
   /** Turns a response into success, a permanent rejection, or a stop. */
   const call = async (
     signal: AbortSignal,
@@ -117,9 +132,11 @@ export function createListenBrainzSync(deps: SyncDeps) {
       throw new StopFlush(null);
     }
     if (result.status === 0 || result.status >= 500) {
-      throw new StopFlush(retryMs);
+      throw fail(result.status, retryMs);
     }
-    if (result.status === 429) throw new StopFlush(result.retryAfterMs);
+    if (result.status === 429) {
+      throw fail(result.status, result.retryAfterMs);
+    }
     return result;
   };
 
@@ -140,9 +157,13 @@ export function createListenBrainzSync(deps: SyncDeps) {
         await submit(signal, token, batch.slice(half));
         return;
       }
-      if (result.status !== 400) throw new StopFlush(retryMs);
+      if (result.status !== 400) throw fail(result.status, retryMs);
     }
     for (const item of batch) {
+      if (result.status !== 200) {
+        store.markListenSkipped(item.playLogId);
+        continue;
+      }
       store.markListenSent(item.playLogId);
       store.retryUnresolved(item.artist, item.title);
     }
@@ -154,7 +175,7 @@ export function createListenBrainzSync(deps: SyncDeps) {
       if (pending.length === 0) return;
       const sendable = pending.filter(isSubmittable);
       for (const item of pending) {
-        if (!isSubmittable(item)) store.markListenSent(item.playLogId);
+        if (!isSubmittable(item)) store.markListenSkipped(item.playLogId);
       }
       if (sendable.length > 0) await submit(signal, token, sendable);
     }
@@ -228,7 +249,7 @@ export function createListenBrainzSync(deps: SyncDeps) {
       );
       if (result.status === 200) store.finishFeedback(row, 'sent');
       else if (result.status === 400) store.finishFeedback(row, 'unresolved');
-      else throw new StopFlush(retryMs);
+      else throw fail(result.status, retryMs);
     }
   };
 
@@ -245,10 +266,15 @@ export function createListenBrainzSync(deps: SyncDeps) {
         await flushListens(signal, token);
         await flushFeedback(signal, token);
         retryMs = FIRST_RETRY_MS;
+        store.setMeta('lastError', null);
       } catch (error) {
         if (!(error instanceof StopFlush)) throw error;
         // Paused and resumed mid-flush: the queued rerun must still happen.
-        if (signal.aborted) continue;
+        // A timed-out request gets one fresh try when more was queued.
+        if (signal.aborted || (timedOut && again)) {
+          timedOut = false;
+          continue;
+        }
         if (error.retryAfterMs !== null && !signal.aborted) {
           cancelRetry?.();
           cancelRetry = deps.schedule(() => void flush(), error.retryAfterMs);
@@ -315,6 +341,7 @@ export function createListenBrainzSync(deps: SyncDeps) {
   function flush(): Promise<void> {
     if (flushing) {
       again = true;
+      if (request.abortStale()) timedOut = true;
       return flushing;
     }
     flushing = runFlush()
@@ -324,6 +351,7 @@ export function createListenBrainzSync(deps: SyncDeps) {
         flushing = null;
         emit();
       });
+    emit();
     return flushing;
   }
 
@@ -355,6 +383,7 @@ export function createListenBrainzSync(deps: SyncDeps) {
       store.setMeta('lastUsername', username);
       store.setMeta('paused', null);
       store.setMeta('authError', null);
+      store.setMeta('lastError', null);
       emit();
       void flush();
       return { ok: true, username };
@@ -365,6 +394,7 @@ export function createListenBrainzSync(deps: SyncDeps) {
       store.setMeta('username', null);
       store.setMeta('paused', null);
       store.setMeta('authError', null);
+      store.setMeta('lastError', null);
       store.dropPending();
       emit();
       await tokens.delete();
@@ -416,6 +446,11 @@ export function createListenBrainzSync(deps: SyncDeps) {
         emit();
       }
     },
+
+    sentItems: () => ({
+      listens: store.sentListens(200),
+      favorites: store.sentFavorites(),
+    }),
 
     countHistory: (): number => store.countHistory(),
     uploadHistory(): void {

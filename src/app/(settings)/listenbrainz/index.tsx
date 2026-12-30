@@ -1,6 +1,7 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
 import { PressableScale } from '@/components/PressableScale';
 import { TextField } from '@/components/TextField';
+import { ICON_SIZES } from '@/hooks/materialPalette';
 import {
   useFavoriteSync,
   useListenBrainzStatus,
@@ -10,8 +11,18 @@ import { getListenBrainz } from '@/lib/listenbrainz/service';
 import { LISTENBRAINZ_CONSENT_PARAGRAPHS } from '@/lib/privacyNotices';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { useEffect, useState } from 'react';
 import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const LISTENBRAINZ_SETTINGS_URL = 'https://listenbrainz.org/settings/';
@@ -26,6 +37,8 @@ function ActionButton({
   filled = false,
   danger = false,
   disabled = false,
+  icon,
+  busy = false,
 }: {
   label: string;
   onPress: () => void;
@@ -33,18 +46,38 @@ function ActionButton({
   /** For actions that cannot be undone. */
   danger?: boolean;
   disabled?: boolean;
+  /** Optional leading icon, as Material 3 buttons allow. */
+  icon?: SymbolViewProps['name'];
+  /** Spins the icon while work is running. */
+  busy?: boolean;
 }) {
   const { rippleColor, colors } = useMaterialTheme();
+  const reducedMotion = useReducedMotion();
+  const turn = useSharedValue(0);
+  useEffect(() => {
+    if (!busy || reducedMotion) return;
+    turn.value = withRepeat(
+      withTiming(360, { duration: 900, easing: Easing.linear }),
+      -1,
+    );
+    return () => {
+      cancelAnimation(turn);
+      turn.value = 0;
+    };
+  }, [busy, reducedMotion, turn]);
+  const spin = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${turn.value}deg` }],
+  }));
   return (
     <View className="overflow-hidden rounded-md3-full">
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled }}
+        accessibilityState={{ disabled, busy }}
         disabled={disabled}
         onPress={onPress}
         android_ripple={{ color: rippleColor }}
-        className={`min-h-12 items-center justify-center rounded-md3-full px-5 ${
+        className={`min-h-12 flex-row items-center justify-center gap-2 rounded-md3-full px-5 ${
           disabled
             ? ''
             : danger
@@ -60,6 +93,21 @@ function ActionButton({
             className="absolute inset-0 rounded-md3-full"
             style={{ backgroundColor: colors.onSurface, opacity: 0.12 }}
           />
+        ) : null}
+        {icon ? (
+          <Animated.View style={[spin, disabled ? { opacity: 0.38 } : null]}>
+            <SymbolView
+              name={icon}
+              size={ICON_SIZES.small}
+              tintColor={
+                disabled
+                  ? colors.onSurface
+                  : filled
+                    ? colors.onPrimary
+                    : colors.primary
+              }
+            />
+          </Animated.View>
         ) : null}
         <Text
           className={`text-label-large font-semibold ${
@@ -169,20 +217,43 @@ export default function ListenBrainzScreen() {
                     ? `${waiting} waiting to be sent`
                     : 'Everything is sent'}
                 </Text>
+                {waiting > 0 && status && status.lastError !== null ? (
+                  <Text className="mt-1 text-body-medium text-on-surface-variant">
+                    {status.lastError === 0
+                      ? 'Last try: could not reach ListenBrainz.'
+                      : `Last try: ListenBrainz answered ${status.lastError}.`}
+                  </Text>
+                ) : null}
                 {status && status.unmatchedFavorites > 0 ? (
                   <Text className="mt-1 text-body-medium text-on-surface-variant">
                     {status.unmatchedFavorites} favorites not matched on
                     ListenBrainz yet
                   </Text>
                 ) : null}
+                {waiting > 0 && !status?.paused ? (
+                  <View className="mt-3">
+                    <ActionButton
+                      label={status?.sending ? 'Sending…' : 'Retry now'}
+                      filled
+                      icon={{
+                        ios: 'arrow.clockwise',
+                        android: 'refresh',
+                        web: 'refresh',
+                      }}
+                      busy={status?.sending}
+                      disabled={status?.sending}
+                      onPress={() => void engine.flush()}
+                    />
+                  </View>
+                ) : null}
               </View>
 
-              <View className="min-h-[72px] flex-row items-center gap-4 rounded-md3-xl bg-surface-container px-4 py-2">
+              <View className="flex-row items-center gap-4 rounded-md3-xl bg-surface-container p-4">
                 <View className="flex-1">
                   <Text className="text-body-large text-on-surface">
                     Pause sync
                   </Text>
-                  <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                  <Text className="mt-1 text-body-medium text-on-surface-variant">
                     Listens and favorites stay on this device until you resume.
                   </Text>
                 </View>
@@ -200,6 +271,12 @@ export default function ListenBrainzScreen() {
                 />
               </View>
 
+              <ActionButton
+                label="See what was sent"
+                onPress={() =>
+                  router.push('/(settings)/listenbrainz/sent' as never)
+                }
+              />
               <ActionButton
                 label={`Upload listening history (${historyCount})`}
                 disabled={historyCount === 0}

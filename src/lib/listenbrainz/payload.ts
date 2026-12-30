@@ -45,12 +45,15 @@ export function isSubmittable(track: {
   );
 }
 
+/** Not NUL: the phone's SQLite cuts text off there when reading it back. */
+const KEY_SEPARATOR = '\u001f';
+
 export function trackKey(artist: string, title: string): string {
-  return `${normalizeIdentityText(artist)}\u0000${normalizeIdentityText(title)}`;
+  return `${normalizeIdentityText(artist)}${KEY_SEPARATOR}${normalizeIdentityText(title)}`;
 }
 
 export function favoriteKey(track: TrackInfo): string {
-  return `${trackKey(track.artist, track.title)}\u0000${normalizeIdentityText(track.release)}`;
+  return `${trackKey(track.artist, track.title)}${KEY_SEPARATOR}${normalizeIdentityText(track.release)}`;
 }
 
 export function buildListen(info: ListenInfo, clientVersion: string): Listen {
