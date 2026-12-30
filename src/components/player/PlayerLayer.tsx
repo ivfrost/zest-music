@@ -4,6 +4,7 @@ import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
 import { addSongToPlaylist, removeSongFromPlaylist } from '@/db/library';
 import { useAudio } from '@/hooks/useAudio';
 import { useFavorites } from '@/hooks/useFavorites';
+import { useFavoriteSync } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { useLibraryDatabase } from '@/hooks/usePlaylists';
@@ -75,7 +76,6 @@ export function PlayerLayer({
     queueUris,
     queueIndex,
     queueLabel,
-    isSimilarQueue,
     playQueueTrackAt,
   } = useAudio();
   const {
@@ -90,6 +90,7 @@ export function PlayerLayer({
   const { playlistId: favoritesPlaylistId, songIds: favoriteSongIds } =
     useFavorites();
   const { playSimilar } = useSimilarQueue();
+  const { noteFavoriteChange } = useFavoriteSync();
   const playSimilarFromCurrent = useCallback(() => {
     if (!currentUri) return;
     void playSimilar(currentUri).then(result => {
@@ -251,9 +252,11 @@ export function PlayerLayer({
               if (nextFavorite) {
                 await addSongToPlaylist(db, songId, favoritesPlaylistId);
                 onSnackbar(`${displayedTitle} added to Favorites`);
+                noteFavoriteChange([songId], true);
               } else {
                 await removeSongFromPlaylist(db, songId, favoritesPlaylistId);
                 onSnackbar(`${displayedTitle} removed from Favorites`);
+                noteFavoriteChange([songId], false);
               }
               void Haptics.selectionAsync();
             } catch (error) {
@@ -581,7 +584,6 @@ export function PlayerLayer({
           previousCover={previousCover}
           nextCover={nextCover}
           queueLabel={queueLabel}
-          queueHeading={isSimilarQueue ? queueLabel : undefined}
           trackKey={currentUri}
           artworkSize={Math.min(windowWidth - 64, layoutHeight * 0.44)}
           isPlaying={displayedIsPlaying}

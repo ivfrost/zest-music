@@ -53,7 +53,13 @@
           }
         }
       ],
-      "expo-image"
+      "expo-image",
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": false
+        }
+      ]
     ],
     "scheme": "zestmusic",
     "experiments": {

@@ -1,6 +1,7 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
 import RowSeparator from '@/components/RowSeparator';
 import { ICON_SIZES } from '@/hooks/materialPalette';
+import { useListenBrainzStatus } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { usePreferences } from '@/hooks/usePreferences';
@@ -134,6 +135,7 @@ export default function SettingsScreen() {
     rippleColor,
     dividerColor,
   } = useMaterialTheme();
+  const listenBrainz = useListenBrainzStatus();
   const [isAdding, setIsAdding] = useState(false);
   const [consentDialog, setConsentDialog] = useState<
     'artist-images' | 'deezer' | null
@@ -529,6 +531,45 @@ export default function SettingsScreen() {
                     ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
+              </View>
+            </Section>
+
+            <Section title="ListenBrainz">
+              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open ListenBrainz settings"
+                  onPress={() => router.push('/(settings)/listenbrainz')}
+                  android_ripple={{ color: rippleColor, foreground: true }}
+                  style={({ pressed }) =>
+                    pressed ? { opacity: 0.7 } : undefined
+                  }
+                  className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
+                >
+                  <View className="flex-1">
+                    <Text className="text-body-large text-on-surface">
+                      ListenBrainz
+                    </Text>
+                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                      {!listenBrainz?.connected
+                        ? 'Off'
+                        : listenBrainz.authError
+                          ? 'Sign-in problem'
+                          : listenBrainz.paused
+                            ? 'Paused'
+                            : `Connected as ${listenBrainz.username}`}
+                    </Text>
+                  </View>
+                  <SymbolView
+                    name={{
+                      ios: 'chevron.right',
+                      android: 'chevron_right',
+                      web: 'chevron_right',
+                    }}
+                    size={ICON_SIZES.medium}
+                    tintColor={colors.onSurfaceVariant}
+                  />
+                </Pressable>
               </View>
             </Section>
 

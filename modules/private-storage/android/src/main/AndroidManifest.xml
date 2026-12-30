@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Merged into the app. Keeps the SecureStore token out of backups. -->
+  <application
+    android:fullBackupContent="@xml/zestmusic_backup_rules"
+    android:dataExtractionRules="@xml/zestmusic_data_extraction_rules" />
+</manifest>

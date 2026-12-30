@@ -1,9 +1,10 @@
+import { LISTENBRAINZ_SCHEMA } from '@/lib/listenbrainz/store';
 import { randomUUID } from 'expo-crypto';
 import { type SQLiteDatabase, openDatabaseSync } from 'expo-sqlite';
 import { getPrivateDirectory } from '../../modules/private-storage';
 
 const PRIVATE_DB_NAME = 'zestmusic-private';
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 let database: SQLiteDatabase | null = null;
 
@@ -69,6 +70,7 @@ export function getPrivateDatabase(): SQLiteDatabase {
       song_id TEXT,
       offered_at INTEGER NOT NULL
     );
+    ${LISTENBRAINZ_SCHEMA}
     PRAGMA user_version = ${SCHEMA_VERSION};
   `);
 
@@ -446,6 +448,7 @@ export function clearListeningHistory(): void {
       DELETE FROM play_log;
       DELETE FROM song_stats;
       DELETE FROM similar_queue_offers;
+      DELETE FROM lb_listens;
     `);
   });
 }

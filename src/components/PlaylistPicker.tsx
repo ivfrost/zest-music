@@ -1,4 +1,6 @@
 import { addSongsToPlaylist, createPlaylist } from '@/db/library';
+import { useFavorites } from '@/hooks/useFavorites';
+import { useFavoriteSync } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import {
@@ -41,6 +43,8 @@ export function PlaylistPicker({
 }: PlaylistPickerProps) {
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
+  const { noteFavoriteChange } = useFavoriteSync();
+  const { songIds: favoriteIds } = useFavorites();
   const { songs, releaseById } = useMusicLocations();
   const { colors, rippleColor } = useMaterialTheme();
   const artworkBySongId = useMemo(
@@ -82,6 +86,13 @@ export function PlaylistPicker({
     try {
       const added = await addSongsToPlaylist(db, songsToAdd, playlist.id);
       finish(addResultMessage(added, songsToAdd.length, playlist.title));
+      if (playlist.isFavorites) {
+        // Songs already in Favorites are not a change, so they are not sent.
+        noteFavoriteChange(
+          songsToAdd.filter(id => !favoriteIds.has(id)),
+          true,
+        );
+      }
     } catch (error) {
       console.warn('[Playlists] Could not add song', error);
       finish('Could not add to playlist');

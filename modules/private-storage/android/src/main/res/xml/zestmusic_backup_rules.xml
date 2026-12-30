@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and lower. Exclude only: everything else stays backed up. -->
+<full-backup-content>
+  <exclude domain="sharedpref" path="SecureStore.xml"/>
+  <exclude domain="sharedpref" path="SecureStore"/>
+</full-backup-content>

@@ -1,0 +1,373 @@
+import { type ApiDeps, type ApiResult, createApi } from './api';
+import {
+  type TrackInfo,
+  buildListen,
+  isSubmittable,
+  trackKey,
+} from './payload';
+import type { FeedbackRow, ListenBrainzStore, PendingListen } from './store';
+
+const LISTEN_BATCH = 100;
+const FIRST_RETRY_MS = 30_000;
+const MAX_RETRY_MS = 15 * 60_000;
+export const OFFER_AT_FAVORITES = 3;
+
+export type TokenStore = {
+  get(): Promise<string | null>;
+  set(token: string): Promise<void>;
+  delete(): Promise<void>;
+};
+
+export type SyncDeps = ApiDeps & {
+  store: ListenBrainzStore;
+  tokens: TokenStore;
+  clientVersion: string;
+  /** Returns a canceller. Used for retry backoff. */
+  schedule: (task: () => void, ms: number) => () => void;
+};
+
+export type SyncStatus = {
+  connected: boolean;
+  username: string | null;
+  paused: boolean;
+  authError: boolean;
+  pendingListens: number;
+  pendingFavorites: number;
+  unmatchedFavorites: number;
+};
+
+export type ConnectResult =
+  | { ok: true; username: string }
+  | { ok: false; reason: 'invalid' | 'network' };
+
+/** Thrown inside a flush to stop it; the queue is kept. */
+class StopFlush {
+  constructor(readonly retryAfterMs: number | null) {}
+}
+
+function field(value: unknown, key: string): unknown {
+  return value && typeof value === 'object'
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
+}
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value ? value : null;
+}
+
+export function createListenBrainzSync(deps: SyncDeps) {
+  const { store, tokens } = deps;
+  const request = createApi(deps);
+  const listeners = new Set<() => void>();
+  let abort = new AbortController();
+  let flushing: Promise<void> | null = null;
+  let again = false;
+  let retryMs = FIRST_RETRY_MS;
+  let cancelRetry: (() => void) | null = null;
+
+  const read = (): SyncStatus => {
+    const username = store.getMeta('username');
+    return {
+      connected: username !== null,
+      username,
+      paused: store.getMeta('paused') === '1',
+      authError: store.getMeta('authError') === '1',
+      pendingListens: store.countPendingListens(),
+      pendingFavorites: store.countFeedback('pending'),
+      unmatchedFavorites: store.countFeedback('unresolved'),
+    };
+  };
+  let status = read();
+  const emit = () => {
+    status = read();
+    for (const listener of listeners) listener();
+  };
+
+  /** Stops anything in flight; nothing from the old run may write or send. */
+  const halt = () => {
+    abort.abort();
+    abort = new AbortController();
+    cancelRetry?.();
+    cancelRetry = null;
+  };
+
+  const canSend = () =>
+    store.getMeta('username') !== null &&
+    store.getMeta('paused') !== '1' &&
+    store.getMeta('authError') !== '1';
+
+  /** Turns a response into success, a permanent rejection, or a stop. */
+  const call = async (
+    signal: AbortSignal,
+    token: string,
+    path: string,
+    body?: unknown,
+  ): Promise<ApiResult> => {
+    const result = await request({ path, token, body, signal });
+    if (signal.aborted) throw new StopFlush(null);
+    if (result.status === 401) {
+      store.setMeta('authError', '1');
+      throw new StopFlush(null);
+    }
+    if (result.status === 0 || result.status >= 500) {
+      throw new StopFlush(retryMs);
+    }
+    if (result.status === 429) throw new StopFlush(result.retryAfterMs);
+    return result;
+  };
+
+  const submit = async (
+    signal: AbortSignal,
+    token: string,
+    batch: PendingListen[],
+  ): Promise<void> => {
+    const result = await call(signal, token, '/1/submit-listens', {
+      listen_type: batch.length === 1 ? 'single' : 'import',
+      payload: batch.map(item => buildListen(item, deps.clientVersion)),
+    });
+    if (result.status !== 200) {
+      // Split a rejected batch to isolate the bad listen, then drop only it.
+      if (batch.length > 1) {
+        const half = Math.ceil(batch.length / 2);
+        await submit(signal, token, batch.slice(0, half));
+        await submit(signal, token, batch.slice(half));
+        return;
+      }
+      if (result.status !== 400) throw new StopFlush(retryMs);
+    }
+    for (const item of batch) {
+      store.markListenSent(item.playLogId);
+      store.retryUnresolved(item.artist, item.title);
+    }
+  };
+
+  const flushListens = async (signal: AbortSignal, token: string) => {
+    for (;;) {
+      const pending = store.pendingListens(LISTEN_BATCH);
+      if (pending.length === 0) return;
+      const sendable = pending.filter(isSubmittable);
+      for (const item of pending) {
+        if (!isSubmittable(item)) store.markListenSent(item.playLogId);
+      }
+      if (sendable.length > 0) await submit(signal, token, sendable);
+    }
+  };
+
+  const resolveIds = async (
+    signal: AbortSignal,
+    token: string,
+    row: FeedbackRow,
+    msids: () => Promise<Map<string, string>>,
+  ) => {
+    if (row.recordingMbid || row.recordingMsid) return;
+    const query = new URLSearchParams({
+      artist_name: row.artist,
+      recording_name: row.title,
+    });
+    const lookup = await call(
+      signal,
+      token,
+      `/1/metadata/lookup/?${query.toString()}`,
+    );
+    row.recordingMbid =
+      lookup.status === 200 ? text(field(lookup.body, 'recording_mbid')) : null;
+    if (!row.recordingMbid) {
+      row.recordingMsid =
+        (await msids()).get(trackKey(row.artist, row.title)) ?? null;
+    }
+    store.setFeedbackIds(row);
+  };
+
+  const flushFeedback = async (signal: AbortSignal, token: string) => {
+    let recent: Map<string, string> | null = null;
+    const msids = async () => {
+      if (recent) return recent;
+      recent = new Map();
+      const user = encodeURIComponent(store.getMeta('username') ?? '');
+      const result = await call(
+        signal,
+        token,
+        `/1/user/${user}/listens?count=100`,
+      );
+      const listens = field(field(result.body, 'payload'), 'listens');
+      for (const listen of Array.isArray(listens) ? listens : []) {
+        const meta = field(listen, 'track_metadata');
+        const artist = text(field(meta, 'artist_name'));
+        const title = text(field(meta, 'track_name'));
+        const msid =
+          text(field(listen, 'recording_msid')) ??
+          text(field(field(meta, 'additional_info'), 'recording_msid'));
+        if (artist && title && msid) recent.set(trackKey(artist, title), msid);
+      }
+      return recent;
+    };
+
+    for (const row of store.pendingFeedback()) {
+      await resolveIds(signal, token, row, msids);
+      if (!row.recordingMbid && !row.recordingMsid) {
+        store.finishFeedback(row, 'unresolved');
+        continue;
+      }
+      const result = await call(
+        signal,
+        token,
+        '/1/feedback/recording-feedback',
+        {
+          ...(row.recordingMbid
+            ? { recording_mbid: row.recordingMbid }
+            : { recording_msid: row.recordingMsid }),
+          score: row.score,
+        },
+      );
+      if (result.status === 200) store.finishFeedback(row, 'sent');
+      else if (result.status === 400) store.finishFeedback(row, 'unresolved');
+      else throw new StopFlush(retryMs);
+    }
+  };
+
+  const runFlush = async () => {
+    do {
+      again = false;
+      if (!canSend()) return;
+      const signal = abort.signal;
+      const token = await tokens.get();
+      // Halted while reading: go round again if another flush was asked for.
+      if (signal.aborted) continue;
+      if (!token) return;
+      try {
+        await flushListens(signal, token);
+        await flushFeedback(signal, token);
+        retryMs = FIRST_RETRY_MS;
+      } catch (error) {
+        if (!(error instanceof StopFlush)) throw error;
+        // Paused and resumed mid-flush: the queued rerun must still happen.
+        if (signal.aborted) continue;
+        if (error.retryAfterMs !== null && !signal.aborted) {
+          cancelRetry?.();
+          cancelRetry = deps.schedule(() => void flush(), error.retryAfterMs);
+          retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
+        }
+        return;
+      }
+    } while (again);
+  };
+
+  /** One flush at a time; calls during a flush run it once more. */
+  function flush(): Promise<void> {
+    if (flushing) {
+      again = true;
+      return flushing;
+    }
+    flushing = runFlush()
+      // The error is not logged: it could carry listening data.
+      .catch(() => console.warn('[ListenBrainz] Sync failed'))
+      .finally(() => {
+        flushing = null;
+        emit();
+      });
+    return flushing;
+  }
+
+  return {
+    flush,
+    getStatus: (): SyncStatus => status,
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+
+    /** Call only after the user agreed to connect. */
+    async connect(rawToken: string): Promise<ConnectResult> {
+      const token = rawToken.trim();
+      if (!token) return { ok: false, reason: 'invalid' };
+      const result = await request({ path: '/1/validate-token', token });
+      const username = text(field(result.body, 'user_name'));
+      if (field(result.body, 'valid') !== true || !username) {
+        const invalid = [200, 400, 401].includes(result.status);
+        return { ok: false, reason: invalid ? 'invalid' : 'network' };
+      }
+      halt();
+      const previous = store.getMeta('lastUsername');
+      if (previous !== null && previous !== username) store.resetAccount();
+      await tokens.set(token);
+      store.setMeta('username', username);
+      store.setMeta('lastUsername', username);
+      store.setMeta('paused', null);
+      store.setMeta('authError', null);
+      emit();
+      void flush();
+      return { ok: true, username };
+    },
+
+    async disconnect(): Promise<void> {
+      halt();
+      store.setMeta('username', null);
+      store.setMeta('paused', null);
+      store.setMeta('authError', null);
+      store.dropPending();
+      emit();
+      await tokens.delete();
+    },
+
+    setPaused(paused: boolean): void {
+      halt();
+      store.setMeta('paused', paused ? '1' : null);
+      emit();
+      if (!paused) void flush();
+    },
+
+    onListenCompleted(playLogId: string): void {
+      if (store.getMeta('username') === null) return;
+      store.queueListen(playLogId);
+      emit();
+      void flush();
+    },
+
+    onFavoriteChange(tracks: readonly TrackInfo[], score: 0 | 1): void {
+      if (store.getMeta('username') === null) return;
+      for (const track of tracks.filter(isSubmittable)) {
+        store.putFeedback(track, score);
+      }
+      emit();
+      void flush();
+    },
+
+    countHistory: (): number => store.countHistory(),
+    uploadHistory(): void {
+      if (store.getMeta('username') === null) return;
+      store.queueHistory();
+      emit();
+      void flush();
+    },
+
+    favoritesToUpload(tracks: readonly TrackInfo[]): TrackInfo[] {
+      return tracks.filter(
+        track => isSubmittable(track) && !store.hasFavoriteQueued(track),
+      );
+    },
+
+    clearListens(): void {
+      halt();
+      store.clearListens();
+      emit();
+      void flush();
+    },
+
+    /** True once: on reaching three favorites while never connected. */
+    takeConnectOffer(favoriteCount: number): boolean {
+      if (
+        favoriteCount < OFFER_AT_FAVORITES ||
+        store.getMeta('username') !== null ||
+        store.getMeta('offerShown') === '1'
+      ) {
+        return false;
+      }
+      store.setMeta('offerShown', '1');
+      return true;
+    },
+  };
+}
+
+export type ListenBrainzSyncEngine = ReturnType<typeof createListenBrainzSync>;

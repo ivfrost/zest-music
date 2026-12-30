@@ -12,6 +12,8 @@ type TextFieldProps = {
   returnKeyType?: 'done' | 'search';
   onSubmitEditing?: () => void;
   error?: string | null;
+  /** Masks a secret and keeps it out of keyboard suggestions. */
+  secure?: boolean;
 };
 
 export function TextField({
@@ -24,6 +26,7 @@ export function TextField({
   returnKeyType,
   onSubmitEditing,
   error,
+  secure = false,
 }: TextFieldProps) {
   const { colors } = useMaterialTheme();
   const [focused, setFocused] = useState(false);
@@ -40,6 +43,9 @@ export function TextField({
       >
         <TextInput
           value={value}
+          secureTextEntry={secure}
+          autoCorrect={!secure}
+          autoCapitalize={secure ? 'none' : undefined}
           onChangeText={onChangeText}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}

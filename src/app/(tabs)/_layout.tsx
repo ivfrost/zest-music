@@ -6,10 +6,11 @@ import {
   PlayerLayer,
 } from '@/components/player/PlayerLayer';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { setConnectOfferListener } from '@/lib/listenbrainz/offer';
 import { closeSearch, useIsSearchOpen } from '@/lib/searchOverlay';
-import { usePathname } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 
 export default function TabsLayout() {
@@ -39,6 +40,20 @@ export default function TabsLayout() {
       }),
     [],
   );
+
+  useEffect(() => {
+    setConnectOfferListener(() =>
+      setSnackbar({
+        id: Date.now(),
+        text: 'Connect ListenBrainz? Listens and favorites are public.',
+        action: {
+          label: 'Connect',
+          onPress: () => router.push('/(settings)/listenbrainz'),
+        },
+      }),
+    );
+    return () => setConnectOfferListener(null);
+  }, []);
 
   return (
     <View

@@ -13,6 +13,10 @@ export default function SettingsLayout() {
       }}
     >
       <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
+      <Stack.Screen
+        name="listenbrainz/index"
+        options={{ title: 'ListenBrainz' }}
+      />
       <Stack.Screen name="privacy/index" options={{ title: 'Privacy' }} />
     </Stack>
   );

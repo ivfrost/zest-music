@@ -1,4 +1,5 @@
 import { AudioProvider } from '@/audio/AudioProvider';
+import { ListenBrainzSync } from '@/audio/ListenBrainzSync';
 import { ListeningBootstrap } from '@/audio/ListeningBootstrap';
 import { ListeningSync } from '@/audio/ListeningSync';
 import { PlaybackNotificationSync } from '@/audio/PlaybackNotificationSync';
@@ -113,6 +114,7 @@ export default function RootLayout() {
             <ListeningBootstrap>
               <MusicLocationsProvider>
                 <ListeningSync />
+                <ListenBrainzSync />
                 <SimilarQueueSync />
                 <PlaybackNotificationSync />
                 <StatusBar style="auto" />

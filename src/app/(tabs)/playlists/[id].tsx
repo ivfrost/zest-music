@@ -22,14 +22,15 @@ import {
   setPlaylistCoverSong,
 } from '@/db/library';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useFavoriteSync } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import {
   useLibraryDatabase,
   usePlaylistSongIds,
   usePlaylists,
 } from '@/hooks/usePlaylists';
+import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import { SEPARATOR_HEIGHT } from '@/hooks/useWholeRowList';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import {
@@ -83,6 +84,7 @@ export default function PlaylistDetailScreen() {
     null,
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const { noteFavoriteChange } = useFavoriteSync();
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
@@ -251,6 +253,9 @@ export default function PlaylistDetailScreen() {
   const removeFromPlaylist = async (song: Song) => {
     try {
       const removed = await removeSongFromPlaylist(db, song.id, playlistId);
+      if (removed && playlist?.isFavorites) {
+        noteFavoriteChange([song.id], false);
+      }
       const { title } = getSongDisplayInfo(song, artistNameById);
       setSnackbar({
         id: Date.now(),

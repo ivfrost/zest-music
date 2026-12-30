@@ -1,0 +1,345 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { buildListen } from './payload';
+import {
+  LISTENBRAINZ_SCHEMA,
+  type SqlDatabase,
+  createListenBrainzStore,
+} from './store';
+import { createListenBrainzSync } from './sync';
+
+// biome-ignore lint/suspicious/noExplicitAny: request bodies vary per endpoint.
+type Body = any;
+
+const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
+
+const track = {
+  artist: 'Artist',
+  title: 'Song',
+  release: 'Album',
+  recordingMbid: null as string | null,
+};
+
+type Reply = { status: number; body?: unknown } | 'offline';
+
+function setup(
+  reply: (url: string, body: Body) => Reply = () => ({ status: 200 }),
+) {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(`
+    CREATE TABLE play_log (
+      id TEXT PRIMARY KEY, title TEXT, artist_name TEXT, release_name TEXT,
+      recording_mbid TEXT, release_mbid TEXT, artist_mbids TEXT,
+      duration_seconds INTEGER, started_at INTEGER, completed_at INTEGER
+    );
+    ${LISTENBRAINZ_SCHEMA}
+  `);
+  const db: SqlDatabase = {
+    runSync: (sql, ...params) => sqlite.prepare(sql).run(...params),
+    getAllSync: (sql, ...params) => sqlite.prepare(sql).all(...params),
+    getFirstSync: (sql, ...params) =>
+      sqlite.prepare(sql).get(...params) ?? null,
+  };
+  const requests: { url: string; body: Body }[] = [];
+  const retries: number[] = [];
+  let token: string | null = null;
+  let clock = 0;
+  const sync = createListenBrainzSync({
+    store: createListenBrainzStore(db),
+    tokens: {
+      get: async () => token,
+      set: async value => {
+        token = value;
+      },
+      delete: async () => {
+        token = null;
+      },
+    },
+    fetch: async (url, init) => {
+      const body = init.body ? JSON.parse(String(init.body)) : undefined;
+      requests.push({ url, body });
+      const result = url.endsWith('/validate-token')
+        ? { status: 200, body: { valid: true, user_name: 'me' } }
+        : reply(url, body);
+      if (result === 'offline') throw new TypeError('Network request failed');
+      return new Response(JSON.stringify(result.body ?? {}), {
+        status: result.status,
+      });
+    },
+    userAgent: 'test',
+    clientVersion: '1.0.0',
+    now: () => clock,
+    sleep: async ms => {
+      clock += ms;
+    },
+    schedule: (_task, ms) => {
+      retries.push(ms);
+      return () => {};
+    },
+  });
+  const play = (id: string, completed = true, title = 'Song') =>
+    sqlite
+      .prepare('INSERT INTO play_log VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(
+        id,
+        title,
+        'Artist',
+        'Album',
+        null,
+        null,
+        null,
+        200,
+        5000,
+        completed ? 9000 : null,
+      );
+  const connect = async () => {
+    await sync.connect('secret');
+    await sync.flush();
+    requests.length = 0;
+  };
+  return { sync, requests, retries, play, connect, token: () => token };
+}
+
+describe('nothing is sent without consent', () => {
+  it('makes no request while never connected', async () => {
+    const t = setup();
+    t.play('a');
+    t.sync.onListenCompleted('a');
+    t.sync.onFavoriteChange([track], 1);
+    t.sync.uploadHistory();
+    t.sync.setPaused(false);
+    await t.sync.flush();
+    expect(t.requests).toEqual([]);
+  });
+
+  it('makes no request while paused, and sends after resume', async () => {
+    const t = setup();
+    await t.connect();
+    t.sync.setPaused(true);
+    t.play('a');
+    t.sync.onListenCompleted('a');
+    await t.sync.flush();
+    expect(t.requests).toEqual([]);
+    t.sync.setPaused(false);
+    await t.sync.flush();
+    expect(t.requests).toHaveLength(1);
+  });
+
+  it('deletes the token and queue on disconnect and stays quiet', async () => {
+    const t = setup();
+    await t.connect();
+    t.sync.setPaused(true);
+    t.play('a');
+    t.sync.onListenCompleted('a');
+    await t.sync.disconnect();
+    await t.sync.flush();
+    expect(t.token()).toBeNull();
+    expect(t.requests).toEqual([]);
+    expect(t.sync.getStatus().pendingListens).toBe(0);
+  });
+
+  it('does not upload history or favorites on connect', async () => {
+    const t = setup();
+    t.play('a');
+    await t.sync.connect('secret');
+    await t.sync.flush();
+    expect(t.requests.map(r => r.url)).toEqual([
+      'https://api.listenbrainz.org/1/validate-token',
+    ]);
+  });
+});
+
+describe('listens', () => {
+  it('uploads only completed plays from history, once', async () => {
+    const t = setup();
+    t.play('a');
+    t.play('b', false);
+    await t.connect();
+    expect(t.sync.countHistory()).toBe(1);
+    t.sync.uploadHistory();
+    await t.sync.flush();
+    t.sync.uploadHistory();
+    await t.sync.flush();
+    expect(t.requests).toHaveLength(1);
+    expect(t.requests[0].body.listen_type).toBe('single');
+    expect(t.requests[0].body.payload[0].listened_at).toBe(5);
+  });
+
+  it('keeps the queue offline and schedules a retry', async () => {
+    let online = false;
+    const t = setup(() => (online ? { status: 200 } : 'offline'));
+    await t.connect();
+    t.play('a');
+    t.sync.onListenCompleted('a');
+    await t.sync.flush();
+    expect(t.sync.getStatus().pendingListens).toBe(1);
+    expect(t.retries[0]).toBe(30_000);
+    online = true;
+    await t.sync.flush();
+    expect(t.sync.getStatus().pendingListens).toBe(0);
+  });
+
+  it('treats 401 as a sign-in problem, not a disconnect', async () => {
+    const t = setup(() => ({ status: 401 }));
+    await t.connect();
+    t.play('a');
+    t.sync.onListenCompleted('a');
+    await t.sync.flush();
+    await t.sync.flush();
+    expect(t.requests).toHaveLength(1);
+    expect(t.sync.getStatus()).toMatchObject({
+      connected: true,
+      authError: true,
+      pendingListens: 1,
+    });
+  });
+
+  it('splits a rejected batch and drops only the bad listen', async () => {
+    const t = setup((_url, body) => ({
+      status: body.payload.some(
+        (l: Body) => l.track_metadata.track_name === 'Bad',
+      )
+        ? 400
+        : 200,
+    }));
+    t.play('a');
+    t.play('b', true, 'Bad');
+    t.play('c');
+    await t.connect();
+    t.sync.uploadHistory();
+    await t.sync.flush();
+    expect(t.sync.getStatus().pendingListens).toBe(0);
+  });
+
+  it('wipes queued listens with the listening history', async () => {
+    const t = setup();
+    await t.connect();
+    t.sync.setPaused(true);
+    t.play('a');
+    t.sync.onListenCompleted('a');
+    t.sync.clearListens();
+    expect(t.sync.getStatus().pendingListens).toBe(0);
+  });
+
+  it('sends only listed fields and no file path', () => {
+    const listen = buildListen(
+      {
+        ...track,
+        startedAtMs: 5000,
+        durationSeconds: 200,
+        releaseMbid: null,
+        artistMbids: [],
+      },
+      '1.0.0',
+    );
+    expect(Object.keys(listen.track_metadata.additional_info).sort()).toEqual([
+      'duration',
+      'submission_client',
+      'submission_client_version',
+    ]);
+    expect(JSON.stringify(listen)).not.toMatch(/file:|content:|\/storage\//);
+  });
+});
+
+describe('pause during a flush', () => {
+  it('still sends the queue after an immediate resume', async () => {
+    let interrupt = () => {};
+    const t = setup(() => {
+      interrupt();
+      return { status: 200 };
+    });
+    await t.connect();
+    interrupt = () => {
+      interrupt = () => {};
+      t.sync.setPaused(true);
+      t.sync.setPaused(false);
+    };
+    t.play('a');
+    t.sync.onListenCompleted('a');
+    await t.sync.flush();
+    expect(t.sync.getStatus().pendingListens).toBe(0);
+  });
+});
+
+describe('favorites', () => {
+  it('looks up an MBID, then sends score 1', async () => {
+    const t = setup(url => ({
+      status: 200,
+      body: url.includes('/metadata/lookup/') ? { recording_mbid: 'mbid' } : {},
+    }));
+    await t.connect();
+    t.sync.onFavoriteChange([track], 1);
+    await t.sync.flush();
+    // The consent text promises artist and title only.
+    expect(new URL(t.requests[0].url).search).toBe(
+      '?artist_name=Artist&recording_name=Song',
+    );
+    expect(t.requests.at(-1)?.body).toEqual({
+      recording_mbid: 'mbid',
+      score: 1,
+    });
+  });
+
+  it('falls back to the MSID from listen history', async () => {
+    const t = setup(url => ({
+      status: 200,
+      body: url.includes('/listens?')
+        ? {
+            payload: {
+              listens: [
+                {
+                  recording_msid: 'msid',
+                  track_metadata: { artist_name: 'artist', track_name: 'song' },
+                },
+              ],
+            },
+          }
+        : {},
+    }));
+    await t.connect();
+    t.sync.onFavoriteChange([track], 1);
+    await t.sync.flush();
+    expect(t.requests.at(-1)?.body).toEqual({
+      recording_msid: 'msid',
+      score: 1,
+    });
+  });
+
+  it('keeps a toggle made while the previous one is in flight', async () => {
+    let toggle = () => {};
+    const t = setup(url => {
+      if (url.includes('recording-feedback')) toggle();
+      return { status: 200 };
+    });
+    await t.connect();
+    const tagged = { ...track, recordingMbid: 'mbid' };
+    toggle = () => {
+      toggle = () => {};
+      t.sync.onFavoriteChange([tagged], 0);
+    };
+    t.sync.onFavoriteChange([tagged], 1);
+    await t.sync.flush();
+    expect(t.requests.map(r => r.body.score)).toEqual([1, 0]);
+  });
+
+  it('offers to connect once, on the third favorite', () => {
+    const t = setup();
+    expect(t.sync.takeConnectOffer(2)).toBe(false);
+    expect(t.sync.takeConnectOffer(3)).toBe(true);
+    expect(t.sync.takeConnectOffer(4)).toBe(false);
+  });
+});
+
+describe('request code', () => {
+  it('only api.ts can reach the network', () => {
+    const folder = path.resolve(process.cwd(), 'src/lib/listenbrainz');
+    for (const file of readdirSync(folder)) {
+      if (file.endsWith('.test.ts') || file === 'api.ts') continue;
+      if (file === 'service.ts') continue;
+      const source = readFileSync(path.join(folder, file), 'utf8');
+      expect(source, file).not.toMatch(/\bfetch\s*\(|https?:\/\//);
+    }
+  });
+});

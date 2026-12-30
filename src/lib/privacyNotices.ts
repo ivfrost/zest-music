@@ -6,6 +6,10 @@ export const DEEZER_CONSENT_PARAGRAPHS = [
   'Zest Music will send artist names to Deezer when Wikimedia has no portrait.',
 ] as const;
 
+export const LISTENBRAINZ_CONSENT_PARAGRAPHS = [
+  'Zest Music will send completed listens, favorite changes, and metadata lookups by artist and title to ListenBrainz. Listens and favorited tracks are public and may remain in published copies after deletion.',
+] as const;
+
 export type PrivacyServiceNotice = {
   id: string;
   title: string;

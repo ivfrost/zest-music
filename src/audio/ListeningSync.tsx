@@ -10,6 +10,7 @@ import {
   updatePlayLogProgress,
 } from '@/db/privateDb';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { getListenBrainz } from '@/lib/listenbrainz/service';
 import {
   type PlayOutcome,
   type PlaySessionState,
@@ -79,6 +80,7 @@ export function ListeningSync() {
       completePlayLogEntry(session.logId, completedAt, listenedSeconds);
       incrementCompletedPlay(session.identityKey);
       noteSessionPlayCompleted(session.uri);
+      getListenBrainz()?.onListenCompleted(session.logId);
     };
 
     const finalize = (event: ListeningEvent, now = Date.now()) => {

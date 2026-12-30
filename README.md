@@ -1,10 +1,20 @@
 # Zest Music
 
-A local-first music player for Android. The app scans granted folders, stores the library in SQLite, and plays files through `react-native-audio-api`. It supports background playback and a system media notification.
+An offline-first music player for Android. The app scans granted folders, stores the library in SQLite, and plays files through `react-native-audio-api`. It supports background playback and a system media notification.
 
-Zest Music takes workflow inspiration from Vanilla Music. It targets a native Android interface. It handles workflow details such as the tap action for the current song and one-handed controls. It also plays another song without clearing the current queue. The roadmap lists planned work.
+Zest Music takes workflow inspiration from Vanilla Music. It targets a native Android interface. It handles workflow details such as the tap action for the current song and one-handed controls. It also plays another song without clearing the current queue.
 
-Audio files and the SQLite database stay on the device. An account is not required. When an artist has no MusicBrainz ID, artwork lookup sends the artist name to MusicBrainz to find one. The app then uses that ID with Wikidata to find an image on Wikimedia Commons. When enabled, Deezer also receives the artist name for fallback lookup.
+Everything works offline with no account. Audio files and the library database stay on the device. The app has no analytics, ads or crash reporting.
+
+## Online features
+
+Each one is off until you turn it on.
+
+- **Artist images.** The app sends artist names to MusicBrainz, then uses the MusicBrainz ID with Wikidata to find an image on Wikimedia Commons.
+- **Deezer fallback.** Deezer also receives the artist name.
+- **ListenBrainz.** After you connect with your user token, the app sends completed listens and favorite changes. To match a favorite, it sends the artist and title, and it can read your recent listens. Listens and favorited tracks are public. Uploading earlier history or Favorites needs a separate confirmation.
+
+The Privacy screen in Settings lists what each service receives.
 
 ## Screenshots
 
@@ -30,6 +40,7 @@ Audio files and the SQLite database stay on the device. An account is not requir
 - The mini player has search, play/pause, next and expand controls. An upward swipe grows it into the full player, and only a downward swipe closes the full player. Long-press the track info to locate the current song in Songs.
 - Long library, playlist, search and up-next lists keep only a window of rows around the viewport mounted. Fixed item layouts, eager batch prefetch during flings and stable scrollbars prevent empty spots.
 - Background playback shows a media notification with play/pause, next/previous and a scrubber. Playback pauses when the last wired, USB or Bluetooth output disappears.
+- Optional ListenBrainz sync queues listens and favorite changes while offline. You can pause it or disconnect.
 - Settings control the tap action for the current song and last played time in Recent lists. They also set the artist image source and music folders.
 - The interface uses Material 3 Expressive surfaces, motion and palette in light and dark mode. It follows the system setting.
 
@@ -109,17 +120,6 @@ npx expo start -c    # after adding routes or changing tailwind classes
 - The equalizer graph exists but has no effect yet.
 - The app stores album artwork per release without deduplication. List rows render full-size covers instead of thumbnails.
 - Cold start, idle CPU and rapid-skip notification updates still need follow-up. Profiling so far covers only debug builds.
-
-## Roadmap
-
-- Add a whole album or playlist to a playlist instead of adding songs one at a time
-- Insights: a top-right menu item that lists rarely played albums and songs
-- Show lyrics on the expanded player, with a poppable floating window
-- Normalize and group genre tags without a recommendation engine
-- Add a left-handed layout preference that moves action buttons toward the bottom-left
-- Export playback statistics in an analysis-friendly format for pandas
-- Stream music from a user-selected cloud provider, such as Google Drive
-- Resume an interrupted scan instead of restarting the folder
 
 ## Versioning
 

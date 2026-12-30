@@ -8,6 +8,7 @@ import {
 import { useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
+import { getListenBrainz } from '@/lib/listenbrainz/service';
 import { resetSessionPlayStats } from '@/lib/playStats';
 import {
   LISTENING_DATA_PRIVACY_TEXT,
@@ -18,7 +19,7 @@ import { type ReactNode, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const LISTENBRAINZ_DELETE_URL = 'https://listenbrainz.org/settings/';
+const METABRAINZ_PROFILE_URL = 'https://metabrainz.org/profile';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -42,6 +43,8 @@ export default function PrivacyScreen() {
   const clearHistory = () => {
     if (!storageAvailable) return;
     clearListeningHistory();
+    // Also stops an upload that is already running.
+    getListenBrainz()?.clearListens();
     resetSessionPlayStats();
     resetSimilarQueueState();
     emitListeningEvent('historyCleared');
@@ -136,17 +139,19 @@ export default function PrivacyScreen() {
             last-played dates and unsent listens. Favorites and playlists are
             kept. Anything already on ListenBrainz stays there.
           </Text>
-          <PressableScale
-            accessibilityRole="link"
-            accessibilityLabel="Delete data on ListenBrainz"
-            onPress={() => void Linking.openURL(LISTENBRAINZ_DELETE_URL)}
-            android_ripple={{ color: rippleColor, borderless: true }}
-            className="mt-2 min-h-12 items-center justify-center self-start rounded-md3-full px-2"
-          >
-            <Text className="text-label-large font-semibold text-primary">
-              Delete data on ListenBrainz
-            </Text>
-          </PressableScale>
+          <View className="mt-3 overflow-hidden rounded-md3-full">
+            <PressableScale
+              accessibilityRole="link"
+              accessibilityLabel="Delete account on MetaBrainz"
+              onPress={() => void Linking.openURL(METABRAINZ_PROFILE_URL)}
+              android_ripple={{ color: rippleColor, borderless: true }}
+              className="min-h-12 w-full items-center justify-center rounded-md3-full bg-error-container px-5"
+            >
+              <Text className="text-label-large font-medium text-on-error-container">
+                Delete account on MetaBrainz
+              </Text>
+            </PressableScale>
+          </View>
           <View className="mt-3 flex-row justify-end gap-2">
             <PressableScale
               accessibilityRole="button"
