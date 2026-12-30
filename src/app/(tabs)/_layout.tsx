@@ -26,21 +26,6 @@ export default function TabsLayout() {
     (text: string) => setSnackbar({ id: Date.now(), text }),
     [],
   );
-  const showUndoSnackbar = useCallback(
-    (text: string, undo: () => void) =>
-      setSnackbar({
-        id: Date.now(),
-        text,
-        action: {
-          label: 'Undo',
-          onPress: () => {
-            undo();
-            setSnackbar(null);
-          },
-        },
-      }),
-    [],
-  );
 
   useEffect(() => {
     setConnectOfferListener(() =>
@@ -102,7 +87,6 @@ export default function TabsLayout() {
         layoutHeight={layoutHeight}
         onAddToPlaylist={setPlaylistSongId}
         onSnackbar={showSnackbar}
-        onUndoSnackbar={showUndoSnackbar}
       />
 
       <GotItCard />

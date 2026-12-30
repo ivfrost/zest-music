@@ -39,7 +39,11 @@ import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useAudioProgress } from '@/hooks/useAudio';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { openExternalSearch } from '@/lib/externalSearch';
-import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
+import {
+  LIBRARY_LIST_PROPS,
+  LIST_PRESS_DELAY_MS,
+  fixedItemLayout,
+} from '@/lib/listVirtualization';
 import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
 import { radius, spacing } from '@/theme';
 import { pressSpring } from '@/theme/motion';
@@ -70,6 +74,7 @@ type QueueTrack = {
   artist: string;
   artworkUri: string | null;
   durationSeconds: number | null;
+  recommended?: boolean;
 };
 
 type PlayerArtist = { id: string; name: string };
@@ -85,7 +90,6 @@ type FullPlayerProps = {
   previousCover: { artworkUri: string | null; trackKey: string } | null;
   nextCover: { artworkUri: string | null; trackKey: string } | null;
   queueLabel: string;
-  queueHeading?: string;
   trackKey: string | null;
   artworkSize: number;
   isPlaying: boolean;
@@ -107,6 +111,10 @@ type FullPlayerProps = {
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
   onPlaySimilar?: () => void;
+  isSimilarQueue: boolean;
+  onStopSimilar: () => void;
+  /** Briefly replaces the header label. */
+  notice?: string;
   onOpenArtist: (artistId: string) => void;
   onOpenAlbum: (releaseId: string) => void;
   queueTracks: QueueTrack[];
@@ -631,7 +639,6 @@ export function FullPlayer({
   previousCover,
   nextCover,
   queueLabel,
-  queueHeading,
   trackKey,
   artworkSize,
   isPlaying,
@@ -653,6 +660,9 @@ export function FullPlayer({
   isFavorite = false,
   onToggleFavorite,
   onPlaySimilar,
+  isSimilarQueue,
+  onStopSimilar,
+  notice,
   onOpenArtist,
   onOpenAlbum,
   queueTracks,
@@ -1112,16 +1122,31 @@ export function FullPlayer({
           accessibilityHint="Swiping down also collapses the player"
           onPress={onCollapse}
         />
-        <Text
-          numberOfLines={1}
-          className="flex-1 text-center text-label-medium font-medium text-on-surface-variant"
-        >
-          {queueLabel
-            ? isShuffling
-              ? `Shuffled · ${queueLabel}`
-              : queueLabel
-            : ''}
-        </Text>
+        <View className="flex-1 flex-row items-center justify-center gap-1.5">
+          {isSimilarQueue && !notice ? (
+            <SymbolView
+              name={{
+                ios: 'music.note.list',
+                android: 'queue_music',
+                web: 'queue_music',
+              }}
+              size={ICON_SIZES.small}
+              tintColor={colors.primary}
+            />
+          ) : null}
+          <Text
+            accessibilityLiveRegion={notice ? 'polite' : 'none'}
+            numberOfLines={1}
+            className="shrink text-center text-label-medium font-medium text-on-surface-variant"
+          >
+            {notice ??
+              (queueLabel
+                ? isShuffling
+                  ? `Shuffled · ${queueLabel}`
+                  : queueLabel
+                : '')}
+          </Text>
+        </View>
         <View
           style={{ width: 48, height: 48 }}
           className="items-center justify-center"
@@ -1187,40 +1212,52 @@ export function FullPlayer({
                 {title}
               </MarqueeText>
             </View>
-            {onPlaySimilar ? (
-              <IconButton
-                icon={{
-                  ios: 'music.note.list',
-                  android: 'queue_music',
-                  web: 'queue_music',
-                }}
-                variant="standard"
-                tintColor={colors.onSurfaceVariant}
-                accessibilityLabel="Play similar songs"
-                accessibilityHint="Replaces the upcoming queue with similar songs"
-                onPress={onPlaySimilar}
-              />
-            ) : null}
-            {onToggleFavorite ? (
-              <IconButton
-                key={isFavorite ? 'favorite-filled' : 'favorite-outline'}
-                icon={{
-                  ios: isFavorite ? 'star.fill' : 'star',
-                  android: isFavorite ? 'star' : 'star_border',
-                  web: isFavorite ? 'star' : 'star_border',
-                }}
-                variant="standard"
-                weight={isFavorite ? FILLED_SYMBOL_WEIGHT : undefined}
-                tintColor={
-                  isFavorite ? colors.primary : colors.onSurfaceVariant
-                }
-                accessibilityLabel={
-                  isFavorite ? 'Remove from Favorites' : 'Add to Favorites'
-                }
-                accessibilityHint="Toggles this song in the Favorites playlist"
-                onPress={onToggleFavorite}
-              />
-            ) : null}
+            <View className="flex-row">
+              {onPlaySimilar ? (
+                <IconButton
+                  icon={{
+                    ios: 'music.note.list',
+                    android: 'queue_music',
+                    web: 'queue_music',
+                  }}
+                  size={40}
+                  variant={isSimilarQueue ? 'active' : 'standard'}
+                  selected={isSimilarQueue}
+                  accessibilityLabel={
+                    isSimilarQueue
+                      ? 'Turn off similar songs'
+                      : 'Play similar songs'
+                  }
+                  accessibilityHint={
+                    isSimilarQueue
+                      ? 'Returns to the previous queue'
+                      : 'Replaces the upcoming queue with similar songs'
+                  }
+                  onPress={isSimilarQueue ? onStopSimilar : onPlaySimilar}
+                />
+              ) : null}
+              {onToggleFavorite ? (
+                <IconButton
+                  key={isFavorite ? 'favorite-filled' : 'favorite-outline'}
+                  icon={{
+                    ios: isFavorite ? 'star.fill' : 'star',
+                    android: isFavorite ? 'star' : 'star_border',
+                    web: isFavorite ? 'star' : 'star_border',
+                  }}
+                  size={40}
+                  variant="standard"
+                  weight={isFavorite ? FILLED_SYMBOL_WEIGHT : undefined}
+                  tintColor={
+                    isFavorite ? colors.primary : colors.onSurfaceVariant
+                  }
+                  accessibilityLabel={
+                    isFavorite ? 'Remove from Favorites' : 'Add to Favorites'
+                  }
+                  accessibilityHint="Toggles this song in the Favorites playlist"
+                  onPress={onToggleFavorite}
+                />
+              ) : null}
+            </View>
           </View>
           <View className="mt-1">
             <View
@@ -1438,24 +1475,12 @@ export function FullPlayer({
                   }
                   tintColor={colors.onSurfaceVariant}
                 />
-                {queueHeading ? (
-                  <Text
-                    numberOfLines={1}
-                    className="text-label-large font-semibold text-on-surface"
-                    style={{ flexShrink: 1, minWidth: 0 }}
-                  >
-                    {queueHeading}
-                  </Text>
-                ) : (
-                  <>
-                    <Text className="text-label-large font-semibold text-on-surface">
-                      Up next
-                    </Text>
-                    <Text className="text-label-medium text-on-surface-variant">
-                      {queueTracks.length}
-                    </Text>
-                  </>
-                )}
+                <Text className="text-label-large font-semibold text-on-surface">
+                  Up next
+                </Text>
+                <Text className="text-label-medium text-on-surface-variant">
+                  {queueTracks.length}
+                </Text>
               </View>
             </Pressable>
           </View>
@@ -1476,7 +1501,9 @@ export function FullPlayer({
               renderItem={({ item: track, index }) => (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Play ${track.title} by ${track.artist}`}
+                  accessibilityLabel={`Play ${track.title} by ${track.artist}${
+                    track.recommended ? ', ListenBrainz pick' : ''
+                  }`}
                   onLayout={
                     index === 0
                       ? event =>
@@ -1486,6 +1513,7 @@ export function FullPlayer({
                   onPress={() => {
                     onSelectQueueTrack(track.queueIndex);
                   }}
+                  unstable_pressDelay={LIST_PRESS_DELAY_MS}
                   style={({ pressed }) =>
                     pressed ? { opacity: 0.6 } : undefined
                   }
@@ -1526,6 +1554,11 @@ export function FullPlayer({
                       className="mt-0.5 text-body-small leading-4 text-on-surface-variant"
                       numberOfLines={1}
                     >
+                      {track.recommended ? (
+                        <Text className="font-semibold text-primary">
+                          ListenBrainz pick ·{' '}
+                        </Text>
+                      ) : null}
                       {track.artist}
                     </Text>
                   </View>

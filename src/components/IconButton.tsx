@@ -35,7 +35,9 @@ export function IconButton({
   weight,
 }: IconButtonProps) {
   const { colors, rippleColor } = useMaterialTheme();
-  const hitSlop = size < 48 ? (48 - size) / 2 : 0;
+  // The pressable itself is the touch target: hitSlop cannot reach past a
+  // parent the size of the button.
+  const target = Math.max(size, 48);
   const isSelected =
     selected === true && (variant === 'standard' || variant === 'tonal');
   const effectiveVariant = isSelected ? 'active' : variant;
@@ -59,29 +61,35 @@ export function IconButton({
   if (tintColor) iconColor = tintColor;
 
   return (
-    <View
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{
+        disabled: disabled || undefined,
+        selected: selected !== undefined ? selected : undefined,
+      }}
+      disabled={disabled}
+      onPress={onPress}
+      android_ripple={{
+        color: ripple,
+        borderless: true,
+        foreground: true,
+        radius: size / 2,
+      }}
+      pressedScale={PRESS_SCALE_BUTTON}
       style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        overflow: 'hidden',
+        width: target,
+        height: target,
+        alignItems: 'center',
+        justifyContent: 'center',
       }}
     >
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityHint={accessibilityHint}
-        accessibilityState={{
-          disabled: disabled || undefined,
-          selected: selected !== undefined ? selected : undefined,
-        }}
-        disabled={disabled}
-        onPress={onPress}
-        hitSlop={hitSlop > 0 ? hitSlop : undefined}
-        android_ripple={{ color: ripple, borderless: true }}
-        pressedScale={PRESS_SCALE_BUTTON}
+      <View
         style={{
-          flex: 1,
+          width: size,
+          height: size,
+          borderRadius: size / 2,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor,
@@ -94,7 +102,7 @@ export function IconButton({
           size={iconSize}
           tintColor={iconColor}
         />
-      </PressableScale>
-    </View>
+      </View>
+    </PressableScale>
   );
 }

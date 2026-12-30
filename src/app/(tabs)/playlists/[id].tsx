@@ -212,18 +212,8 @@ export default function PlaylistDetailScreen() {
         break;
       case 'Play similar songs':
         void playSimilar(song.uri).then(result => {
-          if (result.kind === 'replaced') {
-            setSnackbar({
-              id: Date.now(),
-              text: 'Playing similar songs',
-              action: {
-                label: 'Undo',
-                onPress: () => {
-                  result.undo();
-                  setSnackbar(null);
-                },
-              },
-            });
+          if (result.kind === 'none') {
+            setSnackbar({ id: Date.now(), text: 'No similar songs found' });
           }
         });
         break;
@@ -398,7 +388,7 @@ export default function PlaylistDetailScreen() {
                 accessibilityHint="Opens the cover editor"
                 disabled={!playlist}
                 onPress={() => setCoverEditorOpen(true)}
-                android_ripple={{ color: rippleColor, borderless: true }}
+                android_ripple={{ color: rippleColor }}
                 style={{ borderRadius: 20, overflow: 'hidden' }}
               >
                 <PlaylistCover

@@ -1,5 +1,7 @@
 import { MarqueeText } from '@/components/MarqueeText';
+import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useAudioProgress } from '@/hooks/useAudio';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { PRESS_SCALE_ROW } from '@/theme/motion';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
@@ -22,6 +24,7 @@ type MiniPlayerProps = {
   isPlaying: boolean;
   isLoading: boolean;
   hasTrack: boolean;
+  isSimilarQueue: boolean;
   durationSeconds: number;
   onToggle: () => void;
   onNext: () => void;
@@ -89,6 +92,7 @@ export function MiniPlayerContent({
   isPlaying,
   isLoading,
   hasTrack,
+  isSimilarQueue,
   durationSeconds,
   onToggle,
   onNext,
@@ -99,6 +103,7 @@ export function MiniPlayerContent({
   iconColor,
   rippleColor,
 }: MiniPlayerProps) {
+  const { colors } = useMaterialTheme();
   const trackLabel = (
     <View className="flex-1 flex-row items-center">
       <View className="mr-3 h-11 w-11 items-center justify-center overflow-hidden rounded-md3-sm bg-surface-container-highest">
@@ -122,9 +127,25 @@ export function MiniPlayerContent({
         )}
       </View>
       <View className="flex-1 justify-center">
-        <MarqueeText textClassName="text-body-large font-medium text-on-surface">
-          {title}
-        </MarqueeText>
+        <View className="flex-row items-center gap-1">
+          {isSimilarQueue ? (
+            <SymbolView
+              name={{
+                ios: 'music.note.list',
+                android: 'queue_music',
+                web: 'queue_music',
+              }}
+              size={ICON_SIZES.small}
+              tintColor={colors.primary}
+              accessibilityLabel="Similar songs"
+            />
+          ) : null}
+          <View className="min-w-0 flex-1">
+            <MarqueeText textClassName="text-body-large font-medium text-on-surface">
+              {title}
+            </MarqueeText>
+          </View>
+        </View>
         <MarqueeText
           containerClassName="mt-0.5"
           textClassName="text-body-medium text-on-surface-variant"
@@ -154,9 +175,7 @@ export function MiniPlayerContent({
           onPress={onExpand}
           onLongPress={onLocate}
           className="flex-1"
-          android_ripple={
-            onExpand ? { color: rippleColor, borderless: false } : undefined
-          }
+          android_ripple={onExpand ? { color: rippleColor } : undefined}
           pressedScale={PRESS_SCALE_ROW}
         >
           {trackLabel}

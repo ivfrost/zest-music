@@ -5,6 +5,7 @@ import {
   recordSimilarOffers,
 } from '@/db/privateDb';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useRecommendedSongIds } from '@/hooks/useDiscover';
 import { useFavorites } from '@/hooks/useFavorites';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { parseStoredGenres } from '@/lib/genres';
@@ -12,10 +13,7 @@ import { SIMILAR_BATCH_SIZE, generateSimilarBatch } from '@/lib/similarQueue';
 import type { SimilaritySong } from '@/lib/similarity';
 import { useCallback, useMemo } from 'react';
 
-export type PlaySimilarResult =
-  | { kind: 'replaced'; undo: () => void }
-  | { kind: 'started' }
-  | { kind: 'unchanged' };
+export type PlaySimilarResult = { kind: 'started' } | { kind: 'none' };
 
 type Catalog = {
   byId: Map<string, SimilaritySong>;
@@ -29,6 +27,7 @@ type Catalog = {
 export function useSimilarQueue() {
   const { songs, releaseById } = useMusicLocations();
   const { songIds: favoriteSongIds } = useFavorites();
+  const recommendedIds = useRecommendedSongIds();
   const { currentUri, queueUris, queueIndex } = useAudio();
   const { playSimilarQueue, replaceUpcomingWithSimilar, appendSimilarUris } =
     useAudioActions();
@@ -54,11 +53,12 @@ export function useSimilarQueue() {
         playCount: song.playCount,
         skipCount: song.skipCount,
         offeredCount: 0,
+        recommended: recommendedIds.has(song.id),
       });
       idByUri.set(song.uri, song.id);
     }
     return { byId, idByUri };
-  }, [songs, releaseById, favoriteSongIds]);
+  }, [songs, releaseById, favoriteSongIds, recommendedIds]);
 
   const buildUris = useCallback(
     (
@@ -135,7 +135,7 @@ export function useSimilarQueue() {
   const playSimilar = useCallback(
     async (seedUri: string): Promise<PlaySimilarResult> => {
       const seedId = catalog.idByUri.get(seedUri);
-      if (!seedId) return { kind: 'unchanged' };
+      if (!seedId) return { kind: 'none' };
       const seed = catalog.byId.get(seedId);
       const label = seed ? `Similar to ${seed.title}` : 'Similar songs';
 
@@ -144,14 +144,16 @@ export function useSimilarQueue() {
           excludeUris: queueUris,
           historyUris: queueUris.slice(0, queueIndex + 1).slice(-9),
         });
-        const undo = replaceUpcomingWithSimilar(upcoming, label);
-        return undo ? { kind: 'replaced', undo } : { kind: 'unchanged' };
+        if (upcoming.length === 0) return { kind: 'none' };
+        replaceUpcomingWithSimilar(upcoming, label);
+        return { kind: 'started' };
       }
 
       const upcoming = buildUris(seedUri, {
         excludeUris: [seedUri],
         historyUris: [seedUri],
       });
+      if (upcoming.length === 0) return { kind: 'none' };
       await playSimilarQueue(seedUri, upcoming, label);
       return { kind: 'started' };
     },

@@ -328,18 +328,8 @@ export function SearchOverlay({
         break;
       case 'Play similar songs':
         void playSimilar(song.uri).then(result => {
-          if (result.kind === 'replaced') {
-            setSnackbar({
-              id: Date.now(),
-              text: 'Playing similar songs',
-              action: {
-                label: 'Undo',
-                onPress: () => {
-                  result.undo();
-                  setSnackbar(null);
-                },
-              },
-            });
+          if (result.kind === 'none') {
+            setSnackbar({ id: Date.now(), text: 'No similar songs found' });
           }
         });
         break;

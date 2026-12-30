@@ -2,7 +2,8 @@ import { getCurrentTrackInfo, getSongDisplayInfo } from '@/audio/trackHelpers';
 import { FullPlayer } from '@/components/player/FullPlayer';
 import { MiniPlayer, MiniPlayerContent } from '@/components/player/MiniPlayer';
 import { addSongToPlaylist, removeSongFromPlaylist } from '@/db/library';
-import { useAudio } from '@/hooks/useAudio';
+import { useAudio, useAudioActions } from '@/hooks/useAudio';
+import { useRecommendedSongIds } from '@/hooks/useDiscover';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useFavoriteSync } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -43,7 +44,6 @@ type PlayerLayerProps = {
   layoutHeight: number;
   onAddToPlaylist: (songId: string) => void;
   onSnackbar: (text: string) => void;
-  onUndoSnackbar: (text: string, undo: () => void) => void;
 };
 
 /**
@@ -55,7 +55,6 @@ export function PlayerLayer({
   layoutHeight,
   onAddToPlaylist,
   onSnackbar,
-  onUndoSnackbar,
 }: PlayerLayerProps) {
   const [isPlayerExpanded, setIsPlayerExpanded] = useState(false);
   const {
@@ -77,7 +76,9 @@ export function PlayerLayer({
     queueIndex,
     queueLabel,
     playQueueTrackAt,
+    isSimilarQueue,
   } = useAudio();
+  const { stopSimilarQueue } = useAudioActions();
   const {
     songs,
     artistNameById,
@@ -90,15 +91,21 @@ export function PlayerLayer({
   const { playlistId: favoritesPlaylistId, songIds: favoriteSongIds } =
     useFavorites();
   const { playSimilar } = useSimilarQueue();
+  const recommendedIds = useRecommendedSongIds();
   const { noteFavoriteChange } = useFavoriteSync();
   const playSimilarFromCurrent = useCallback(() => {
     if (!currentUri) return;
     void playSimilar(currentUri).then(result => {
-      if (result.kind === 'replaced') {
-        onUndoSnackbar('Playing similar songs', result.undo);
-      }
+      if (result.kind === 'none') setNoSimilarUri(currentUri);
     });
-  }, [currentUri, onUndoSnackbar, playSimilar]);
+  }, [currentUri, playSimilar]);
+  // Keyed by track, so the notice never carries over to another song.
+  const [noSimilarUri, setNoSimilarUri] = useState<string | null>(null);
+  useEffect(() => {
+    if (!noSimilarUri) return;
+    const timer = setTimeout(() => setNoSimilarUri(null), 2500);
+    return () => clearTimeout(timer);
+  }, [noSimilarUri]);
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -364,10 +371,20 @@ export function PlayerLayer({
           artist: displayInfo.artist,
           artworkUri: releaseById.get(song.releaseId)?.artworkUri ?? null,
           durationSeconds: song.duration,
+          // These got the ranking bonus, so the user can judge it.
+          recommended: isSimilarQueue && recommendedIds.has(song.id),
         },
       ];
     });
-  }, [queueUris, queueIndex, songByUri, artistNameById, releaseById]);
+  }, [
+    queueUris,
+    queueIndex,
+    songByUri,
+    artistNameById,
+    releaseById,
+    isSimilarQueue,
+    recommendedIds,
+  ]);
 
   const expandedProgress = useSharedValue(0);
 
@@ -547,6 +564,7 @@ export function PlayerLayer({
           isPlaying={isPlaying}
           isLoading={isLoading}
           hasTrack={hasTrack}
+          isSimilarQueue={isSimilarQueue}
           durationSeconds={durationSeconds}
           onToggle={togglePlayback}
           onNext={playNext}
@@ -605,6 +623,13 @@ export function PlayerLayer({
           isFavorite={displayedIsFavorite}
           onToggleFavorite={toggleFavorite}
           onPlaySimilar={currentUri ? playSimilarFromCurrent : undefined}
+          isSimilarQueue={isSimilarQueue}
+          onStopSimilar={stopSimilarQueue}
+          notice={
+            noSimilarUri && noSimilarUri === currentUri
+              ? 'No similar songs found'
+              : undefined
+          }
           onOpenArtist={openArtist}
           onOpenAlbum={openAlbum}
           queueTracks={queueTracks}
@@ -633,6 +658,7 @@ export function MiniPlayerAccessory() {
     queueIndex,
     togglePlayback,
     playNext,
+    isSimilarQueue,
   } = useAudio();
   const { songs, artistNameById, releaseById, removedNowPlaying } =
     useMusicLocations();
@@ -667,6 +693,7 @@ export function MiniPlayerAccessory() {
       isPlaying={isPlaying}
       isLoading={isLoading}
       hasTrack={hasTrack}
+      isSimilarQueue={isSimilarQueue}
       durationSeconds={durationSeconds}
       onToggle={togglePlayback}
       onNext={playNext}

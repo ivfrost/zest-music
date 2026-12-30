@@ -15,6 +15,12 @@ export const LIBRARY_LIST_PROPS = {
   removeClippedSubviews: Platform.OS === 'android',
 } as const;
 
+/**
+ * Holds back press feedback on list rows so a finger that lands to scroll
+ * does not flash the ripple. A quicker tap still shows it on release.
+ */
+export const LIST_PRESS_DELAY_MS = 100;
+
 /** Dense Row height: 48dp artwork with py-1.5 around it. */
 export const DENSE_ROW_HEIGHT = 58.5;
 /** Same footprint with or without a subtitle; the artwork defines the height. */
