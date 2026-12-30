@@ -1,6 +1,7 @@
 import { getAllSongStats } from '@/db/privateDb';
 import * as schema from '@/db/schema';
 import { nameCollator } from '@/lib/collator';
+import { artworkModeCover, chosenFavoritesCover } from '@/lib/favoritesCover';
 import { artistMatchKey } from '@/lib/musicMetadata';
 import {
   normalizeDiscNumber,
@@ -579,9 +580,30 @@ export async function setPlaylistCoverSong(
     if (!member) return false;
   }
 
+  const current = (
+    await db
+      .select({
+        isFavorites: schema.playlists.isFavorites,
+        coverIcon: schema.playlists.coverIcon,
+        coverColor: schema.playlists.coverColor,
+      })
+      .from(schema.playlists)
+      .where(eq(schema.playlists.id, playlistId))
+  )[0];
+  const cover =
+    current?.isFavorites === 1
+      ? artworkModeCover(
+          chosenFavoritesCover(current.coverIcon, current.coverColor),
+        )
+      : null;
+
   const updated = await db
     .update(schema.playlists)
-    .set({ coverSongId: songId, coverIcon: null, coverColor: null })
+    .set({
+      coverSongId: songId,
+      coverIcon: cover?.icon ?? null,
+      coverColor: cover?.color ?? null,
+    })
     .where(eq(schema.playlists.id, playlistId))
     .returning({ id: schema.playlists.id });
 
@@ -617,6 +639,8 @@ export async function removeSongFromPlaylist(
         and(
           eq(schema.playlists.id, playlistId),
           eq(schema.playlists.coverSongId, songId),
+          // Favorites keeps it: the icon shows until the song is favorited again.
+          eq(schema.playlists.isFavorites, 0),
         ),
       );
   }

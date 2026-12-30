@@ -1,5 +1,10 @@
 import type { LibraryDatabase } from '@/db/library';
 import * as schema from '@/db/schema';
+import {
+  type CoverChoice,
+  chosenFavoritesCover,
+  favoritesArtworkSongId,
+} from '@/lib/favoritesCover';
 import { desc, eq, sql } from 'drizzle-orm';
 import { drizzle, useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -16,6 +21,8 @@ export interface PlaylistSummary {
   coverSongId: string | null;
   coverIcon: string | null;
   coverColor: string | null;
+  /** Favorites only: shown when its artwork is missing or unreadable. */
+  coverFallback: CoverChoice | null;
   isFavorites: boolean;
   pinned: boolean;
 }
@@ -96,7 +103,18 @@ export function usePlaylists(): PlaylistSummary[] {
         songCount: counts.get(playlist.id) ?? 0,
         firstSongId,
         coverSongId,
-        coverArtworkSongId: coverSongId ?? firstSongId,
+        coverArtworkSongId:
+          playlist.isFavorites === 1
+            ? favoritesArtworkSongId(
+                playlist.coverSongId,
+                firstSongId,
+                songId => memberSongIds.get(playlist.id)?.has(songId) ?? false,
+              )
+            : (coverSongId ?? firstSongId),
+        coverFallback:
+          playlist.isFavorites === 1
+            ? chosenFavoritesCover(playlist.coverIcon, playlist.coverColor)
+            : null,
       };
     });
   }, [playlists, memberships]);

@@ -1,9 +1,9 @@
 import { updatePlaylistCover } from '@/db/library';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { type PlaylistSummary, useLibraryDatabase } from '@/hooks/usePlaylists';
+import { artworkModeCover, chosenFavoritesCover } from '@/lib/favoritesCover';
 import {
   DEFAULT_PLAYLIST_COVER,
-  FAVORITES_PLAYLIST_COVER,
   PLAYLIST_COVER_COLORS,
   PLAYLIST_COVER_ICONS,
   type PlaylistCoverColorKey,
@@ -82,19 +82,21 @@ export function PlaylistCoverDialog({
     if (!visible) return;
 
     setCoverSongId(
-      playlist?.coverSongId && playlist.coverSongId !== playlist.firstSongId
+      playlist?.coverSongId &&
+        (playlist.isFavorites || playlist.coverSongId !== playlist.firstSongId)
         ? playlist.coverSongId
         : null,
     );
     const storedIcon = playlist?.coverIcon;
     const storedColor = playlist?.coverColor;
     if (playlist?.isFavorites) {
-      const hasDefaultCover =
-        storedIcon === FAVORITES_PLAYLIST_COVER.icon &&
-        storedColor === FAVORITES_PLAYLIST_COVER.color;
-      setIsAutomatic(!hasDefaultCover);
-      setIconKey(FAVORITES_PLAYLIST_COVER.icon);
-      setColorKey(FAVORITES_PLAYLIST_COVER.color);
+      const chosen = chosenFavoritesCover(
+        playlist.coverIcon,
+        playlist.coverColor,
+      );
+      setIsAutomatic(playlist.coverIcon !== chosen.icon);
+      setIconKey(chosen.icon as PlaylistCoverIconKey);
+      setColorKey(chosen.color as PlaylistCoverColorKey);
     } else {
       const hasCustomCover =
         isPlaylistCoverIconKey(storedIcon) &&
@@ -126,7 +128,7 @@ export function PlaylistCoverDialog({
         cover,
         coverSongs.length > 0 ? coverSongId : undefined,
       );
-      onResult(cover ? 'Cover updated' : 'Cover set to song artwork');
+      onResult(isAutomatic ? 'Cover set to song artwork' : 'Cover updated');
       onClose();
     } catch (cause) {
       console.warn('[Playlists] Could not update cover', cause);
@@ -149,6 +151,7 @@ export function PlaylistCoverDialog({
             iconKey={isAutomatic ? null : iconKey}
             colorKey={isAutomatic ? null : colorKey}
             artworkUri={previewArtworkUri}
+            fallback={isFavorites ? { icon: iconKey, color: colorKey } : null}
             size={88}
           />
           <View className="flex-1">
@@ -212,7 +215,11 @@ export function PlaylistCoverDialog({
                   accessibilityLabel={`Use artwork from ${song.title}`}
                   accessibilityState={{ checked: selected }}
                   disabled={isBusy}
-                  onPress={() => setCoverSongId(index === 0 ? null : song.id)}
+                  // Favorites stores the exact song, so unfavoriting it
+                  // cannot move the cover to another one.
+                  onPress={() =>
+                    setCoverSongId(index === 0 && !isFavorites ? null : song.id)
+                  }
                   style={{
                     borderRadius: 14,
                     borderWidth: 2,
@@ -233,7 +240,7 @@ export function PlaylistCoverDialog({
           </ScrollView>
         ) : null}
 
-        {!isAutomatic && !isFavorites ? (
+        {!isAutomatic ? (
           <>
             <Text
               className="text-label-large font-medium text-on-surface-variant"
@@ -374,14 +381,11 @@ export function PlaylistCoverDialog({
             hitSlop={{ top: 3, bottom: 3 }}
             onPress={() =>
               void save(
-                isAutomatic
-                  ? null
+                !isAutomatic
+                  ? { icon: iconKey, color: colorKey }
                   : isFavorites
-                    ? {
-                        icon: FAVORITES_PLAYLIST_COVER.icon,
-                        color: FAVORITES_PLAYLIST_COVER.color,
-                      }
-                    : { icon: iconKey, color: colorKey },
+                    ? artworkModeCover({ icon: iconKey, color: colorKey })
+                    : null,
               )
             }
             android_ripple={{ color: rippleColor }}

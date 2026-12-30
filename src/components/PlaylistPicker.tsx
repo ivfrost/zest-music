@@ -202,6 +202,7 @@ export function PlaylistPicker({
                         null)
                       : null
                   }
+                  fallback={playlist.coverFallback}
                   size={40}
                 />
                 <View className="flex-1">

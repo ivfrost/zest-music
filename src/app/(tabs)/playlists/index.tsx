@@ -5,7 +5,7 @@ import { ListCard } from '@/components/ListCard';
 import { PlaylistCoverDialog } from '@/components/PlaylistCoverDialog';
 import { PlaylistNameDialog } from '@/components/PlaylistNameDialog';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
-import { PressableScale } from '@/components/PressableScale';
+import { PlaylistTiles } from '@/components/PlaylistTiles';
 import { ROW_SEPARATOR_INSET, Row } from '@/components/Row';
 import { useRowSeparator } from '@/components/RowSeparator';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
@@ -45,14 +45,11 @@ const QUEUE_ICON = {
   web: 'queue_music',
 } as const;
 
-const DISCOVER_ICON = {
-  ios: 'sparkles',
-  android: 'explore',
-  web: 'explore',
-} as const;
-
 const songLabel = (count: number) =>
   count === 1 ? '1 song' : `${count} songs`;
+
+/** Off until Phase 5. */
+const DISCOVER_ENABLED: boolean = false;
 
 const SORT_OPTIONS = ['Name A–Z', 'Name Z–A'];
 
@@ -140,12 +137,8 @@ export default function PlaylistTab() {
   const pinnedPlaylists = useMemo(
     () =>
       [...playlists]
-        .filter(playlist => playlist.isFavorites || playlist.pinned)
-        .sort(
-          (a, b) =>
-            Number(b.isFavorites) - Number(a.isFavorites) ||
-            nameCollator.compare(a.title, b.title),
-        ),
+        .filter(playlist => !playlist.isFavorites && playlist.pinned)
+        .sort((a, b) => nameCollator.compare(a.title, b.title)),
     [playlists],
   );
   const sortedPlaylists = useMemo(
@@ -163,6 +156,7 @@ export default function PlaylistTab() {
     [playlists],
   );
 
+  const favorites = playlists.find(playlist => playlist.isFavorites);
   const openPlaylist = (playlistId: string) => {
     // The dev server regenerates the typed-routes file. The cast keeps
     // tsc green until then.
@@ -234,20 +228,39 @@ export default function PlaylistTab() {
     <TabScreen>
       <ListCard
         titleRow={
-          <View className="h-14 flex-row items-center gap-2">
-            <Text
-              accessibilityRole="header"
-              numberOfLines={1}
-              className="text-headline-medium font-bold tracking-tight text-on-surface"
-            >
-              Playlists
-            </Text>
-            <View className="flex-1" />
-            <TabMenuButton />
+          <View>
+            <View className="h-14 flex-row items-center gap-2">
+              <Text
+                accessibilityRole="header"
+                numberOfLines={1}
+                className="text-headline-medium font-bold tracking-tight text-on-surface"
+              >
+                Playlists
+              </Text>
+              <View className="flex-1" />
+              <TabMenuButton />
+            </View>
+            <PlaylistTiles
+              favorites={favorites}
+              favoritesArtworkUri={
+                favorites?.coverArtworkSongId
+                  ? (artworkBySongId.get(favorites.coverArtworkSongId) ?? null)
+                  : null
+              }
+              onOpenFavorites={() => {
+                if (favorites) openPlaylist(favorites.id);
+              }}
+              onLongPressFavorites={() => setActionPlaylist(favorites ?? null)}
+              onOpenDiscover={
+                DISCOVER_ENABLED
+                  ? () => router.push('/playlists/discover' as never)
+                  : undefined
+              }
+            />
           </View>
         }
-        label={`${playlists.length} ${
-          playlists.length === 1 ? 'playlist' : 'playlists'
+        label={`${userPlaylistCount} ${
+          userPlaylistCount === 1 ? 'playlist' : 'playlists'
         }`}
         actions={
           <>
@@ -282,16 +295,6 @@ export default function PlaylistTab() {
                     setPinnedHeight(event.nativeEvent.layout.height)
                   }
                 >
-                  <Row
-                    dense
-                    title="Discover"
-                    subtitle="Recommendations and wishlist"
-                    icon={DISCOVER_ICON}
-                    iconColor={colors.onSurfaceVariant}
-                    rippleColor={rippleColor}
-                    onPress={() => router.push('/playlists/discover' as never)}
-                    showChevron
-                  />
                   <View className="h-8 justify-center px-4">
                     <Text className="text-label-medium font-medium text-on-surface-variant">
                       Pinned
@@ -332,16 +335,6 @@ export default function PlaylistTab() {
                         ? 'No playlists yet'
                         : 'All playlists are pinned'}
                     </Text>
-                    <PressableScale
-                      accessibilityRole="button"
-                      accessibilityLabel="Create playlist"
-                      onPress={() => setIsCreating(true)}
-                      className="mt-3 h-12 flex-row items-center self-start rounded-md3-full bg-primary px-5"
-                    >
-                      <Text className="text-label-large font-semibold text-on-primary">
-                        Create playlist
-                      </Text>
-                    </PressableScale>
                   </View>
                 }
                 renderItem={({ item: playlist, index }) =>

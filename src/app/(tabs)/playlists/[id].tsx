@@ -126,7 +126,7 @@ export default function PlaylistDetailScreen() {
   const hasSongs = playlistSongs.length > 0;
   const coverSong =
     playlistSongs.find(song => song.id === playlist?.coverArtworkSongId) ??
-    playlistSongs[0];
+    (playlist?.isFavorites ? undefined : playlistSongs[0]);
   const coverArtworkUri = coverSong
     ? (releaseById.get(coverSong.releaseId)?.artworkUri ?? null)
     : null;
@@ -395,6 +395,7 @@ export default function PlaylistDetailScreen() {
                   iconKey={playlist?.coverIcon}
                   colorKey={playlist?.coverColor}
                   artworkUri={coverArtworkUri}
+                  fallback={playlist?.coverFallback}
                   size={160}
                   radius={20}
                 />

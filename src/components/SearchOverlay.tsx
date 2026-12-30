@@ -16,10 +16,10 @@ import { SongRow } from '@/components/SongRow';
 import { useArtistImages } from '@/hooks/useArtistImages';
 import { useAudio, useAudioActions } from '@/hooks/useAudio';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { type PlaylistSummary, usePlaylists } from '@/hooks/usePlaylists';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useSimilarQueue } from '@/hooks/useSimilarQueue';
 import { setAlbumFilter } from '@/lib/albumFilter';
 import { artistImageUrl } from '@/lib/artistImages';
 import { openExternalSearch } from '@/lib/externalSearch';
@@ -772,8 +772,14 @@ export function SearchOverlay({
                             null)
                           : null
                       }
-                      coverIcon={playlist.coverIcon}
-                      coverColor={playlist.coverColor}
+                      coverIcon={
+                        songArtworkById.get(playlist.coverArtworkSongId ?? '')
+                          ? playlist.coverIcon
+                          : (playlist.coverFallback?.icon ?? playlist.coverIcon)
+                      }
+                      coverColor={
+                        playlist.coverFallback?.color ?? playlist.coverColor
+                      }
                       icon={{
                         ios: 'music.note.list',
                         android: 'queue_music',
