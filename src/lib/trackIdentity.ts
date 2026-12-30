@@ -55,6 +55,9 @@ function normalizeDuration(value: number | null | undefined): number | null {
   return Math.round(value);
 }
 
+/** Not NUL: expo-sqlite cuts text off there when reading it back. */
+export const IDENTITY_SEPARATOR = '\u001f';
+
 /** Metadata half of the identity: normalized artists, title, album, track/disc. */
 export function trackBaseKey(
   input: Pick<
@@ -75,7 +78,7 @@ export function trackBaseKey(
     normalizeIdentityText(input.album) || 'unknown album',
     track == null ? '' : String(track),
     disc == null ? '' : String(disc),
-  ].join('\u0000');
+  ].join(IDENTITY_SEPARATOR);
 }
 
 export function buildTrackIdentity(input: TrackIdentityInput): TrackIdentity {

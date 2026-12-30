@@ -4,6 +4,7 @@ import {
   getPrivateDatabase,
   isPrivateStorageAvailable,
 } from '@/db/privateDb';
+import { repairLibraryKeys, repairListeningStats } from '@/lib/identityRepair';
 
 /**
  * Opens the private database and clears stale in-progress sessions (app was
@@ -19,5 +20,7 @@ export async function initializeListeningData(
   getPrivateDatabase();
   finalizeInterruptedPlayLogs(Date.now());
   await clearLegacyListeningStats(db);
+  repairLibraryKeys(db.$client);
+  repairListeningStats(db.$client, getPrivateDatabase(), Date.now());
   return true;
 }
