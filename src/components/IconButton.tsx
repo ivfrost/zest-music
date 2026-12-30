@@ -85,23 +85,32 @@ export function IconButton({
         justifyContent: 'center',
       }}
     >
+      {/* This wrapper clips the fill to a circle. A fill added after mount
+          does not keep its own corner radius on Android. */}
       <View
         style={{
           width: size,
           height: size,
           borderRadius: size / 2,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor,
-          opacity: disabled ? 0.38 : 1,
+          overflow: 'hidden',
         }}
       >
-        <SymbolView
-          name={icon}
-          weight={weight}
-          size={iconSize}
-          tintColor={iconColor}
-        />
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor,
+            opacity: disabled ? 0.38 : 1,
+          }}
+        >
+          <SymbolView
+            name={icon}
+            weight={weight}
+            size={iconSize}
+            tintColor={iconColor}
+          />
+        </View>
       </View>
     </PressableScale>
   );
