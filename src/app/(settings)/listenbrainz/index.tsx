@@ -241,6 +241,16 @@ export default function ListenBrainzScreen() {
                     disabled={status?.sending || status?.paused || cooling}
                     onPress={() => void sync()}
                   />
+                  {!status?.sending && (status?.paused || cooling) ? (
+                    <Text
+                      accessibilityLiveRegion="polite"
+                      className="mt-2 text-center text-body-small text-on-surface-variant"
+                    >
+                      {status?.paused
+                        ? 'Sync is paused. Turn off Pause sync to send.'
+                        : 'You can sync again in a minute.'}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
 
