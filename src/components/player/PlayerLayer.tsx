@@ -75,6 +75,7 @@ export function PlayerLayer({
     queueUris,
     queueIndex,
     queueLabel,
+    pausedUris,
     playQueueTrackAt,
     isSimilarQueue,
   } = useAudio();
@@ -386,6 +387,27 @@ export function PlayerLayer({
     recommendedIds,
   ]);
 
+  const pausedTracks = useMemo(
+    () =>
+      pausedUris.flatMap((uri, index) => {
+        const song = songByUri.get(uri);
+        if (!song) return [];
+        const displayInfo = getSongDisplayInfo(song, artistNameById);
+        return [
+          {
+            queueIndex: index,
+            uri,
+            title: displayInfo.title,
+            artist: displayInfo.artist,
+            artworkUri: releaseById.get(song.releaseId)?.artworkUri ?? null,
+            durationSeconds: song.duration,
+            paused: true,
+          },
+        ];
+      }),
+    [pausedUris, songByUri, artistNameById, releaseById],
+  );
+
   const expandedProgress = useSharedValue(0);
 
   const closePlayer = useCallback(() => {
@@ -633,6 +655,7 @@ export function PlayerLayer({
           onOpenArtist={openArtist}
           onOpenAlbum={openAlbum}
           queueTracks={queueTracks}
+          pausedTracks={pausedTracks}
           onSelectQueueTrack={index => {
             void playQueueTrackAt(index);
           }}

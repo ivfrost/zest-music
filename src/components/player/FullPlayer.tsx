@@ -67,6 +67,36 @@ type QueueLevel = 'closed' | 'peek' | 'mid' | 'full';
 const FINE_WINDOW_SECONDS = 60;
 const FINE_TICK_SECONDS = 5;
 
+/**
+ * Marks a ListenBrainz pick. No fixed height, so it grows with the font; the
+ * row's accessibility label already says what it means.
+ */
+function PickChip({ colors }: { colors: MaterialColors }) {
+  const { fontScale } = useWindowDimensions();
+  return (
+    <View className="shrink-0 flex-row items-center gap-1 rounded-md3-sm bg-primary-container px-1.5">
+      <SymbolView
+        name={{
+          ios: 'sparkles',
+          android: 'auto_awesome',
+          web: 'auto_awesome',
+        }}
+        // The glyph follows the font size setting by itself; its box does not.
+        size={12}
+        style={{ width: 12 * fontScale, height: 12 * fontScale }}
+        tintColor={colors.onPrimaryContainer}
+      />
+      {/* Android's extra font padding would push the word off center. */}
+      <Text
+        className="text-label-small leading-4 font-medium text-on-primary-container"
+        style={{ includeFontPadding: false, textAlignVertical: 'center' }}
+      >
+        Pick
+      </Text>
+    </View>
+  );
+}
+
 type QueueTrack = {
   queueIndex: number;
   uri: string;
@@ -75,6 +105,8 @@ type QueueTrack = {
   artworkUri: string | null;
   durationSeconds: number | null;
   recommended?: boolean;
+  /** Part of the replaced queue: shown, not playable. */
+  paused?: boolean;
 };
 
 type PlayerArtist = { id: string; name: string };
@@ -118,6 +150,7 @@ type FullPlayerProps = {
   onOpenArtist: (artistId: string) => void;
   onOpenAlbum: (releaseId: string) => void;
   queueTracks: QueueTrack[];
+  pausedTracks: QueueTrack[];
   onSelectQueueTrack: (index: number) => void;
   colors: MaterialColors;
   rippleColor: string;
@@ -666,6 +699,7 @@ export function FullPlayer({
   onOpenArtist,
   onOpenAlbum,
   queueTracks,
+  pausedTracks,
   onSelectQueueTrack,
   colors,
   rippleColor,
@@ -734,6 +768,9 @@ export function FullPlayer({
   // The shared value is animated on the UI thread, so its JS-side read can lag.
   // Gestures start from this ref instead.
   const queueSettledY = useRef(queueOffsetFor('closed'));
+  const [showPaused, setShowPaused] = useState(false);
+  // Nothing left to show once similar songs are off.
+  if (showPaused && pausedTracks.length === 0) setShowPaused(false);
   const queueScrollY = useRef(0);
   const artistRowRef = useRef<ComponentRef<typeof View>>(null);
   const coverOffset = useSharedValue(0);
@@ -1484,14 +1521,57 @@ export function FullPlayer({
               </View>
             </Pressable>
           </View>
-          {isQueueOpen && queueTracks.length > 0 ? (
+          {isQueueOpen &&
+          (queueTracks.length > 0 || pausedTracks.length > 0) ? (
             <FlatList
               style={{ flex: 1 }}
               {...LIBRARY_LIST_PROPS}
               removeClippedSubviews={false}
               maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
               getItemLayout={fixedItemLayout(rowHeight)}
-              data={queueTracks}
+              data={showPaused ? pausedTracks : queueTracks}
+              ListHeaderComponent={
+                pausedTracks.length > 0 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: showPaused }}
+                    onPress={() => setShowPaused(shown => !shown)}
+                    android_ripple={{ color: rippleColor }}
+                    className="min-h-14 flex-row items-center gap-3 px-5 py-2"
+                  >
+                    <View className="h-10 w-10 items-center justify-center rounded-md3-sm bg-surface-container-high">
+                      <SymbolView
+                        name={{
+                          ios: 'pause.fill',
+                          android: 'pause',
+                          web: 'pause',
+                        }}
+                        size={ICON_SIZES.small}
+                        tintColor={colors.onSurfaceVariant}
+                      />
+                    </View>
+                    <Text className="flex-1 text-body-medium font-medium text-on-surface">
+                      Your queue (paused) · {pausedTracks.length}
+                    </Text>
+                    <SymbolView
+                      name={
+                        showPaused
+                          ? {
+                              ios: 'chevron.up',
+                              android: 'keyboard_arrow_up',
+                              web: 'keyboard_arrow_up',
+                            }
+                          : {
+                              ios: 'chevron.down',
+                              android: 'keyboard_arrow_down',
+                              web: 'keyboard_arrow_down',
+                            }
+                      }
+                      tintColor={colors.onSurfaceVariant}
+                    />
+                  </Pressable>
+                ) : undefined
+              }
               keyExtractor={track => `${track.uri}-${track.queueIndex}`}
               contentContainerStyle={{ paddingBottom: spacing.xl }}
               scrollEventThrottle={16}
@@ -1501,9 +1581,10 @@ export function FullPlayer({
               renderItem={({ item: track, index }) => (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Play ${track.title} by ${track.artist}${
+                  accessibilityLabel={`${track.paused ? 'Paused:' : 'Play'} ${track.title} by ${track.artist}${
                     track.recommended ? ', ListenBrainz pick' : ''
                   }`}
+                  disabled={track.paused}
                   onLayout={
                     index === 0
                       ? event =>
@@ -1515,7 +1596,7 @@ export function FullPlayer({
                   }}
                   unstable_pressDelay={LIST_PRESS_DELAY_MS}
                   style={({ pressed }) =>
-                    pressed ? { opacity: 0.6 } : undefined
+                    pressed || track.paused ? { opacity: 0.6 } : undefined
                   }
                   className="min-h-14 flex-row items-center gap-3 px-5 py-2"
                 >
@@ -1544,21 +1625,19 @@ export function FullPlayer({
                     </View>
                   )}
                   <View className="flex-1">
-                    <Text
-                      className="text-body-medium font-medium text-on-surface"
-                      numberOfLines={1}
-                    >
-                      {track.title}
-                    </Text>
+                    <View className="flex-row items-center gap-1.5">
+                      <Text
+                        className="shrink text-body-medium font-medium text-on-surface"
+                        numberOfLines={1}
+                      >
+                        {track.title}
+                      </Text>
+                      {track.recommended ? <PickChip colors={colors} /> : null}
+                    </View>
                     <Text
                       className="mt-0.5 text-body-small leading-4 text-on-surface-variant"
                       numberOfLines={1}
                     >
-                      {track.recommended ? (
-                        <Text className="font-semibold text-primary">
-                          ListenBrainz pick ·{' '}
-                        </Text>
-                      ) : null}
                       {track.artist}
                     </Text>
                   </View>

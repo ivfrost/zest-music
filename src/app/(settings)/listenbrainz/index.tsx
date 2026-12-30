@@ -7,6 +7,7 @@ import {
   useListenBrainzStatus,
 } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { updateRecommendations } from '@/lib/discover/service';
 import { getListenBrainz } from '@/lib/listenbrainz/service';
 import { LISTENBRAINZ_CONSENT_PARAGRAPHS } from '@/lib/privacyNotices';
 import * as Linking from 'expo-linking';
@@ -160,6 +161,7 @@ export default function ListenBrainzScreen() {
   /** Sends new items and anything from before that was never sent. */
   const sync = async () => {
     await engine?.syncNow(favoritesToUpload());
+    await updateRecommendations(true);
   };
 
   const confirmDisconnect = () => {

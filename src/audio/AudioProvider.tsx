@@ -1,5 +1,5 @@
 import { usePreferences } from '@/hooks/usePreferences';
-import { buildRestoredQueue } from '@/lib/similarRestore';
+import { buildRestoredQueue, similarHistory } from '@/lib/similarRestore';
 import type { QueueSnapshot, RepeatMode } from '@/types/playback';
 import {
   type PropsWithChildren,
@@ -98,6 +98,8 @@ interface AudioReactContextValue {
   }) => Promise<void>;
   playNext: () => Promise<void>;
   queueUris: readonly string[];
+  /** Upcoming songs of the queue that similar mode replaced. */
+  pausedUris: readonly string[];
   queueIndex: number;
   queueLabel: string;
   isSimilarQueue: boolean;
@@ -976,9 +978,10 @@ export function AudioProvider({ children }: PropsWithChildren) {
       const currentUri = activeQueue.order[activeQueue.currentIndex];
       if (!currentUri) return;
 
-      const keptOrder = activeQueue.order.slice(
-        0,
-        activeQueue.currentIndex + 1,
+      const keptOrder = similarHistory(
+        activeQueue.order,
+        activeQueue.currentIndex,
+        activeQueue.mode === 'similar',
       );
       const keptSet = new Set(keptOrder);
       const cleaned = [...new Set(upcomingUris)].filter(
@@ -999,7 +1002,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
         label: nextLabel,
         queue: nextOrder,
         order: nextOrder,
-        currentIndex: activeQueue.currentIndex,
+        currentIndex: keptOrder.length - 1,
         isShuffling: false,
         hasRepeatedCurrentTrack: false,
         mode: 'similar',
@@ -1066,6 +1069,15 @@ export function AudioProvider({ children }: PropsWithChildren) {
   const queueLabel = playbackQueue.current?.label ?? '';
   const isSimilarQueue = playbackQueue.current?.mode === 'similar';
   const similarSeedUri = playbackQueue.current?.similarSeedUri ?? null;
+  const activeQueue = playbackQueue.current;
+  /** What turning similar songs off would put after the current song. */
+  const pausedUris = useMemo(() => {
+    if (activeQueue?.mode !== 'similar' || !activeQueue.restore) {
+      return EMPTY_URIS;
+    }
+    const restored = buildRestoredQueue(activeQueue.restore, activeQueue);
+    return restored.order.slice(restored.currentIndex + 1);
+  }, [activeQueue]);
 
   const contextValue = useMemo<AudioReactContextValue>(
     () => ({
@@ -1084,6 +1096,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
       queueLabel,
       isSimilarQueue,
       similarSeedUri,
+      pausedUris,
       playQueueTrackAt,
       queueEnqueue,
       queuePlayNext,
@@ -1112,6 +1125,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
       queueLabel,
       isSimilarQueue,
       similarSeedUri,
+      pausedUris,
       playQueueTrackAt,
       queueEnqueue,
       queuePlayNext,

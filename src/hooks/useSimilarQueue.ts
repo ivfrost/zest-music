@@ -10,6 +10,7 @@ import { useFavorites } from '@/hooks/useFavorites';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { parseStoredGenres } from '@/lib/genres';
 import { SIMILAR_BATCH_SIZE, generateSimilarBatch } from '@/lib/similarQueue';
+import { similarInputs } from '@/lib/similarRestore';
 import type { SimilaritySong } from '@/lib/similarity';
 import { useCallback, useMemo } from 'react';
 
@@ -28,7 +29,7 @@ export function useSimilarQueue() {
   const { songs, releaseById } = useMusicLocations();
   const { songIds: favoriteSongIds } = useFavorites();
   const recommendedIds = useRecommendedSongIds();
-  const { currentUri, queueUris, queueIndex } = useAudio();
+  const { currentUri, queueUris, queueIndex, isSimilarQueue } = useAudio();
   const { playSimilarQueue, replaceUpcomingWithSimilar, appendSimilarUris } =
     useAudioActions();
 
@@ -140,10 +141,17 @@ export function useSimilarQueue() {
       const label = seed ? `Similar to ${seed.title}` : 'Similar songs';
 
       if (currentUri === seedUri) {
-        const upcoming = buildUris(seedUri, {
-          excludeUris: queueUris,
-          historyUris: queueUris.slice(0, queueIndex + 1).slice(-9),
-        });
+        const upcoming = buildUris(
+          seedUri,
+          similarInputs(
+            {
+              order: queueUris,
+              currentIndex: queueIndex,
+              isSimilar: isSimilarQueue,
+            },
+            seedUri,
+          ),
+        );
         if (upcoming.length === 0) return { kind: 'none' };
         replaceUpcomingWithSimilar(upcoming, label);
         return { kind: 'started' };
@@ -161,6 +169,7 @@ export function useSimilarQueue() {
       buildUris,
       catalog.idByUri,
       currentUri,
+      isSimilarQueue,
       playSimilarQueue,
       queueIndex,
       queueUris,

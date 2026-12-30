@@ -1,5 +1,6 @@
 import { getPrivateDatabase, isPrivateStorageAvailable } from '@/db/privateDb';
 import { USER_AGENT } from '@/lib/http';
+import { getListenBrainz } from '@/lib/listenbrainz/service';
 import type { Recommendation } from '@/lib/listenbrainz/store';
 import { createListenBrainzStore } from '@/lib/listenbrainz/store';
 import { createLinkFinder } from './links';
@@ -34,6 +35,12 @@ export function getCachedRecommendations(): Recommendation[] {
   return isPrivateStorageAvailable()
     ? createListenBrainzStore(getPrivateDatabase()).recommendations()
     : [];
+}
+
+/** Unforced, this asks at most twice a day. Nothing is sent while off. */
+export async function updateRecommendations(force: boolean): Promise<void> {
+  const result = await getListenBrainz()?.refreshRecommendations(force);
+  if (result === 'updated') notifyDiscover();
 }
 
 export const findStoreLinks = createLinkFinder({
