@@ -2,6 +2,7 @@ import { AudioProvider } from '@/audio/AudioProvider';
 import { ListenBrainzSync } from '@/audio/ListenBrainzSync';
 import { ListeningBootstrap } from '@/audio/ListeningBootstrap';
 import { ListeningSync } from '@/audio/ListeningSync';
+import { LyricsDownloadSync } from '@/audio/LyricsDownloadSync';
 import { PlaybackNotificationSync } from '@/audio/PlaybackNotificationSync';
 import { SimilarQueueSync } from '@/audio/SimilarQueueSync';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
@@ -114,6 +115,7 @@ export default function RootLayout() {
             <ListeningBootstrap>
               <MusicLocationsProvider>
                 <ListeningSync />
+                <LyricsDownloadSync />
                 <ListenBrainzSync />
                 <SimilarQueueSync />
                 <PlaybackNotificationSync />

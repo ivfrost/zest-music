@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import {
   type ComponentRef,
   Fragment,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -40,6 +41,8 @@ import { PlayButton } from '@/components/PlayButton';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { usePlaybackPosition } from '@/hooks/usePlaybackState';
+import { usePreferences } from '@/hooks/usePreferences';
+import { useTrackLyrics } from '@/hooks/useTrackLyrics';
 import { openExternalSearch } from '@/lib/externalSearch';
 import {
   LIBRARY_LIST_PROPS,
@@ -56,6 +59,7 @@ import {
 } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { type CoverQueue, CoverStrip } from './CoverStrip';
+import { type LyricsGuard, LyricsOverlay } from './LyricsOverlay';
 
 type MaterialColors = ReturnType<typeof useMaterialTheme>['colors'];
 
@@ -122,6 +126,8 @@ type FullPlayerProps = {
   /** `id` is null when the playing file is no longer in the library. */
   album: { id: string | null; title: string } | null;
   artworkUri: string | null;
+  /** The playing track, whose lyrics are shown. */
+  trackKey: string | null;
   queueCovers: CoverQueue;
   queueLabel: string;
   artworkSize: number;
@@ -137,6 +143,7 @@ type FullPlayerProps = {
   canSkipPrevious: boolean;
   canSkipNext: boolean;
   onSeek: (seconds: number) => void;
+  lyricsGuard: RefObject<LyricsGuard>;
   onCollapse: () => void;
   onAddToPlaylist?: () => void;
   isFavorite?: boolean;
@@ -636,6 +643,7 @@ export function FullPlayer({
   artistLinks,
   album,
   artworkUri,
+  trackKey,
   queueCovers,
   onSettleSlot,
   queueLabel,
@@ -652,6 +660,7 @@ export function FullPlayer({
   canSkipPrevious,
   canSkipNext,
   onSeek,
+  lyricsGuard,
   onCollapse,
   onAddToPlaylist,
   isFavorite = false,
@@ -824,6 +833,25 @@ export function FullPlayer({
     [queueOffsetFor, queueSheetLevel, queueSheetTranslateY, settleQueueSheet],
   );
 
+  const lyrics = useTrackLyrics(trackKey);
+  const { preferences, updatePreferences } = usePreferences();
+  const lyricsOpen = isExpanded && preferences.showLyrics && lyrics !== null;
+  const toggleLyrics = () =>
+    void updatePreferences({ showLyrics: !preferences.showLyrics });
+  useEffect(() => {
+    const guard = lyricsGuard.current;
+    // Under the queue sheet, Back keeps its usual meaning.
+    guard.close =
+      lyricsOpen && !isQueueOpen
+        ? () => void updatePreferences({ showLyrics: false })
+        : null;
+    // An overlay that goes away never reports the finger lifting.
+    if (!lyricsOpen) guard.touching = false;
+    return () => {
+      guard.close = null;
+    };
+  }, [lyricsOpen, isQueueOpen, lyricsGuard, updatePreferences]);
+
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1">
       <View
@@ -894,7 +922,26 @@ export function FullPlayer({
           size={artworkSize}
           colors={colors}
           onSettle={onSettleSlot}
-        />
+        >
+          {({ gesture, slideStyle }) =>
+            lyrics ? (
+              <LyricsOverlay
+                trackKey={trackKey}
+                swipeGesture={gesture}
+                slideStyle={slideStyle}
+                lyrics={lyrics}
+                open={lyricsOpen}
+                onToggle={toggleLyrics}
+                artworkUri={artworkUri}
+                size={artworkSize}
+                onSeek={onSeek}
+                onTouchingChange={touching => {
+                  lyricsGuard.current.touching = touching;
+                }}
+              />
+            ) : null
+          }
+        </CoverStrip>
 
         <View className="mt-8 w-full">
           <View className="flex-row items-center gap-2">

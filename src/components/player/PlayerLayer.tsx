@@ -48,6 +48,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import type { LyricsGuard } from './LyricsOverlay';
 
 /** Keeps the last render of something that cannot be seen. */
 const HeldWhileHidden = memo(
@@ -362,6 +363,7 @@ export function PlayerLayer({
     setIsPlayerExpanded(false);
     setIsRevealing(false);
   }, []);
+  const lyricsGuard = useRef<LyricsGuard>({ touching: false, close: null });
 
   const closePlayer = useCallback(() => {
     setIsRevealing(true);
@@ -435,6 +437,8 @@ export function PlayerLayer({
       PanResponder.create({
         onMoveShouldSetPanResponder: (_event, gesture) => {
           if (!currentUri || isTouchingQueue.current) return false;
+          // A touch on the lyrics scrolls them.
+          if (lyricsGuard.current.touching) return false;
           if (gesture.x0 >= windowWidth - 32) return false;
           if (!isPlayerExpanded) {
             return (
@@ -504,6 +508,11 @@ export function PlayerLayer({
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
+        // Back leaves the lyrics first, then the player.
+        if (lyricsGuard.current.close) {
+          lyricsGuard.current.close();
+          return true;
+        }
         closePlayer();
         return true;
       },
@@ -578,6 +587,7 @@ export function PlayerLayer({
           artistLinks={displayedArtistLinks}
           album={displayedAlbum}
           artworkUri={playingArtworkUri}
+          trackKey={displayedUri}
           queueCovers={queueCovers}
           onSettleSlot={settleCoverSlot}
           queueLabel={queueLabel}
@@ -595,6 +605,7 @@ export function PlayerLayer({
           canSkipPrevious={canSkipPrevious}
           canSkipNext={canSkipNext}
           onSeek={seekTo}
+          lyricsGuard={lyricsGuard}
           onCollapse={closePlayer}
           onAddToPlaylist={
             displayedSong ? () => onAddToPlaylist(displayedSong.id) : undefined

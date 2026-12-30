@@ -1,4 +1,5 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
+import { LyricsSettings } from '@/components/LyricsSettings';
 import { HiddenRecommendations } from '@/components/HiddenRecommendations';
 import RowSeparator from '@/components/RowSeparator';
 import { ICON_SIZES } from '@/hooks/materialPalette';
@@ -256,6 +257,10 @@ export default function SettingsScreen() {
                   />
                 </View>
               </View>
+            </Section>
+
+            <Section title="Lyrics">
+              <LyricsSettings />
             </Section>
 
             <Section title="Artist images">

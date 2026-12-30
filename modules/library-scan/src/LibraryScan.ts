@@ -1,11 +1,19 @@
 import { requireNativeModule } from 'expo-modules-core';
 import { Platform } from 'react-native';
 
+export type ScannedSidecar = {
+  uri: string;
+  size: number;
+  lastModified: number;
+};
+
 export type ScannedAudioFile = {
   uri: string;
   name: string;
   size: number;
   lastModified: number;
+  /** The `.lrc` next to this file with the same base name. */
+  sidecar: ScannedSidecar | null;
 };
 
 export type ScanDirectoryResult = {

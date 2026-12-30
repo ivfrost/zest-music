@@ -22,6 +22,10 @@ export const AppPreferencesSchema = z.object({
   currentPlayingTapBehavior: TapBehaviorSchema.default('none'),
   externalSearchTarget: ExternalSearchTargetSchema.default('youtube'),
   showLastPlayedTime: z.boolean().default(true),
+  // Lyrics over the artwork, kept across songs.
+  showLyrics: z.boolean().default(false),
+  // Opt-in through the consent dialog: asks LRCLIB for synced lyrics.
+  downloadLyrics: z.boolean().default(false),
 });
 
 export type AppPreferences = z.infer<typeof AppPreferencesSchema>;

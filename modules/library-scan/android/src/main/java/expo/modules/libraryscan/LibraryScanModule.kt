@@ -22,6 +22,17 @@ import java.util.Locale
 
 private const val MEDIA_STORE_DEBOUNCE_MS = 1_500L
 
+class ScannedSidecar : Record {
+    @Field
+    var uri = ""
+
+    @Field
+    var size = 0L
+
+    @Field
+    var lastModified = 0L
+}
+
 class ScannedAudioFile : Record {
     @Field
     var uri = ""
@@ -34,6 +45,10 @@ class ScannedAudioFile : Record {
 
     @Field
     var lastModified = 0L
+
+    /** The `.lrc` next to this file with the same base name. */
+    @Field
+    var sidecar: ScannedSidecar? = null
 }
 
 class ScanDirectoryResult : Record {
@@ -210,6 +225,16 @@ class LibraryScanModule : Module() {
             null
         } ?: return false
 
+        val sidecars = children
+            .filter { it.isFile && isSidecarName(it.name) }
+            .associate { child ->
+                baseName(child.name) to ScannedSidecar().apply {
+                    uri = "file://${child.absolutePath}"
+                    size = child.length()
+                    lastModified = child.lastModified()
+                }
+            }
+
         var complete = true
         for (child in children) {
             if (child.isDirectory) {
@@ -222,6 +247,7 @@ class LibraryScanModule : Module() {
                 name = child.name
                 size = child.length()
                 lastModified = child.lastModified()
+                sidecar = sidecars[baseName(child.name)]
             })
         }
         return complete
@@ -244,6 +270,8 @@ class LibraryScanModule : Module() {
         )
 
         val directories = mutableListOf<String>()
+        val sidecars = HashMap<String, ScannedSidecar>()
+        val firstInDirectory = out.size
         try {
             val cursor = context.contentResolver.query(childrenUri, projection, null, null, null)
                 ?: return false
@@ -265,26 +293,43 @@ class LibraryScanModule : Module() {
                     }
 
                     val name = if (nameIndex >= 0) it.getString(nameIndex) else null
-                    if (name == null || !isAudioName(name, extensions)) continue
+                    if (name == null) continue
+                    val byteSize = if (sizeIndex >= 0 && !it.isNull(sizeIndex)) {
+                        it.getLong(sizeIndex)
+                    } else {
+                        0L
+                    }
+                    val modified = if (modifiedIndex >= 0 && !it.isNull(modifiedIndex)) {
+                        it.getLong(modifiedIndex)
+                    } else {
+                        0L
+                    }
+                    if (isSidecarName(name)) {
+                        sidecars[baseName(name)] = ScannedSidecar().apply {
+                            uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                                .toString()
+                            size = byteSize
+                            lastModified = modified
+                        }
+                        continue
+                    }
+                    if (!isAudioName(name, extensions)) continue
 
                     out.add(ScannedAudioFile().apply {
                         uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId).toString()
                         this.name = name
-                        size = if (sizeIndex >= 0 && !it.isNull(sizeIndex)) {
-                            it.getLong(sizeIndex)
-                        } else {
-                            0L
-                        }
-                        lastModified = if (modifiedIndex >= 0 && !it.isNull(modifiedIndex)) {
-                            it.getLong(modifiedIndex)
-                        } else {
-                            0L
-                        }
+                        size = byteSize
+                        lastModified = modified
                     })
                 }
             }
         } catch (error: Exception) {
             return false
+        }
+
+        // A sidecar can be listed after its audio file.
+        for (index in firstInDirectory until out.size) {
+            out[index].sidecar = sidecars[baseName(out[index].name)]
         }
 
         var complete = true
@@ -293,6 +338,11 @@ class LibraryScanModule : Module() {
         }
         return complete
     }
+
+    private fun isSidecarName(name: String): Boolean = name.endsWith(".lrc", ignoreCase = true)
+
+    private fun baseName(name: String): String =
+        name.substringBeforeLast('.').lowercase(Locale.US)
 
     private fun isAudioName(name: String, extensions: Set<String>): Boolean {
         val dot = name.lastIndexOf('.')

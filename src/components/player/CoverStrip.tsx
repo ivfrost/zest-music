@@ -11,10 +11,12 @@ import {
 } from '@/lib/coverStrip';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, memo, useLayoutEffect, useRef, useState } from 'react';
+import type { ViewStyle } from 'react-native';
 import { View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
+  type AnimatedStyle,
   Easing,
   type SharedValue,
   cancelAnimation,
@@ -99,6 +101,7 @@ export function CoverStrip({
   size,
   colors,
   onSettle,
+  children,
 }: {
   queue: CoverQueue;
   /** Artwork of the playing track, which may no longer be in the library. */
@@ -107,6 +110,11 @@ export function CoverStrip({
   colors: MaterialColors;
   /** `slot` is -1 to restart, or past the end when the queue repeats. */
   onSettle: (slot: number) => void;
+  /** Drawn over the artwork, moving with the cover of the playing track. */
+  children?: (overlay: {
+    gesture: ReturnType<typeof usePanGesture>;
+    slideStyle: AnimatedStyle<ViewStyle>;
+  }) => ReactNode;
 }) {
   const { uris, index, wraps, coverAt } = queue;
   const count = uris.length;
@@ -116,6 +124,8 @@ export function CoverStrip({
   /** Where the latest swipe is heading. */
   const target = useSharedValue(index);
   const settled = useSharedValue(index);
+  /** Slot of the track the player is showing; the overlay belongs to it. */
+  const shown = useSharedValue(index);
   const requested = useSharedValue(false);
   /** A request to mount covers around the target is already on its way. */
   const mounting = useSharedValue(false);
@@ -137,13 +147,18 @@ export function CoverStrip({
   const jumpTo = (slot: number) => {
     cancelAnimation(position);
     position.set(slot);
+    shown.set(slot);
     followPlayer(cells, slot);
     setCenter(slot);
   };
 
   // A button, the notification or the end of a track moved the queue.
   useLayoutEffect(() => {
-    if (index === expectedIndex.current) return;
+    if (index === expectedIndex.current) {
+      // The swiped-to track is now the one showing.
+      shown.set(settled.get());
+      return;
+    }
     expectedIndex.current = index;
     jumpTo(index);
   }, [index]);
@@ -185,52 +200,60 @@ export function CoverStrip({
     );
   };
 
-  const gesture = usePanGesture({
-    activeOffsetX: [-8, 8],
-    failOffsetY: [-30, 30],
-    onBegin: event => {
-      touching.set(true);
-      touchStartX.set(event.absoluteX);
-    },
-    onActivate: () => {
-      cancelAnimation(position);
-      sliding.set(false);
-      dragStart.set(position.get());
-    },
-    onUpdate: event => {
-      const next = dragStart.get() - event.translationX / Math.max(size, 1);
-      const from = target.get();
-      position.set(
-        Math.max(
-          clampSlot(from - 1, count, wraps),
-          Math.min(clampSlot(from + 1, count, wraps), next),
-        ),
-      );
-    },
-    onDeactivate: event => {
-      if (!event.canceled) {
-        // Measured from touch-down: a quick swipe can arrive in one batch,
-        // and `translationX` starts at activation.
-        const step = swipeStep(
-          event.absoluteX - touchStartX.get(),
-          event.velocityX,
-          size,
+  /** Starts after `activeX` across, unless it first moves `failY` down. */
+  const usePanToSkip = (activeX: number, failY: number) =>
+    usePanGesture({
+      activeOffsetX: [-activeX, activeX],
+      failOffsetY: [-failY, failY],
+      onBegin: event => {
+        touching.set(true);
+        touchStartX.set(event.absoluteX);
+      },
+      onActivate: () => {
+        cancelAnimation(position);
+        sliding.set(false);
+        dragStart.set(position.get());
+      },
+      onUpdate: event => {
+        const next = dragStart.get() - event.translationX / Math.max(size, 1);
+        const from = target.get();
+        position.set(
+          Math.max(
+            clampSlot(from - 1, count, wraps),
+            Math.min(clampSlot(from + 1, count, wraps), next),
+          ),
         );
-        if (step !== 0) {
-          target.set(clampSlot(target.get() + step, count, wraps));
-          if (!mounting.get()) {
-            mounting.set(true);
-            scheduleOnRN(mountAroundTarget);
+      },
+      onDeactivate: event => {
+        if (!event.canceled) {
+          // Measured from touch-down: a quick swipe can arrive in one batch,
+          // and `translationX` starts at activation.
+          const step = swipeStep(
+            event.absoluteX - touchStartX.get(),
+            event.velocityX,
+            size,
+          );
+          if (step !== 0) {
+            target.set(clampSlot(target.get() + step, count, wraps));
+            if (!mounting.get()) {
+              mounting.set(true);
+              scheduleOnRN(mountAroundTarget);
+            }
           }
         }
-      }
-      slideTo(target.get());
-    },
-    onFinalize: () => {
-      touching.set(false);
-      loadWhenResting();
-    },
-  });
+        slideTo(target.get());
+      },
+      onFinalize: () => {
+        touching.set(false);
+        loadWhenResting();
+      },
+    });
+  const gesture = usePanToSkip(8, 30);
+  // Lyrics scroll up and down, so only a clearly sideways drag changes song.
+  const overlayGesture = usePanToSkip(24, 12);
+  const slideStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: (shown.value - position.value) * size }],
+  }));
 
   // With no queue there is still the playing track to show.
   const slots: number[] = count === 0 ? [index] : [];
@@ -241,25 +264,30 @@ export function CoverStrip({
   }
 
   return (
-    <GestureDetector gesture={gesture}>
-      <View
-        className="overflow-hidden rounded-md3-lg bg-surface-container-high"
-        style={{ width: size, height: size }}
-      >
-        {slots.map(slot => {
-          const at = queueIndexForSlot(slot, count, wraps) ?? index;
-          return (
-            <CoverLayer
-              key={slot}
-              uri={at === index ? artworkUri : coverAt(at)}
-              size={size}
-              colors={colors}
-              slot={slot}
-              position={position}
-            />
-          );
-        })}
-      </View>
-    </GestureDetector>
+    // The overlay is a sibling of the gesture, so touching it never swipes
+    // the cover underneath.
+    <View style={{ width: size, height: size }}>
+      <GestureDetector gesture={gesture}>
+        <View
+          className="overflow-hidden rounded-md3-lg bg-surface-container-high"
+          style={{ width: size, height: size }}
+        >
+          {slots.map(slot => {
+            const at = queueIndexForSlot(slot, count, wraps) ?? index;
+            return (
+              <CoverLayer
+                key={slot}
+                uri={at === index ? artworkUri : coverAt(at)}
+                size={size}
+                colors={colors}
+                slot={slot}
+                position={position}
+              />
+            );
+          })}
+        </View>
+      </GestureDetector>
+      {children?.({ gesture: overlayGesture, slideStyle })}
+    </View>
   );
 }
