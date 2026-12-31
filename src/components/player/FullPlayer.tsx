@@ -1043,10 +1043,25 @@ export function FullPlayer({
               ) : null}
             </View>
           </View>
-          <Animated.View style={[{ marginTop: 4 }, shownNames.style]}>
+          {/* Padding with a matching negative margin: room for the links'
+              slop without moving anything. The boxes pass other touches on. */}
+          <Animated.View
+            pointerEvents="box-none"
+            style={[
+              {
+                marginTop: -4,
+                paddingTop: 8,
+                marginBottom: -24,
+                paddingBottom: 24,
+              },
+              shownNames.style,
+            ]}
+          >
             <View
               ref={artistRowRef}
+              pointerEvents="box-none"
               className="flex-row flex-wrap items-center"
+              style={{ marginTop: -8, paddingTop: 8 }}
               onLayout={() => {
                 // onLayout is parent-relative. The cap uses window space.
                 artistRowRef.current?.measureInWindow((_x, y, _w, height) => {
@@ -1065,6 +1080,7 @@ export function FullPlayer({
                     <Pressable
                       accessibilityRole="link"
                       accessibilityLabel={`Open artist ${linkedArtist.name}`}
+                      hitSlop={{ top: 8 }}
                       onPress={() => onOpenArtist(linkedArtist.id)}
                     >
                       <Text
@@ -1087,13 +1103,18 @@ export function FullPlayer({
               )}
             </View>
 
-            <View className="h-6 w-full justify-center overflow-hidden">
+            <View
+              pointerEvents="box-none"
+              className="w-full"
+              style={{ height: 48, marginBottom: -24 }}
+            >
               {album ? (
                 album.id ? (
                   <Pressable
                     className="w-full"
                     accessibilityRole="link"
                     accessibilityLabel={`Open album ${album.title}`}
+                    hitSlop={{ bottom: 24 }}
                     onPress={() => onOpenAlbum(album.id as string)}
                   >
                     <Text

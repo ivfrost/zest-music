@@ -92,18 +92,17 @@ function RadioGroup<T extends string>({
       {options.map(option => {
         const selected = value === option.value;
         return (
-          <View
-            key={option.value}
-            className="flex-1 overflow-hidden rounded-md3-sm"
-          >
+          <View key={option.value} className="flex-1">
             <Pressable
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
               onPress={() => onChange(option.value)}
               android_ripple={{
                 color: rippleColor,
+                foreground: true,
               }}
-              className={`h-11 items-center justify-center rounded-md3-sm ${
+              hitSlop={{ top: 2, bottom: 2 }}
+              className={`h-11 items-center justify-center overflow-hidden rounded-md3-sm ${
                 selected ? 'bg-primary-container' : ''
               }`}
             >

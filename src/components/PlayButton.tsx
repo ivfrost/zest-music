@@ -93,57 +93,55 @@ export function PlayButton({
   }));
 
   return (
-    <View style={{ borderRadius: radius, overflow: 'hidden' }}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ disabled: disabled || undefined }}
-        disabled={disabled}
-        onPress={onPress}
-        hitSlop={hitSlop > 0 ? hitSlop : undefined}
-        android_ripple={{
-          color: withAlpha(contentColor, 0.24),
-        }}
-        pressedScale={PRESS_SCALE_BUTTON}
-        style={{
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor,
-          borderRadius: radius,
-          ...(isCircle
-            ? { width: size, height: size }
-            : {
-                height: 48,
-                paddingHorizontal: 20,
-                flexDirection: 'row',
-                gap: 8,
-              }),
-        }}
-      >
-        {isCircle ? (
-          <Animated.View style={iconAnimatedStyle}>
-            <SymbolView
-              name={isPlaying ? PAUSE_ICON : PLAY_ICON}
-              size={resolvedIconSize}
-              tintColor={contentColor}
-            />
-          </Animated.View>
-        ) : (
-          <>
-            <SymbolView
-              name={PLAY_ICON}
-              size={resolvedIconSize}
-              tintColor={contentColor}
-            />
-            <Text
-              className="text-label-large font-semibold"
-              style={{ color: contentColor }}
-            >
-              {label}
-            </Text>
-          </>
-        )}
-      </PressableScale>
-    </View>
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: disabled || undefined }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={hitSlop > 0 ? hitSlop : undefined}
+      android_ripple={{
+        color: withAlpha(contentColor, 0.24),
+      }}
+      pressedScale={PRESS_SCALE_BUTTON}
+      style={{
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor,
+        borderRadius: radius,
+        ...(isCircle
+          ? { width: size, height: size }
+          : {
+              height: 48,
+              paddingHorizontal: 20,
+              flexDirection: 'row',
+              gap: 8,
+            }),
+      }}
+    >
+      {isCircle ? (
+        <Animated.View style={iconAnimatedStyle}>
+          <SymbolView
+            name={isPlaying ? PAUSE_ICON : PLAY_ICON}
+            size={resolvedIconSize}
+            tintColor={contentColor}
+          />
+        </Animated.View>
+      ) : (
+        <>
+          <SymbolView
+            name={PLAY_ICON}
+            size={resolvedIconSize}
+            tintColor={contentColor}
+          />
+          <Text
+            className="text-label-large font-semibold"
+            style={{ color: contentColor }}
+          >
+            {label}
+          </Text>
+        </>
+      )}
+    </PressableScale>
   );
 }

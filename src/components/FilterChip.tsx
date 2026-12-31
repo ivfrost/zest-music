@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
 import { useRef } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -72,9 +72,21 @@ export function FilterChip({
   return (
     <GestureDetector gesture={swipe}>
       <Animated.View
-        style={[{ backgroundColor }, animatedStyle]}
-        className="max-w-[58%] shrink flex-row items-center gap-1 overflow-hidden rounded-md3-full py-2 pl-4 pr-1"
+        style={[{ height: 48, marginVertical: -4 }, animatedStyle]}
+        className="max-w-[58%] shrink flex-row items-center gap-1 pl-4 pr-1"
       >
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 4,
+            bottom: 4,
+            left: 0,
+            right: 0,
+            borderRadius: 20,
+            backgroundColor,
+          }}
+        />
         <Text
           numberOfLines={1}
           className="shrink text-label-large font-semibold"
@@ -87,7 +99,7 @@ export function FilterChip({
           accessibilityLabel={dismissLabel}
           onPress={() => onDismissRef.current()}
           android_ripple={{ color: rippleColor, foreground: true }}
-          hitSlop={8}
+          hitSlop={{ top: 12, bottom: 12, left: 20, right: 4 }}
           className="overflow-hidden rounded-md3-full p-1"
         >
           <SymbolView

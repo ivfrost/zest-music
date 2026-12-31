@@ -413,38 +413,42 @@ export function SearchOverlay({
     otherScopes.length > 0 ? (
       <View
         className="flex-row flex-wrap justify-center"
-        style={{ rowGap: 8, columnGap: 8 }}
+        style={{
+          rowGap: 8,
+          columnGap: 8,
+          paddingVertical: 4,
+          marginVertical: -4,
+        }}
       >
         {otherScopes.map(candidate => {
           const count = scopeCounts[candidate];
           const meta = SCOPE_META[candidate];
           return (
-            <View key={candidate} className="overflow-hidden rounded-md3-full">
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel={`Switch to ${meta.label}, ${count} ${
-                  count === 1 ? 'result' : 'results'
-                }`}
-                onPress={() => setScope(candidate)}
-                android_ripple={{ color: rippleColor }}
-                hitSlop={{ top: 4, bottom: 4 }}
-                className="flex-row items-center justify-center rounded-md3-full bg-surface-container-high"
-                style={{
-                  minHeight: 40,
-                  paddingHorizontal: 16,
-                  columnGap: 8,
-                }}
-              >
-                <SymbolView
-                  name={meta.icon}
-                  size={18}
-                  tintColor={colors.onSurfaceVariant}
-                />
-                <Text className="text-label-large font-medium text-on-surface">
-                  {meta.label} · {count}
-                </Text>
-              </PressableScale>
-            </View>
+            <PressableScale
+              key={candidate}
+              accessibilityRole="button"
+              accessibilityLabel={`Switch to ${meta.label}, ${count} ${
+                count === 1 ? 'result' : 'results'
+              }`}
+              onPress={() => setScope(candidate)}
+              android_ripple={{ color: rippleColor }}
+              hitSlop={{ top: 4, bottom: 4 }}
+              className="flex-row items-center justify-center rounded-md3-full bg-surface-container-high"
+              style={{
+                minHeight: 40,
+                paddingHorizontal: 16,
+                columnGap: 8,
+              }}
+            >
+              <SymbolView
+                name={meta.icon}
+                size={18}
+                tintColor={colors.onSurfaceVariant}
+              />
+              <Text className="text-label-large font-medium text-on-surface">
+                {meta.label} · {count}
+              </Text>
+            </PressableScale>
           );
         })}
       </View>
@@ -452,7 +456,7 @@ export function SearchOverlay({
 
   const trimmedQuery = query.trim();
   const youtubeAction = normalized ? (
-    <View className="overflow-hidden rounded-md3-full">
+    <View style={{ paddingVertical: 4, marginVertical: -4 }}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`Search YouTube for ${trimmedQuery}`}
