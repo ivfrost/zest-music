@@ -55,6 +55,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+/** One list for every render: the photo loader restarts when it changes. */
+const NO_ARTISTS: Artist[] = [];
 const TWO_LINE_ITEM_LAYOUT = fixedItemLayout(
   DENSE_ROW_HEIGHT + LIBRARY_SEPARATOR_HEIGHT,
 );
@@ -288,7 +290,7 @@ export function SearchOverlay({
   ).current;
   // Only rows on screen ask MusicBrainz for a photo.
   const artistImages = useArtistImages(
-    scope === 'artists' ? artistResults : [],
+    scope === 'artists' ? artistResults : NO_ARTISTS,
     artistImageSource(preferences),
     visibleArtistIds,
   );
