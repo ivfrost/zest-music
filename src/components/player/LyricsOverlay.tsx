@@ -76,7 +76,7 @@ type LyricsOverlayProps = {
   onSeek: (seconds: number) => void;
   /** The sideways swipe that changes song. */
   swipeGesture: ReturnType<typeof usePanGesture>;
-  /** True while a finger is on the lyrics, so the player does not drag. */
+  /** True while a finger is on the lyric lines, so the player does not drag. */
   onTouchingChange: (touching: boolean) => void;
 };
 
@@ -103,12 +103,7 @@ export function LyricsOverlay({
           pointerEvents="box-none"
         >
           <GestureDetector gesture={swipeGesture}>
-            <View
-              style={{ width: size, height: size, backgroundColor: SCRIM }}
-              onTouchStart={() => onTouchingChange(true)}
-              onTouchEnd={() => onTouchingChange(false)}
-              onTouchCancel={() => onTouchingChange(false)}
-            >
+            <View style={{ width: size, height: size, backgroundColor: SCRIM }}>
               {/* A new song starts from its top and follows again. */}
               {lyrics ? (
                 <Animated.View
@@ -117,7 +112,12 @@ export function LyricsOverlay({
                   exiting={LINES_OUT}
                   style={FILL}
                 >
-                  <LyricLines lyrics={lyrics} size={size} onSeek={onSeek} />
+                  <LyricLines
+                    lyrics={lyrics}
+                    size={size}
+                    onSeek={onSeek}
+                    onTouchingChange={onTouchingChange}
+                  />
                 </Animated.View>
               ) : null}
             </View>
@@ -176,10 +176,12 @@ function LyricLines({
   lyrics,
   size,
   onSeek,
+  onTouchingChange,
 }: {
   lyrics: ParsedLyrics;
   size: number;
   onSeek: (seconds: number) => void;
+  onTouchingChange: (touching: boolean) => void;
 }) {
   const { positionSeconds } = useAudioProgress();
   const current = lyrics.synced
@@ -206,12 +208,15 @@ function LyricLines({
     });
   }, [current, isFollowing, reducedMotion]);
   useEffect(follow, [follow]);
+  // Lines that go away under a finger never report it lifting.
+  useEffect(() => () => onTouchingChange(false), []);
 
   return (
     <>
       <ScrollView
         ref={scrollRef}
         // The frame stops above the button, so no line can pass under it.
+        // The strip below it drags the player, like the bare artwork.
         style={{ marginBottom: BUTTON_SIZE + BUTTON_INSET * 2 }}
         contentContainerStyle={{
           paddingHorizontal: 16,
@@ -222,6 +227,9 @@ function LyricLines({
         showsVerticalScrollIndicator={false}
         fadingEdgeLength={48}
         nestedScrollEnabled
+        onTouchStart={() => onTouchingChange(true)}
+        onTouchEnd={() => onTouchingChange(false)}
+        onTouchCancel={() => onTouchingChange(false)}
         onLayout={event => {
           viewportHeight.current = event.nativeEvent.layout.height;
           follow();
