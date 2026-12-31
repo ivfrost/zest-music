@@ -36,6 +36,7 @@ import {
 import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
 import { foldForSearch, scoreSearchMatch } from '@/lib/search';
+import { useEnglishTitles } from '@/lib/titles/service';
 import type { Artist } from '@/types/artists';
 import type { ReleaseSummary } from '@/types/releases';
 import type { Song } from '@/types/songs';
@@ -166,6 +167,7 @@ export function SearchOverlay({
   const [scope, setScope] = useState<SearchScope>(initialScope);
   const searchInputRef = useRef<TextInputInstance>(null);
   const played = usePlayStats();
+  const englishTitles = useEnglishTitles();
 
   const normalized = foldForSearch(query.trim());
 
@@ -210,13 +212,14 @@ export function SearchOverlay({
           foldForSearch(song.title),
         );
         const artistScore = scoreSearchMatch(normalized, foldForSearch(artist));
-        const score =
-          titleScore === null
-            ? artistScore
-            : artistScore === null
-              ? titleScore
-              : Math.min(titleScore, artistScore);
-        return score === null ? [] : [{ song, score }];
+        const english = englishTitles.get(song.identityKey || song.uri);
+        const englishScore = english
+          ? scoreSearchMatch(normalized, foldForSearch(english))
+          : null;
+        const scores = [titleScore, artistScore, englishScore].filter(
+          value => value !== null,
+        );
+        return scores.length ? [{ song, score: Math.min(...scores) }] : [];
       })
       .sort(
         (a, b) =>
@@ -225,7 +228,7 @@ export function SearchOverlay({
             (songPlayCounts.get(a.song.uri) ?? 0),
       )
       .map(entry => entry.song);
-  }, [songs, artistNameById, normalized, songPlayCounts]);
+  }, [songs, artistNameById, normalized, songPlayCounts, englishTitles]);
 
   const lyricMatches = useLyricSearch(query, songResults);
 

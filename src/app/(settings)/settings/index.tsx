@@ -1,6 +1,8 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
-import { LyricsSettings } from '@/components/LyricsSettings';
+import { FilterDropdown } from '@/components/FilterDropdown';
 import { HiddenRecommendations } from '@/components/HiddenRecommendations';
+import { LanguagePackList } from '@/components/LanguagePackList';
+import { LyricsSettings } from '@/components/LyricsSettings';
 import RowSeparator from '@/components/RowSeparator';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useListenBrainzStatus } from '@/hooks/useListenBrainz';
@@ -14,7 +16,9 @@ import {
 import {
   ARTIST_IMAGE_CONSENT_PARAGRAPHS,
   DEEZER_CONSENT_PARAGRAPHS,
+  ENGLISH_TITLE_CONSENT_PARAGRAPHS,
 } from '@/lib/privacyNotices';
+import { TRANSLATION_LANGUAGES } from '@/lib/translation/languages';
 import type { MusicLocation } from '@/types/musicLocation';
 import type { TapBehavior } from '@/types/preferences';
 import { pickDirectory } from '@react-native-documents/picker';
@@ -142,9 +146,13 @@ export default function SettingsScreen() {
   const listenBrainz = useListenBrainzStatus();
   const [isAdding, setIsAdding] = useState(false);
   const [consentDialog, setConsentDialog] = useState<
-    'artist-images' | 'deezer' | null
+    'artist-images' | 'deezer' | 'lookup' | null
   >(null);
   const imagesDisabled = preferences.artistImages === 'off';
+  const targetLanguage =
+    TRANSLATION_LANGUAGES.find(
+      item => item.value === preferences.translationTarget,
+    )?.label ?? '';
 
   const addMusicFolder = async () => {
     setIsAdding(true);
@@ -262,6 +270,69 @@ export default function SettingsScreen() {
             <Section title="Lyrics">
               <LyricsSettings />
             </Section>
+
+            {Platform.OS === 'android' ? (
+              <Section title="Translation">
+                <View className="rounded-md3-xl bg-surface-container p-4">
+                  <Text className="text-body-large text-on-surface leading-tight">
+                    Translate into
+                  </Text>
+                  <Text className="mt-1 text-body-medium text-on-surface-variant">
+                    Titles and lyrics, translated on this phone.
+                  </Text>
+                  <View className="mt-3 items-start">
+                    <FilterDropdown
+                      label={targetLanguage}
+                      options={TRANSLATION_LANGUAGES.map(item => item.label)}
+                      selectedIndex={TRANSLATION_LANGUAGES.findIndex(
+                        item => item.value === preferences.translationTarget,
+                      )}
+                      onSelect={index => {
+                        const item = TRANSLATION_LANGUAGES[index];
+                        if (item) {
+                          void updatePreferences({
+                            translationTarget: item.value,
+                          });
+                        }
+                      }}
+                      accessibilityLabel={`Translate into, ${targetLanguage}`}
+                    />
+                  </View>
+                </View>
+                <View className="mt-3 min-h-[72px] flex-row items-center gap-4 rounded-md3-xl bg-surface-container px-4 py-2">
+                  <View className="flex-1">
+                    <Text className="text-body-large text-on-surface">
+                      Look up names on MusicBrainz
+                    </Text>
+                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                      Published titles and names, and the language of lyrics.
+                    </Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel="Look up names on MusicBrainz"
+                    value={preferences.musicBrainzLookup}
+                    onValueChange={value => {
+                      if (value) {
+                        setConsentDialog('lookup');
+                        return;
+                      }
+                      void updatePreferences({ musicBrainzLookup: false });
+                    }}
+                    trackColor={{
+                      false: colors.outlineVariant,
+                      true: colors.primary,
+                    }}
+                    thumbColor={
+                      preferences.musicBrainzLookup
+                        ? colors.onPrimary
+                        : colors.outline
+                    }
+                    ios_backgroundColor={colors.outlineVariant}
+                  />
+                </View>
+                <LanguagePackList />
+              </Section>
+            ) : null}
 
             <Section title="Artist images">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">
@@ -623,6 +694,21 @@ export default function SettingsScreen() {
             artistImages: 'wikimedia',
             artistImagesPrivacyMigrated: true,
           });
+        }}
+      />
+      <ConsentDialog
+        visible={consentDialog === 'lookup'}
+        title="Look up English titles?"
+        paragraphs={ENGLISH_TITLE_CONSENT_PARAGRAPHS}
+        confirmLabel="Turn on"
+        onClose={() => setConsentDialog(null)}
+        onDetails={() => {
+          setConsentDialog(null);
+          router.push('/(settings)/privacy');
+        }}
+        onConfirm={() => {
+          setConsentDialog(null);
+          void updatePreferences({ musicBrainzLookup: true });
         }}
       />
       <ConsentDialog

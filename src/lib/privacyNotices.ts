@@ -14,6 +14,10 @@ export const LRCLIB_CONSENT_PARAGRAPHS = [
   'Zest Music will send the title, artist, album and length of songs without synced lyrics to LRCLIB to download them. Your music files and the lyrics in them are not sent.',
 ] as const;
 
+export const ENGLISH_TITLE_CONSENT_PARAGRAPHS = [
+  'While translation is on, Zest Music will send artist and album names, or artist, album and recording IDs, to MusicBrainz to find translated names and the lyrics’ language.',
+] as const;
+
 export type PrivacyServiceNotice = {
   id: string;
   title: string;
@@ -73,5 +77,20 @@ export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
     trigger: 'When you tap Find it.',
     service: 'MusicBrainz and Bandcamp (in your browser)',
     sent: 'Album and artist names.',
+  },
+  {
+    id: 'english-titles',
+    title: 'English titles',
+    trigger:
+      'After you agree once. Used while translation is on, for songs you view.',
+    service: 'MusicBrainz',
+    sent: 'Artist and album names, or artist, album and recording IDs.',
+  },
+  {
+    id: 'translation-models',
+    title: 'Translation languages',
+    trigger: 'When you tap Download.',
+    service: 'Google Cloud Storage, where Mozilla keeps its models',
+    sent: 'Which language pair you asked for. No titles or lyrics: they are translated on this phone.',
   },
 ];

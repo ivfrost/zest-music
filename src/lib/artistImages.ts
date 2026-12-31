@@ -1,5 +1,6 @@
 import { artistImageSource, heroImageWidths } from '@/lib/artistImagePolicy';
 import { USER_AGENT } from '@/lib/http';
+import { musicBrainzQueue } from '@/lib/musicbrainzQueue';
 import { getPreferences, subscribeToPreferences } from '@/lib/preferences';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import type { Artist } from '@/types/artists';
@@ -265,6 +266,11 @@ async function getJson(
 ): Promise<unknown> {
   const activeSignal = signal ?? networkSignal();
   throwIfCancelled(activeSignal);
+
+  if (url.startsWith(MUSICBRAINZ_API)) {
+    await musicBrainzQueue();
+    throwIfCancelled(activeSignal);
+  }
 
   let response: Response;
   try {

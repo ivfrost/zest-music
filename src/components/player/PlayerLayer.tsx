@@ -583,6 +583,7 @@ export function PlayerLayer({
         <FullPlayer
           isExpanded={isPlayerExpanded}
           title={displayedTitle}
+          song={displayedRemoved ? undefined : (displayedSong ?? undefined)}
           artist={displayedArtist}
           artistLinks={displayedArtistLinks}
           album={displayedAlbum}

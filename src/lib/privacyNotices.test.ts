@@ -17,6 +17,8 @@ describe('privacy notices', () => {
       'listenbrainz',
       'lrclib',
       'find-it',
+      'english-titles',
+      'translation-models',
     ]);
     for (const notice of PRIVACY_SERVICE_NOTICES) {
       expect(notice.trigger.length).toBeGreaterThan(0);

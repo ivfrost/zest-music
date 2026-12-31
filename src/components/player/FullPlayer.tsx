@@ -39,9 +39,11 @@ import { IconButton } from '@/components/IconButton';
 import { MarqueeText } from '@/components/MarqueeText';
 import { PlayButton } from '@/components/PlayButton';
 import { ICON_SIZES } from '@/hooks/materialPalette';
+import { useFadeSwap } from '@/hooks/useFadeSwap';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { usePlaybackPosition } from '@/hooks/usePlaybackState';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useSongTranslation } from '@/hooks/useSongTranslation';
 import { useTrackLyrics } from '@/hooks/useTrackLyrics';
 import { openExternalSearch } from '@/lib/externalSearch';
 import {
@@ -53,12 +55,14 @@ import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
 import { radius, spacing } from '@/theme';
 import { pressSpring } from '@/theme/motion';
 import type { RepeatMode } from '@/types/playback';
+import type { Song } from '@/types/songs';
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { type CoverQueue, CoverStrip } from './CoverStrip';
+import { LanguageButton } from './LanguageButton';
 import { type LyricsGuard, LyricsOverlay } from './LyricsOverlay';
 
 type MaterialColors = ReturnType<typeof useMaterialTheme>['colors'];
@@ -121,6 +125,8 @@ type PlayerArtist = { id: string; name: string };
 type FullPlayerProps = {
   isExpanded: boolean;
   title: string;
+  /** The library song on screen, if it is one. */
+  song?: Song;
   artist: string;
   artistLinks: readonly PlayerArtist[];
   /** `id` is null when the playing file is no longer in the library. */
@@ -639,6 +645,7 @@ function SeekBarWithProgress({
 export function FullPlayer({
   isExpanded,
   title,
+  song,
   artist,
   artistLinks,
   album,
@@ -834,6 +841,29 @@ export function FullPlayer({
   );
 
   const lyrics = useTrackLyrics(trackKey);
+  const translation = useSongTranslation(
+    song?.uri === trackKey ? song : undefined,
+    lyrics,
+    isExpanded,
+  );
+  // Translated text fades in place of the original, and back.
+  const shownTitle = useFadeSwap(
+    translation.title ?? title,
+    translation.title ?? '',
+    trackKey ?? '',
+  );
+  const shownNames = useFadeSwap(
+    { artists: translation.artistNames, album: translation.albumTitle },
+    JSON.stringify([translation.artistNames, translation.albumTitle]),
+    trackKey ?? '',
+  );
+  const albumLabel = album ? (shownNames.value.album ?? album.title) : '';
+  const shownLyrics = useFadeSwap(
+    translation.holding ? undefined : (translation.lyrics ?? lyrics),
+    translation.lyrics ? 'translated' : 'original',
+    // Lines released after a wait arrive with the song's own fade.
+    `${trackKey}${translation.holding ? ':held' : ''}`,
+  );
   const { preferences, updatePreferences } = usePreferences();
   const lyricsOpen = isExpanded && preferences.showLyrics && lyrics !== null;
   const toggleLyrics = () =>
@@ -924,30 +954,42 @@ export function FullPlayer({
           onSettle={onSettleSlot}
           blurred={lyricsOpen}
         >
-          {({ gesture }) =>
-            lyrics !== null ? (
-              <LyricsOverlay
-                trackKey={trackKey}
-                swipeGesture={gesture}
-                lyrics={lyrics}
-                open={lyricsOpen}
-                onToggle={toggleLyrics}
-                size={artworkSize}
-                onSeek={onSeek}
-                onTouchingChange={touching => {
-                  lyricsGuard.current.touching = touching;
-                }}
-              />
-            ) : null
-          }
+          {({ gesture }) => (
+            <>
+              {lyrics !== null ? (
+                <LyricsOverlay
+                  trackKey={trackKey}
+                  swipeGesture={gesture}
+                  lyrics={shownLyrics.value ?? undefined}
+                  linesStyle={shownLyrics.style}
+                  open={lyricsOpen}
+                  onToggle={toggleLyrics}
+                  size={artworkSize}
+                  onSeek={onSeek}
+                  onTouchingChange={touching => {
+                    lyricsGuard.current.touching = touching;
+                  }}
+                />
+              ) : null}
+              {translation.visible ? (
+                <LanguageButton
+                  key={trackKey}
+                  translation={translation}
+                  onLeave={onCollapse}
+                />
+              ) : null}
+            </>
+          )}
         </CoverStrip>
 
         <View className="mt-8 w-full">
           <View className="flex-row items-center gap-2">
             <View className="min-w-0 flex-1">
-              <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
-                {title}
-              </MarqueeText>
+              <Animated.View style={shownTitle.style}>
+                <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
+                  {shownTitle.value}
+                </MarqueeText>
+              </Animated.View>
             </View>
             <View className="flex-row">
               {onPlaySimilar ? (
@@ -996,7 +1038,7 @@ export function FullPlayer({
               ) : null}
             </View>
           </View>
-          <View className="mt-1">
+          <Animated.View style={[{ marginTop: 4 }, shownNames.style]}>
             <View
               ref={artistRowRef}
               className="flex-row flex-wrap items-center"
@@ -1024,7 +1066,8 @@ export function FullPlayer({
                         className="text-title-medium font-medium text-on-surface-variant"
                         numberOfLines={1}
                       >
-                        {linkedArtist.name}
+                        {shownNames.value.artists[linkedArtist.id] ??
+                          linkedArtist.name}
                       </Text>
                     </Pressable>
                   </Fragment>
@@ -1053,7 +1096,7 @@ export function FullPlayer({
                       numberOfLines={1}
                       ellipsizeMode="tail"
                     >
-                      {album.title}
+                      {albumLabel}
                     </Text>
                   </Pressable>
                 ) : (
@@ -1062,12 +1105,12 @@ export function FullPlayer({
                     numberOfLines={1}
                     ellipsizeMode="tail"
                   >
-                    {album.title}
+                    {albumLabel}
                   </Text>
                 )
               ) : null}
             </View>
-          </View>
+          </Animated.View>
         </View>
 
         <View className="mt-8 w-full flex-row items-center">

@@ -26,6 +26,15 @@ export const AppPreferencesSchema = z.object({
   showLyrics: z.boolean().default(false),
   // Opt-in through the consent dialog: asks LRCLIB for synced lyrics.
   downloadLyrics: z.boolean().default(false),
+  // Opt-in through the consent dialog: asks MusicBrainz for English
+  // titles and lyrics languages.
+  musicBrainzLookup: z.boolean().default(false),
+  // The player shows the title and lyrics in this language while on.
+  translateOn: z.boolean().default(false),
+  translationTarget: z.string().default('en'),
+  // Source languages the user corrected, by a hash of the song's key. Kept
+  // with the settings, so no cache clearing loses them.
+  sourceCorrections: z.record(z.string(), z.string()).default({}),
 });
 
 export type AppPreferences = z.infer<typeof AppPreferencesSchema>;
