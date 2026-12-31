@@ -52,7 +52,7 @@ import {
   fixedItemLayout,
 } from '@/lib/listVirtualization';
 import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
-import { radius, spacing } from '@/theme';
+import { radius, spacing, type } from '@/theme';
 import { pressSpring } from '@/theme/motion';
 import type { RepeatMode } from '@/types/playback';
 import type { Song } from '@/types/songs';
@@ -69,6 +69,7 @@ type MaterialColors = ReturnType<typeof useMaterialTheme>['colors'];
 
 const QUEUE_HANDLE_HEIGHT = 68;
 const PLAYER_HEADER_HEIGHT = 48 + spacing.sm * 2;
+const TITLE_LINE_HEIGHT = type.titleLarge[1];
 // Fallback row height: 40dp artwork + py-2. A real row replaces it.
 const QUEUE_ROW_HEIGHT = 54;
 const QUEUE_PEEK_ROWS = 4;
@@ -987,7 +988,7 @@ export function FullPlayer({
         <View className="mt-5 w-full">
           <View className="flex-row items-start gap-2">
             <View className="min-w-0 flex-1">
-              <View style={{ height: 28 }}>
+              <View style={{ height: TITLE_LINE_HEIGHT }}>
                 <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
                   {title}
                 </MarqueeText>
@@ -1002,8 +1003,12 @@ export function FullPlayer({
                 ) : null}
               </View>
             </View>
-            {/* Centered on the title, not on both lines. */}
-            <View className="flex-row" style={{ marginTop: -6 }}>
+            {/* As tall as the title line, so the taller buttons center on it
+                and overflow evenly without moving anything. */}
+            <View
+              className="flex-row items-center"
+              style={{ height: TITLE_LINE_HEIGHT }}
+            >
               {onPlaySimilar ? (
                 <IconButton
                   icon={{
