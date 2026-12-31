@@ -72,18 +72,18 @@ export function FilterChip({
   return (
     <GestureDetector gesture={swipe}>
       <Animated.View
-        style={[{ height: 48, marginVertical: -4 }, animatedStyle]}
-        className="max-w-[58%] shrink flex-row items-center gap-1 pl-4 pr-1"
+        style={[{ height: 48 }, animatedStyle]}
+        className="max-w-[58%] shrink flex-row items-center gap-1 pl-3 pr-2"
       >
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            top: 4,
-            bottom: 4,
+            top: 8,
+            bottom: 8,
             left: 0,
             right: 0,
-            borderRadius: 20,
+            borderRadius: 8,
             backgroundColor,
           }}
         />
@@ -99,12 +99,12 @@ export function FilterChip({
           accessibilityLabel={dismissLabel}
           onPress={() => onDismissRef.current()}
           android_ripple={{ color: rippleColor, foreground: true }}
-          hitSlop={{ top: 12, bottom: 12, left: 20, right: 4 }}
+          hitSlop={{ top: 11, bottom: 11, left: 18, right: 8 }}
           className="overflow-hidden rounded-md3-full p-1"
         >
           <SymbolView
             name={{ ios: 'xmark.circle.fill', android: 'close', web: 'close' }}
-            size={16}
+            size={18}
             tintColor={contentColor}
           />
         </Pressable>
