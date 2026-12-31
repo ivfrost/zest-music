@@ -10,15 +10,15 @@ import { getNetworkStateAsync } from 'expo-network';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Text } from 'react-native';
 
 import { LanguagePicker } from './LanguagePicker';
+import { OverlayButton } from './OverlayButton';
 import {
   BRIGHT,
   BUTTON_BACKING,
   BUTTON_INSET,
-  BUTTON_SIZE,
-  PRESSED,
+  TOUCH_INSET,
 } from './overlayButtons';
 
 const EXPLANATIONS: Record<
@@ -140,75 +140,53 @@ export function LanguageButton({
 
   return (
     <>
-      <View
-        className="overflow-hidden"
+      <OverlayButton
+        accessibilityLabel={
+          translation.downloading
+            ? `Downloading, ${label}`
+            : `Translate, ${label}`
+        }
+        accessibilityHint="Long press to choose languages"
+        accessibilityState={{ selected: on }}
+        onPress={press}
+        onLongPress={() => setPicking(true)}
+        color={on ? colors.primaryContainer : BUTTON_BACKING}
+        dimmed={blocked}
         style={{
           position: 'absolute',
           left: BUTTON_INSET,
-          bottom: BUTTON_INSET,
-          borderRadius: BUTTON_SIZE / 2,
-          backgroundColor: on ? colors.primaryContainer : BUTTON_BACKING,
-          opacity: blocked ? 0.5 : 1,
+          bottom: TOUCH_INSET,
         }}
       >
-        {/* Plain styles only: class names beside them are lost. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Translate, ${label}`}
-          accessibilityHint="Long press to choose languages"
-          accessibilityState={{ selected: on }}
-          onPress={press}
-          onLongPress={() => setPicking(true)}
-          android_ripple={{ color: PRESSED }}
-          style={{
-            height: BUTTON_SIZE,
-            paddingHorizontal: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-          }}
+        <Text
+          numberOfLines={1}
+          className="text-label-large font-medium"
+          style={{ color: ink }}
         >
-          {translation.downloading ? (
-            <>
-              <ActivityIndicator size={16} color={ink} />
-              <Text
-                numberOfLines={1}
-                className="text-body-medium font-medium"
-                style={{ color: ink }}
-              >
-                Downloading
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text
-                numberOfLines={1}
-                className="text-body-medium font-medium"
-                style={{ color: ink }}
-              >
-                {from}
-              </Text>
-              <SymbolView
-                name={{
-                  ios: 'arrow.right',
-                  android: 'arrow_forward',
-                  web: 'arrow_forward',
-                }}
-                size={16}
-                tintColor={ink}
-              />
-              <Text
-                numberOfLines={1}
-                className="text-body-medium font-medium"
-                style={{ color: ink }}
-              >
-                {to}
-              </Text>
-            </>
-          )}
-        </Pressable>
-      </View>
+          {from}
+        </Text>
+        {/* The spinner takes the arrow's place, so the pill never grows. */}
+        {translation.downloading ? (
+          <ActivityIndicator size={16} color={ink} />
+        ) : (
+          <SymbolView
+            name={{
+              ios: 'arrow.right',
+              android: 'arrow_forward',
+              web: 'arrow_forward',
+            }}
+            size={16}
+            tintColor={ink}
+          />
+        )}
+        <Text
+          numberOfLines={1}
+          className="text-label-large font-medium"
+          style={{ color: ink }}
+        >
+          {to}
+        </Text>
+      </OverlayButton>
 
       <LanguagePicker
         visible={picking}

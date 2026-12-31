@@ -6,6 +6,7 @@ import {
   cachedTranslation,
   rememberLanguage,
   translateLines,
+  translatedNames,
 } from './translate';
 
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
@@ -16,6 +17,7 @@ function database() {
   sqlite.exec(TRANSLATION_SCHEMA);
   const db: TranslationDatabase = {
     runAsync: async (sql, ...params) => sqlite.prepare(sql).run(...params),
+    getAllAsync: async <T>(sql: string) => sqlite.prepare(sql).all() as T[],
     getFirstAsync: async <T>(
       sql: string,
       ...params: (string | number | null)[]
@@ -149,5 +151,26 @@ describe('remembered song language', () => {
     expect(await get('a')).toBe('ru');
     await get('b');
     expect(asked).toBe(2);
+  });
+});
+
+describe('translated names for search', () => {
+  it('lists titles and names by what they belong to, not lyrics', async () => {
+    const { db, sqlite } = database();
+    const add = (uri: string, kind: string, value: string) =>
+      sqlite
+        .prepare(`INSERT INTO translations VALUES (?, ?, 'ru', 'en', ?, ?)`)
+        .run(uri, kind, value, value);
+    add('song', 'title', 'River');
+    add('song', 'title', 'The River');
+    add('album:1', 'name', 'Paper City');
+    add('song', 'lyrics', 'words');
+    expect(await translatedNames(db)).toEqual(
+      new Map([
+        ['song', 'River\nThe River'],
+        ['album:1', 'Paper City'],
+      ]),
+    );
+    expect(await translatedNames(null)).toEqual(new Map());
   });
 });

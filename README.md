@@ -34,7 +34,8 @@ The design is Material 3 Expressive, in light and dark, built for one-handed use
 
 **Translation**
 
-- A button on the cover translates titles, artist names, album names and lyrics. Long press it to choose the languages.
+- A button on the cover translates titles, album names and lyrics. Titles and lyrics show the original and the translation together. Long press it to choose the languages.
+- Artist names change only when MusicBrainz has a published name. They are never machine-translated.
 - The phone does the translation. Your files and the original text do not change.
 - Languages are Chinese, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish and Ukrainian.
 - A download is about 15 to 40 MB, and the app asks first. Two languages other than English need two downloads. You can remove downloads in Settings.

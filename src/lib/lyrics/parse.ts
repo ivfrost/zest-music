@@ -1,4 +1,9 @@
-export type LyricLine = { timeSeconds: number | null; text: string };
+export type LyricLine = {
+  timeSeconds: number | null;
+  text: string;
+  /** Shown under the text. Never stored in place of it. */
+  translation?: string;
+};
 export type ParsedLyrics = { synced: boolean; lines: LyricLine[] };
 
 const TIME_TAG = /^\s*\[(\d{1,3}):([0-5]?\d(?:[.:]\d{1,3})?)\]/;

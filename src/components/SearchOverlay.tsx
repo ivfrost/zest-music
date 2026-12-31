@@ -33,16 +33,18 @@ import {
   LIBRARY_SEPARATOR_HEIGHT,
   fixedItemLayout,
 } from '@/lib/listVirtualization';
+import { getLyricsDatabase } from '@/lib/lyrics/database';
 import { usePlayStats } from '@/lib/playStats';
 import { artistImageSource } from '@/lib/preferences';
 import { foldForSearch, scoreSearchMatch } from '@/lib/search';
 import { useEnglishTitles } from '@/lib/titles/service';
+import { translatedNames } from '@/lib/translation/translate';
 import type { Artist } from '@/types/artists';
 import type { ReleaseSummary } from '@/types/releases';
 import type { Song } from '@/types/songs';
 import { router, usePathname } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -132,6 +134,15 @@ type SearchOverlayProps = {
   onAddToPlaylist: (songId: string) => void;
 };
 
+/** The best match among all the names a thing goes by. */
+function bestScore(query: string, ...names: (string | undefined)[]) {
+  const scores = names
+    .flatMap(name => name?.split('\n') ?? [])
+    .map(name => scoreSearchMatch(query, foldForSearch(name)))
+    .filter(score => score !== null);
+  return scores.length ? Math.min(...scores) : null;
+}
+
 export function SearchOverlay({
   initialScope,
   onClose,
@@ -168,6 +179,24 @@ export function SearchOverlay({
   const searchInputRef = useRef<TextInputInstance>(null);
   const played = usePlayStats();
   const englishTitles = useEnglishTitles();
+  const [translated, setTranslated] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
+  const searching = query.trim().length > 0;
+  // Read when a search starts: translations are made elsewhere, in the player.
+  useEffect(() => {
+    if (!searching) return;
+    let cancelled = false;
+    getLyricsDatabase()
+      .then(translatedNames)
+      .then(names => {
+        if (!cancelled) setTranslated(names);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [searching]);
 
   const normalized = foldForSearch(query.trim());
 
@@ -216,9 +245,16 @@ export function SearchOverlay({
         const englishScore = english
           ? scoreSearchMatch(normalized, foldForSearch(english))
           : null;
-        const scores = [titleScore, artistScore, englishScore].filter(
-          value => value !== null,
-        );
+        const otherScores = [
+          translated.get(song.uri),
+          ...song.artistIds.map(id => englishTitles.get(`artist:${id}:en`)),
+        ].map(name => bestScore(normalized, name));
+        const scores = [
+          titleScore,
+          artistScore,
+          englishScore,
+          ...otherScores,
+        ].filter(value => value !== null);
         return scores.length ? [{ song, score: Math.min(...scores) }] : [];
       })
       .sort(
@@ -228,7 +264,14 @@ export function SearchOverlay({
             (songPlayCounts.get(a.song.uri) ?? 0),
       )
       .map(entry => entry.song);
-  }, [songs, artistNameById, normalized, songPlayCounts, englishTitles]);
+  }, [
+    songs,
+    artistNameById,
+    normalized,
+    songPlayCounts,
+    englishTitles,
+    translated,
+  ]);
 
   const lyricMatches = useLyricSearch(query, songResults);
 
@@ -236,7 +279,11 @@ export function SearchOverlay({
     if (!normalized) return [];
     return artists
       .flatMap(artist => {
-        const score = scoreSearchMatch(normalized, foldForSearch(artist.name));
+        const score = bestScore(
+          normalized,
+          artist.name,
+          englishTitles.get(`artist:${artist.id}:en`),
+        );
         return score === null ? [] : [{ artist, score }];
       })
       .sort(
@@ -246,15 +293,17 @@ export function SearchOverlay({
             (artistPlayCounts.get(a.artist.id) ?? 0),
       )
       .map(entry => entry.artist);
-  }, [artists, normalized, artistPlayCounts]);
+  }, [artists, normalized, artistPlayCounts, englishTitles]);
 
   const albumResults = useMemo(() => {
     if (!normalized) return [];
     return releases
       .flatMap(release => {
-        const score = scoreSearchMatch(
+        const score = bestScore(
           normalized,
-          foldForSearch(release.title),
+          release.title,
+          englishTitles.get(`album:${release.id}`),
+          translated.get(`album:${release.id}`),
         );
         return score === null ? [] : [{ release, score }];
       })
@@ -265,7 +314,7 @@ export function SearchOverlay({
             (albumPlayCounts.get(a.release.id) ?? 0),
       )
       .map(entry => entry.release);
-  }, [releases, normalized, albumPlayCounts]);
+  }, [releases, normalized, albumPlayCounts, englishTitles, translated]);
 
   const playlistResults = useMemo(() => {
     if (!normalized) return [];

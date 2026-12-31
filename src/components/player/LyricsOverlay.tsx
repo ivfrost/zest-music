@@ -25,12 +25,12 @@ import Animated, {
   useReducedMotion,
 } from 'react-native-reanimated';
 
+import { OverlayButton } from './OverlayButton';
 import {
   BRIGHT,
-  BUTTON_BACKING,
   BUTTON_INSET,
   BUTTON_SIZE,
-  PRESSED,
+  TOUCH_INSET,
 } from './overlayButtons';
 
 /**
@@ -138,49 +138,29 @@ export function LyricsOverlay({
           </GestureDetector>
         </Animated.View>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
+      <OverlayButton
+        round
         accessibilityLabel={open ? 'Hide lyrics' : 'Show lyrics'}
         onPress={() => {
           onTouchingChange(false);
           onToggle();
         }}
-        // The same circular ripple as IconButton. Plain styles only: class
-        // names beside them lose the position.
-        android_ripple={{
-          color: PRESSED,
-          borderless: true,
-          foreground: true,
-          radius: BUTTON_SIZE / 2,
-        }}
         style={{
           position: 'absolute',
-          right: BUTTON_INSET,
-          bottom: BUTTON_INSET,
-          width: BUTTON_SIZE,
-          height: BUTTON_SIZE,
+          right: TOUCH_INSET,
+          bottom: TOUCH_INSET,
         }}
       >
-        <View
-          style={{
-            flex: 1,
-            borderRadius: BUTTON_SIZE / 2,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: BUTTON_BACKING,
-          }}
-        >
-          <SymbolView
-            name={
-              open
-                ? { ios: 'xmark', android: 'close', web: 'close' }
-                : { ios: 'quote.bubble', android: 'lyrics', web: 'lyrics' }
-            }
-            size={24}
-            tintColor={BRIGHT}
-          />
-        </View>
-      </Pressable>
+        <SymbolView
+          name={
+            open
+              ? { ios: 'xmark', android: 'close', web: 'close' }
+              : { ios: 'quote.bubble', android: 'lyrics', web: 'lyrics' }
+          }
+          size={20}
+          tintColor={BRIGHT}
+        />
+      </OverlayButton>
     </>
   );
 }
@@ -295,6 +275,14 @@ function LyricLines({
                   >
                     {line.text}
                   </Text>
+                  {line.translation ? (
+                    <Text
+                      className="mt-0.5 text-center text-body-medium"
+                      style={{ color: BRIGHT, opacity: DIMMED_OPACITY }}
+                    >
+                      {line.translation}
+                    </Text>
+                  ) : null}
                 </Animated.View>
               </Pressable>
             );
@@ -302,45 +290,24 @@ function LyricLines({
         </ScrollView>
       </Animated.View>
       {lyrics.synced && !isFollowing ? (
-        // Centered in the button row, in the space no line passes under.
-        <View
-          pointerEvents="box-none"
+        // Beside the close button, clear of the language pill on the left.
+        <OverlayButton
+          accessibilityHint="Scrolls with the song again"
+          onPress={() => setIsFollowing(true)}
           style={{
             position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: BUTTON_INSET,
-            alignItems: 'center',
+            right: BUTTON_INSET * 2 + BUTTON_SIZE,
+            bottom: TOUCH_INSET,
           }}
         >
-          <View
-            className="overflow-hidden"
-            style={{
-              borderRadius: BUTTON_SIZE / 2,
-              backgroundColor: BUTTON_BACKING,
-            }}
+          <Text
+            numberOfLines={1}
+            className="text-label-large font-medium"
+            style={{ color: BRIGHT }}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint="Scrolls with the song again"
-              onPress={() => setIsFollowing(true)}
-              android_ripple={{ color: PRESSED }}
-              // Plain styles only: class names beside them are lost.
-              style={{
-                height: BUTTON_SIZE,
-                paddingHorizontal: 16,
-                justifyContent: 'center',
-              }}
-            >
-              <Text
-                className="text-body-medium font-medium"
-                style={{ color: BRIGHT }}
-              >
-                Follow song
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+            Follow song
+          </Text>
+        </OverlayButton>
       ) : null}
     </>
   );

@@ -190,7 +190,9 @@ export function useSongTranslation(
         !planned &&
         chosen !== target &&
         (albumForeign ||
-          performers.some(artist => isForeignName(artist.name, target)));
+          performers.some(
+            artist => artist.mbid && isForeignName(artist.name, target),
+          ));
       const next = namesOnly
         ? { title: false, lyrics: false, source: chosen ?? albumLanguage }
         : planned;
@@ -314,9 +316,8 @@ export function useSongTranslation(
               `artist:${artist.id}:${target}`,
             )
           : null;
-        const value =
-          published ?? (await machine(`artist:${artist.id}`, artist.name));
-        if (value) translated[artist.id] = value;
+        // Never machine-translated: a band name would be read as a word.
+        if (published) translated[artist.id] = published;
       }
       let albumTitle: string | null = null;
       if (foreignAlbum) {
@@ -462,10 +463,12 @@ export function useSongTranslation(
       translatedLines && lyrics
         ? {
             synced: lyrics.synced,
-            lines: lyrics.lines.map((line, index) => ({
-              timeSeconds: line.timeSeconds,
-              text: translatedLines[index] ?? line.text,
-            })),
+            lines: lyrics.lines.map((line, index) => {
+              const translated = translatedLines[index];
+              return translated && translated !== line.text
+                ? { ...line, translation: translated }
+                : line;
+            }),
           }
         : null,
     /** True when turning on should first ask about MusicBrainz. */

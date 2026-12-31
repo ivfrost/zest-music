@@ -846,9 +846,9 @@ export function FullPlayer({
     lyrics,
     isExpanded,
   );
-  // Translated text fades in place of the original, and back.
+  // Originals stay. Their translations fade in beside them, and out.
   const shownTitle = useFadeSwap(
-    translation.title ?? title,
+    translation.title,
     translation.title ?? '',
     trackKey ?? '',
   );
@@ -985,11 +985,16 @@ export function FullPlayer({
         <View className="mt-8 w-full">
           <View className="flex-row items-center gap-2">
             <View className="min-w-0 flex-1">
-              <Animated.View style={shownTitle.style}>
-                <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
-                  {shownTitle.value}
-                </MarqueeText>
-              </Animated.View>
+              <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
+                {title}
+              </MarqueeText>
+              {shownTitle.value && shownTitle.value !== title ? (
+                <Animated.View style={shownTitle.style}>
+                  <MarqueeText textClassName="text-title-medium text-on-surface-variant">
+                    {shownTitle.value}
+                  </MarqueeText>
+                </Animated.View>
+              ) : null}
             </View>
             <View className="flex-row">
               {onPlaySimilar ? (

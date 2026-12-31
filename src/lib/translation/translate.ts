@@ -35,6 +35,7 @@ export type TranslationDatabase = {
     sql: string,
     ...params: (string | number | null)[]
   ): Promise<T | null>;
+  getAllAsync<T>(sql: string): Promise<T[]>;
 };
 
 export type TranslationKey = {
@@ -148,4 +149,24 @@ export async function rememberLanguage(
     now,
   );
   return language;
+}
+
+/**
+ * Every translated title and name, one per line, by song URI or `album:<id>`.
+ * Lets search match a translation as well as the original.
+ */
+export async function translatedNames(
+  db: TranslationDatabase | null,
+): Promise<Map<string, string>> {
+  const rows =
+    (await db?.getAllAsync<{ uri: string; value: string }>(
+      `SELECT uri, value FROM translations
+       WHERE kind IN ('title', 'name') ORDER BY rowid`,
+    )) ?? [];
+  const names = new Map<string, string>();
+  for (const { uri, value } of rows) {
+    const known = names.get(uri);
+    names.set(uri, known ? `${known}\n${value}` : value);
+  }
+  return names;
 }
