@@ -922,17 +922,16 @@ export function FullPlayer({
           size={artworkSize}
           colors={colors}
           onSettle={onSettleSlot}
+          blurred={lyricsOpen}
         >
-          {({ gesture, slideStyle }) =>
-            lyrics ? (
+          {({ gesture }) =>
+            lyrics !== null ? (
               <LyricsOverlay
                 trackKey={trackKey}
                 swipeGesture={gesture}
-                slideStyle={slideStyle}
                 lyrics={lyrics}
                 open={lyricsOpen}
                 onToggle={toggleLyrics}
-                artworkUri={artworkUri}
                 size={artworkSize}
                 onSeek={onSeek}
                 onTouchingChange={touching => {

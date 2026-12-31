@@ -3,8 +3,14 @@ import type { ParsedLyrics } from '@/lib/lyrics/parse';
 import { getLyrics, subscribeLyrics } from '@/lib/lyrics/store';
 import { useEffect, useState } from 'react';
 
-/** Stored lyrics of a song, or null. Updates when indexing reaches the song. */
-export function useTrackLyrics(uri: string | null): ParsedLyrics | null {
+/**
+ * Stored lyrics of a song, or null. Updates when indexing reaches the song.
+ * `undefined` while the next song loads after one that had lyrics, so the panel
+ * can stay up instead of showing the cover for a moment.
+ */
+export function useTrackLyrics(
+  uri: string | null,
+): ParsedLyrics | null | undefined {
   const [loaded, setLoaded] = useState<{
     uri: string;
     lyrics: ParsedLyrics | null;
@@ -37,5 +43,6 @@ export function useTrackLyrics(uri: string | null): ParsedLyrics | null {
   }, [uri]);
 
   // Never show the previous song's lyrics while this one loads.
-  return loaded?.uri === uri ? loaded.lyrics : null;
+  if (loaded?.uri === uri) return loaded.lyrics;
+  return uri && loaded?.lyrics ? undefined : null;
 }

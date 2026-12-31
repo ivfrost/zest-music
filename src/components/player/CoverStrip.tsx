@@ -11,13 +11,20 @@ import {
 } from '@/lib/coverStrip';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { type ReactNode, memo, useLayoutEffect, useRef, useState } from 'react';
-import type { ViewStyle } from 'react-native';
+import {
+  type ReactNode,
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
-  type AnimatedStyle,
   Easing,
+  FadeIn,
+  FadeOut,
   type SharedValue,
   cancelAnimation,
   useAnimatedStyle,
@@ -33,6 +40,10 @@ type MaterialColors = ReturnType<typeof useMaterialTheme>['colors'];
 const BEHIND = 4;
 const AHEAD = 8;
 const SLIDE = { duration: 250, easing: Easing.out(Easing.cubic) };
+/** The covers soften behind the lyrics. The radius itself is never animated. */
+const BLUR_RADIUS = 20;
+const BLUR_IN = FadeIn.duration(220);
+const BLUR_OUT = FadeOut.duration(160);
 
 export type CoverQueue = {
   /** Changes identity whenever the queue does. */
@@ -49,13 +60,20 @@ const CoverLayer = memo(function CoverLayer({
   colors,
   slot,
   position,
+  blurred,
 }: {
   uri: string | null;
   size: number;
   colors: MaterialColors;
   slot: number;
   position: SharedValue<number>;
+  blurred: boolean;
 }) {
+  // A cover that mounts while the lyrics are up starts blurred, without a fade.
+  const fades = useRef(false);
+  useEffect(() => {
+    fades.current = true;
+  }, []);
   const layerStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: (slot - position.value) * size }],
   }));
@@ -74,7 +92,7 @@ const CoverLayer = memo(function CoverLayer({
             contentFit="cover"
             cachePolicy="memory-disk"
           />
-        ) : (
+        ) : blurred ? null : (
           <SymbolView
             name={{
               ios: 'music.note',
@@ -85,6 +103,22 @@ const CoverLayer = memo(function CoverLayer({
             tintColor={colors.onSurfaceVariant}
           />
         )}
+        {uri && blurred ? (
+          <Animated.View
+            entering={fades.current ? BLUR_IN : undefined}
+            exiting={BLUR_OUT}
+            style={{ position: 'absolute', width: size, height: size }}
+          >
+            <Image
+              source={{ uri }}
+              style={{ width: '100%', height: '100%' }}
+              contentFit="cover"
+              blurRadius={BLUR_RADIUS}
+              cachePolicy="memory-disk"
+              accessible={false}
+            />
+          </Animated.View>
+        ) : null}
       </View>
     </Animated.View>
   );
@@ -101,6 +135,7 @@ export function CoverStrip({
   size,
   colors,
   onSettle,
+  blurred,
   children,
 }: {
   queue: CoverQueue;
@@ -110,10 +145,11 @@ export function CoverStrip({
   colors: MaterialColors;
   /** `slot` is -1 to restart, or past the end when the queue repeats. */
   onSettle: (slot: number) => void;
-  /** Drawn over the artwork, moving with the cover of the playing track. */
+  /** Blurs the covers, which keep sliding under the overlay. */
+  blurred: boolean;
+  /** Drawn over the artwork. It stays in place while the covers slide. */
   children?: (overlay: {
     gesture: ReturnType<typeof usePanGesture>;
-    slideStyle: AnimatedStyle<ViewStyle>;
   }) => ReactNode;
 }) {
   const { uris, index, wraps, coverAt } = queue;
@@ -124,8 +160,6 @@ export function CoverStrip({
   /** Where the latest swipe is heading. */
   const target = useSharedValue(index);
   const settled = useSharedValue(index);
-  /** Slot of the track the player is showing; the overlay belongs to it. */
-  const shown = useSharedValue(index);
   const requested = useSharedValue(false);
   /** A request to mount covers around the target is already on its way. */
   const mounting = useSharedValue(false);
@@ -147,18 +181,14 @@ export function CoverStrip({
   const jumpTo = (slot: number) => {
     cancelAnimation(position);
     position.set(slot);
-    shown.set(slot);
     followPlayer(cells, slot);
     setCenter(slot);
   };
 
   // A button, the notification or the end of a track moved the queue.
   useLayoutEffect(() => {
-    if (index === expectedIndex.current) {
-      // The swiped-to track is now the one showing.
-      shown.set(settled.get());
-      return;
-    }
+    // The swiped-to track is now the one showing.
+    if (index === expectedIndex.current) return;
     expectedIndex.current = index;
     jumpTo(index);
   }, [index]);
@@ -251,10 +281,6 @@ export function CoverStrip({
   const gesture = usePanToSkip(8, 30);
   // Lyrics scroll up and down, so only a clearly sideways drag changes song.
   const overlayGesture = usePanToSkip(24, 12);
-  const slideStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: (shown.value - position.value) * size }],
-  }));
-
   // With no queue there is still the playing track to show.
   const slots: number[] = count === 0 ? [index] : [];
   for (let slot = center - BEHIND; slot <= center + AHEAD; slot += 1) {
@@ -282,12 +308,13 @@ export function CoverStrip({
                 colors={colors}
                 slot={slot}
                 position={position}
+                blurred={blurred}
               />
             );
           })}
         </View>
       </GestureDetector>
-      {children?.({ gesture: overlayGesture, slideStyle })}
+      {children?.({ gesture: overlayGesture })}
     </View>
   );
 }
