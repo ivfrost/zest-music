@@ -986,29 +986,124 @@ export function FullPlayer({
         {/* The line under the title is always there, so a translation never
             moves what is below. The smaller top margin pays for it. */}
         <View className="mt-5 w-full">
-          <View className="flex-row items-start gap-2">
-            <View className="min-w-0 flex-1">
-              <View style={{ height: TITLE_LINE_HEIGHT }}>
-                <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
-                  {title}
-                </MarqueeText>
+          <View>
+            <View style={{ height: TITLE_LINE_HEIGHT }}>
+              <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
+                {title}
+              </MarqueeText>
+            </View>
+            <View style={{ height: 24 }}>
+              {shownTitle.value && shownTitle.value !== title ? (
+                <Animated.View style={shownTitle.style}>
+                  <MarqueeText textClassName="text-title-medium text-on-surface-variant">
+                    {shownTitle.value}
+                  </MarqueeText>
+                </Animated.View>
+              ) : null}
+            </View>
+          </View>
+          {/* The buttons center on the artist and album together. */}
+          <View
+            pointerEvents="box-none"
+            className="flex-row items-center gap-2"
+          >
+            {/* Padding with a matching negative margin: room for the links'
+                slop without moving anything. The boxes pass other touches on. */}
+            <Animated.View
+              pointerEvents="box-none"
+              className="min-w-0 flex-1"
+              style={[
+                {
+                  marginTop: -4,
+                  paddingTop: 8,
+                  marginBottom: -24,
+                  paddingBottom: 24,
+                },
+                shownNames.style,
+              ]}
+            >
+              <View
+                ref={artistRowRef}
+                pointerEvents="box-none"
+                className="flex-row flex-wrap items-center"
+                style={{ marginTop: -8, paddingTop: 8 }}
+                onLayout={() => {
+                  // onLayout is parent-relative. The cap uses window space.
+                  artistRowRef.current?.measureInWindow((_x, y, _w, height) => {
+                    if (height > 0) setArtistBottom(y + height);
+                  });
+                }}
+              >
+                {artistLinks.length > 0 ? (
+                  artistLinks.map((linkedArtist, index) => (
+                    <Fragment key={linkedArtist.id}>
+                      {index > 0 ? (
+                        <Text className="text-title-medium font-medium text-on-surface-variant">
+                          {', '}
+                        </Text>
+                      ) : null}
+                      <Pressable
+                        accessibilityRole="link"
+                        accessibilityLabel={`Open artist ${linkedArtist.name}`}
+                        hitSlop={{ top: 8 }}
+                        onPress={() => onOpenArtist(linkedArtist.id)}
+                      >
+                        <Text
+                          className="text-title-medium font-medium text-on-surface-variant"
+                          numberOfLines={1}
+                        >
+                          {shownNames.value.artists[linkedArtist.id] ??
+                            linkedArtist.name}
+                        </Text>
+                      </Pressable>
+                    </Fragment>
+                  ))
+                ) : (
+                  <Text
+                    className="text-title-medium font-medium text-on-surface-variant"
+                    numberOfLines={1}
+                  >
+                    {artist}
+                  </Text>
+                )}
               </View>
-              <View style={{ height: 24 }}>
-                {shownTitle.value && shownTitle.value !== title ? (
-                  <Animated.View style={shownTitle.style}>
-                    <MarqueeText textClassName="text-title-medium text-on-surface-variant">
-                      {shownTitle.value}
-                    </MarqueeText>
-                  </Animated.View>
+
+              <View
+                pointerEvents="box-none"
+                className="w-full"
+                style={{ height: 48, marginBottom: -24 }}
+              >
+                {album ? (
+                  album.id ? (
+                    <Pressable
+                      className="w-full"
+                      accessibilityRole="link"
+                      accessibilityLabel={`Open album ${album.title}`}
+                      hitSlop={{ bottom: 24 }}
+                      onPress={() => onOpenAlbum(album.id as string)}
+                    >
+                      <Text
+                        className="w-full text-title-medium font-medium text-on-surface-variant"
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                      >
+                        {albumLabel}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <Text
+                      className="w-full text-title-medium font-medium text-on-surface-variant"
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      {albumLabel}
+                    </Text>
+                  )
                 ) : null}
               </View>
-            </View>
-            {/* As tall as the title line, so the taller buttons center on it
-                and overflow evenly without moving anything. */}
-            <View
-              className="flex-row items-center"
-              style={{ height: TITLE_LINE_HEIGHT }}
-            >
+            </Animated.View>
+            {/* The names start 4 lower than their box, so the buttons do too. */}
+            <View className="mt-1 flex-row items-center">
               {onPlaySimilar ? (
                 <IconButton
                   icon={{
@@ -1055,100 +1150,6 @@ export function FullPlayer({
               ) : null}
             </View>
           </View>
-          {/* Padding with a matching negative margin: room for the links'
-              slop without moving anything. The boxes pass other touches on. */}
-          <Animated.View
-            pointerEvents="box-none"
-            style={[
-              {
-                marginTop: -4,
-                paddingTop: 8,
-                marginBottom: -24,
-                paddingBottom: 24,
-              },
-              shownNames.style,
-            ]}
-          >
-            <View
-              ref={artistRowRef}
-              pointerEvents="box-none"
-              className="flex-row flex-wrap items-center"
-              style={{ marginTop: -8, paddingTop: 8 }}
-              onLayout={() => {
-                // onLayout is parent-relative. The cap uses window space.
-                artistRowRef.current?.measureInWindow((_x, y, _w, height) => {
-                  if (height > 0) setArtistBottom(y + height);
-                });
-              }}
-            >
-              {artistLinks.length > 0 ? (
-                artistLinks.map((linkedArtist, index) => (
-                  <Fragment key={linkedArtist.id}>
-                    {index > 0 ? (
-                      <Text className="text-title-medium font-medium text-on-surface-variant">
-                        {', '}
-                      </Text>
-                    ) : null}
-                    <Pressable
-                      accessibilityRole="link"
-                      accessibilityLabel={`Open artist ${linkedArtist.name}`}
-                      hitSlop={{ top: 8 }}
-                      onPress={() => onOpenArtist(linkedArtist.id)}
-                    >
-                      <Text
-                        className="text-title-medium font-medium text-on-surface-variant"
-                        numberOfLines={1}
-                      >
-                        {shownNames.value.artists[linkedArtist.id] ??
-                          linkedArtist.name}
-                      </Text>
-                    </Pressable>
-                  </Fragment>
-                ))
-              ) : (
-                <Text
-                  className="text-title-medium font-medium text-on-surface-variant"
-                  numberOfLines={1}
-                >
-                  {artist}
-                </Text>
-              )}
-            </View>
-
-            <View
-              pointerEvents="box-none"
-              className="w-full"
-              style={{ height: 48, marginBottom: -24 }}
-            >
-              {album ? (
-                album.id ? (
-                  <Pressable
-                    className="w-full"
-                    accessibilityRole="link"
-                    accessibilityLabel={`Open album ${album.title}`}
-                    hitSlop={{ bottom: 24 }}
-                    onPress={() => onOpenAlbum(album.id as string)}
-                  >
-                    <Text
-                      className="w-full text-title-medium font-medium text-on-surface-variant"
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                    >
-                      {albumLabel}
-                    </Text>
-                  </Pressable>
-                ) : (
-                  <Text
-                    className="w-full text-title-medium font-medium text-on-surface-variant"
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                  >
-                    {albumLabel}
-                  </Text>
-                )
-              ) : null}
-            </View>
-          </Animated.View>
         </View>
 
         <View className="mt-8 w-full flex-row items-center">
