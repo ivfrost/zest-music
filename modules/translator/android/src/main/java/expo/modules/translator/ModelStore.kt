@@ -79,6 +79,8 @@ internal class ModelStore(private val root: File) {
     val connection = URL(file.url).openConnection() as HttpURLConnection
     connection.connectTimeout = 15_000
     connection.readTimeout = 30_000
+    // Android's own default names the phone model. The same as src/lib/http.ts.
+    connection.setRequestProperty("User-Agent", "ZestMusic/1.0 ( https://github.com/ivfrost/zest-music )")
     // The stored .gz is what was measured, so take it as it is.
     connection.setRequestProperty("Accept-Encoding", "identity")
     val packed = File(to.path + ".gz")
