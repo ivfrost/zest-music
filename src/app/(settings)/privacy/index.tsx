@@ -66,13 +66,12 @@ export default function PrivacyScreen() {
           <View className="gap-6">
             <View className="rounded-md3-xl bg-surface-container p-4">
               <Text className="text-body-large text-on-surface">
-                Zest Music works offline with no account. No analytics, ads,
-                tracking or crash reporting.
+                Works offline, with no account. No ads, tracking or crash
+                reports.
               </Text>
               <Text className="mt-2 text-body-medium text-on-surface-variant">
-                Nothing is sent unless you turn on a network feature. Any
-                network request shares your IP address with the service
-                contacted.
+                Nothing is sent unless you turn it on or ask for it. Any service
+                you contact sees your IP address.
               </Text>
             </View>
 
@@ -95,12 +94,26 @@ export default function PrivacyScreen() {
                     <Text className="mt-1 text-body-medium text-on-surface-variant">
                       {notice.sent}
                     </Text>
+                    {notice.id === 'listenbrainz' ? (
+                      <PressableScale
+                        accessibilityRole="link"
+                        accessibilityLabel="Delete your account on MetaBrainz"
+                        onPress={() =>
+                          void Linking.openURL(METABRAINZ_PROFILE_URL)
+                        }
+                        className="mt-1 min-h-12 justify-center self-start"
+                      >
+                        <Text className="text-label-large font-semibold text-primary">
+                          Delete your account on MetaBrainz
+                        </Text>
+                      </PressableScale>
+                    ) : null}
                   </View>
                 ))}
               </View>
             </Section>
 
-            <Section title="Listening data">
+            <Section title="Your data">
               <View className="rounded-md3-xl bg-surface-container p-4">
                 <Text className="text-body-medium text-on-surface-variant">
                   {LISTENING_DATA_PRIVACY_TEXT}
@@ -141,23 +154,9 @@ export default function PrivacyScreen() {
       >
         <View className="px-6 pb-6">
           <Text className="text-body-medium text-on-surface-variant">
-            This permanently erases your play history, play and skip counts,
-            last-played dates and unsent listens. Favorites and playlists are
-            kept. Anything already on ListenBrainz stays there.
+            This erases your play history and counts for good. Favorites and
+            playlists stay. Anything already on ListenBrainz stays there.
           </Text>
-          <View className="mt-3 overflow-hidden rounded-md3-full">
-            <PressableScale
-              accessibilityRole="link"
-              accessibilityLabel="Delete account on MetaBrainz"
-              onPress={() => void Linking.openURL(METABRAINZ_PROFILE_URL)}
-              android_ripple={{ color: rippleColor }}
-              className="min-h-12 w-full items-center justify-center rounded-md3-full bg-error-container px-5"
-            >
-              <Text className="text-label-large font-medium text-on-error-container">
-                Delete account on MetaBrainz
-              </Text>
-            </PressableScale>
-          </View>
           <View className="mt-3 flex-row justify-end gap-2">
             <PressableScale
               accessibilityRole="button"

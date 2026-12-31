@@ -1,6 +1,7 @@
 import {
   ARTIST_IMAGE_CONSENT_PARAGRAPHS,
   DEEZER_CONSENT_PARAGRAPHS,
+  EXPORT_WARNING_PARAGRAPHS,
   LISTENING_DATA_PRIVACY_TEXT,
   LRCLIB_CONSENT_PARAGRAPHS,
   PRIVACY_SERVICE_NOTICES,
@@ -8,7 +9,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 describe('privacy notices', () => {
-  it('lists every network service with what is sent and the IP warning', () => {
+  it('lists every network service and what is sent', () => {
     expect(PRIVACY_SERVICE_NOTICES.map(notice => notice.id)).toEqual([
       'artist-images',
       'deezer',
@@ -20,7 +21,9 @@ describe('privacy notices', () => {
     for (const notice of PRIVACY_SERVICE_NOTICES) {
       expect(notice.trigger.length).toBeGreaterThan(0);
       expect(notice.service.length).toBeGreaterThan(0);
-      expect(notice.sent).toMatch(/IP address/i);
+      expect(notice.sent.length).toBeGreaterThan(0);
+      // The screen says it once, above the cards.
+      expect(notice.sent).not.toMatch(/IP address/i);
     }
   });
 
@@ -39,7 +42,9 @@ describe('privacy notices', () => {
   });
 
   it('covers ListenBrainz and Find it in the privacy screen data', () => {
-    expect(PRIVACY_SERVICE_NOTICES[3].sent).toMatch(/artist and title lookups/);
+    expect(PRIVACY_SERVICE_NOTICES[3].sent).toMatch(
+      /Artist, title and song IDs, to match songs/,
+    );
     expect(PRIVACY_SERVICE_NOTICES[5].title).toBe('Find it');
     expect(PRIVACY_SERVICE_NOTICES[5].service).toMatch(/MusicBrainz/);
     expect(PRIVACY_SERVICE_NOTICES[5].service).toMatch(/Bandcamp/);
@@ -56,15 +61,14 @@ describe('privacy notices', () => {
 
   it('states that listening data is local and excluded from backups', () => {
     expect(LISTENING_DATA_PRIVACY_TEXT).toContain(
-      'Stored only on this device and not included in device backups.',
+      "Stored only on this device. Phone backups don't include it.",
     );
   });
 
-  it('says what an exported file exposes and what keeps it', () => {
-    expect(LISTENING_DATA_PRIVACY_TEXT).toContain('not encrypted');
-    expect(LISTENING_DATA_PRIVACY_TEXT).toContain('cloud');
-    expect(LISTENING_DATA_PRIVACY_TEXT).toContain(
-      'does not delete exported files',
-    );
+  it('warns at export what the file exposes', () => {
+    const warning = EXPORT_WARNING_PARAGRAPHS.join(' ');
+    expect(warning).toContain('no password');
+    expect(warning).toContain('cloud');
+    expect(warning).toContain('Delete it');
   });
 });

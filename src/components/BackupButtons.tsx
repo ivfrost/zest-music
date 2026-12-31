@@ -15,15 +15,11 @@ import {
   restoreListening,
 } from '@/lib/backup/backup';
 import { resetSessionPlayStats } from '@/lib/playStats';
+import { EXPORT_WARNING_PARAGRAPHS } from '@/lib/privacyNotices';
 import { eq } from 'drizzle-orm';
 import { Directory, File } from 'expo-file-system';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-
-const WARNING = [
-  'The file lists your Favorites and what you played, and when. It is not encrypted, so anyone who can open it can see that.',
-  'It does not contain your ListenBrainz token or your music.',
-] as const;
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -148,10 +144,10 @@ export function BackupButtons() {
       ) : null}
       <ConsentDialog
         visible={warning}
-        title="Export listening data?"
-        paragraphs={WARNING}
+        title="Export to file?"
+        paragraphs={EXPORT_WARNING_PARAGRAPHS}
         cancelLabel="Cancel"
-        confirmLabel="Choose folder"
+        confirmLabel="Export"
         onClose={() => setWarning(false)}
         onConfirm={() => {
           setWarning(false);

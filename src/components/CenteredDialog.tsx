@@ -68,7 +68,7 @@ export function CenteredDialog({
             style={styles.card}
           >
             <Text
-              numberOfLines={1}
+              numberOfLines={2}
               className="text-title-large font-semibold text-on-surface"
               style={styles.title}
             >
