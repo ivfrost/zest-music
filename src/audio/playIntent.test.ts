@@ -11,6 +11,7 @@ vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('react-native-audio-api', () => ({
   AudioContext: class {
     destination = {};
+    async resume() {}
     createBiquadFilter() {
       const param = { value: 0 };
       return {
@@ -185,6 +186,33 @@ describe('play intent', () => {
     expect(t.state().wantsPlay).toBe(false);
     expect(t.state().isPlaying).toBe(false);
   });
+});
+
+describe('unplugging headphones', () => {
+  // What a Pixel lists with nothing plugged in.
+  const phoneOutputs = [
+    { id: '2', category: 'Built-in Earpiece' },
+    { id: '3', category: 'Built-in Speaker' },
+    { id: '14', category: 'Other (18)' },
+    { id: '4', category: 'Other (24)' },
+  ];
+
+  for (const category of [
+    'Wired Headset',
+    'Wired Headphones',
+    'USB Headset',
+    'Bluetooth A2DP',
+  ]) {
+    it(`pauses when the ${category} goes away`, async () => {
+      system.outputs = [...phoneOutputs, { id: '30', category }];
+      const t = await setup();
+      await t.playing();
+      system.outputs = phoneOutputs;
+      system.routeChanged?.({ reason: 'OldDeviceUnavailable' });
+      await settle();
+      expect(t.state().wantsPlay).toBe(false);
+    });
+  }
 });
 
 describe('previous while loading', () => {

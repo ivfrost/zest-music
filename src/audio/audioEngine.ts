@@ -26,7 +26,26 @@ const SKIP_BURST_MS = 350;
 const SKIP_SETTLE_MS = 220;
 
 /** Output categories that are the phone itself. Everything else is external. */
-const BUILT_IN_OUTPUTS = new Set(['Built-in Speaker', 'Built-in Earpiece']);
+/**
+ * Outputs someone can listen on privately or connect. Listed by name because a
+ * phone also reports outputs that are always there, such as telephony and
+ * "speaker safe", as `Other (type)`. The numbers are Android's device types.
+ */
+const EXTERNAL_OUTPUTS = new Set([
+  'Wired Headset',
+  'Wired Headphones',
+  'Bluetooth A2DP',
+  'Bluetooth SCO',
+  'Bluetooth LE Headset',
+  'Bluetooth LE Speaker',
+  'USB Device',
+  'USB Headset',
+  'USB Accessory',
+  'Other (5)', // line, analog
+  'Other (6)', // line, digital
+  'Other (9)', // HDMI
+  'Other (23)', // hearing aid
+]);
 
 interface PlaybackState {
   /** The library URI (often a SAF content:// URI) shown in the UI. */
@@ -109,7 +128,7 @@ class AudioEngine {
   private fdSourceStatus: 'unknown' | 'usable' | 'unusable' = 'unknown';
   /** In-flight output restart, shared by every recovery trigger. */
   private outputRestart: Promise<void> | null = null;
-  /** Outputs other than the phone's own speaker/earpiece, by device id. */
+  /** Connected headphones, speakers and the like, by device id. */
   private externalOutputs = new Set<string>();
   /** Serializes device snapshots so overlapping route events compare cleanly. */
   private deviceRefresh: Promise<void> = Promise.resolve();
@@ -172,7 +191,7 @@ class AudioEngine {
 
         const external = new Set(
           outputs
-            .filter(output => !BUILT_IN_OUTPUTS.has(output.category))
+            .filter(output => EXTERNAL_OUTPUTS.has(output.category))
             .map(output => output.id),
         );
         const lostLastExternal =
