@@ -17,6 +17,7 @@ Everything works offline with no account. There are no analytics, ads or crash r
 **Library**
 
 - Reads the folders you grant and never changes your files. It uses embedded tags and MusicBrainz IDs, and rescans only what changed.
+- For the best similar-song queues, tag with [MusicBrainz Picard](https://picard.musicbrainz.org/) and turn on **Use genres from MusicBrainz** (Options → Genres). Tags from beets or typed by hand also work.
 - Artists, Albums, Songs and Playlists, with Recent and Most played views.
 - Search that tolerates typos and accents.
 

@@ -1,6 +1,38 @@
 # Third-party notices
 
-Zest Music is licensed under GPL-3.0-or-later. The following library keeps its own license.
+Zest Music is licensed under GPL-3.0-or-later. The following data and library keep their own licenses.
+
+## MusicBrainz genre list
+
+The genre names in `scripts/genre-sources/musicbrainz-genres.txt` come from [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_Database/Download), fetched on 2026-12-31. The genre links in `scripts/genre-sources/musicbrainz-links.tsv` come from the core database dump of 2026-12-30. MusicBrainz core data is in the public domain (CC0).
+
+## beets lastgenre
+
+Zest Music bundles the genre list and alias patterns of the [beets](https://github.com/beetbox/beets) lastgenre plugin, from commit `675c129152d15eaa49852132716aa342450a0683`.
+
+```text
+The MIT License
+
+Copyright (c) 2010-2016 Adrian Sampson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
 
 ## jaudiotagger 3.0.1
 

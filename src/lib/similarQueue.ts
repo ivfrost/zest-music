@@ -1,4 +1,4 @@
-import { normalizeGenreText } from './genres';
+import { comparableGenres } from './genres';
 import {
   type GenreStats,
   MIN_SIMILARITY,
@@ -63,12 +63,7 @@ function buildGenreStats(songs: readonly SimilaritySong[]): GenreStats {
   let total = 0;
   for (const song of songs) {
     total += 1;
-    const unique = new Set(
-      song.genres
-        .map(normalizeGenreText)
-        .filter((genre): genre is string => Boolean(genre)),
-    );
-    for (const genre of unique) {
+    for (const genre of comparableGenres(song.genres)) {
       counts.set(genre, (counts.get(genre) ?? 0) + 1);
     }
   }

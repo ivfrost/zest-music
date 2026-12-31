@@ -1,3 +1,4 @@
+import { canonicalGenre } from '@/lib/genres';
 import {
   BEHAVIOR_BONUS_CAP,
   EXACT_GENRE_WEIGHT,
@@ -79,9 +80,9 @@ describe('similarity scoring', () => {
   it('weights rarer genres in the library above common ones', () => {
     const stats = {
       counts: new Map([
-        ['deathcore', 1],
-        ['post-hardcore', 50],
-        ['metalcore', 5],
+        [canonicalGenre('deathcore'), 1],
+        [canonicalGenre('post-hardcore'), 50],
+        [canonicalGenre('metalcore'), 5],
       ]),
       total: 100,
     };

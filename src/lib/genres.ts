@@ -1,3 +1,16 @@
+import {
+  BEETS_ALIASES,
+  GENRE_LINKS,
+  GENRE_NAMES,
+  MUSICBRAINZ_GENRE_COUNT,
+} from './genreData.generated';
+import {
+  ALIAS_OVERRIDES,
+  PLACEHOLDER_GENRES,
+  WEAK_GENRE_KEY,
+} from './genreOverrides';
+import { foldGenre, genreKey } from './genreText';
+
 /** Numeric ID3v1/Winamp genres (0–191) mapped to readable genre names. */
 export const ID3_GENRE_NAMES: readonly string[] = [
   'Blues',
@@ -257,6 +270,96 @@ export function serializeGenres(values: readonly string[]): string {
   return JSON.stringify(normalizeGenres(values));
 }
 
+const MUSICBRAINZ_KEYS = new Set(
+  GENRE_NAMES.slice(0, MUSICBRAINZ_GENRE_COUNT).map(genreKey),
+);
+const OVERRIDES = new Map(
+  ALIAS_OVERRIDES.map(([variant, genre]) => [
+    genreKey(variant),
+    genreKey(genre),
+  ]),
+);
+const ALIASES = BEETS_ALIASES.map(
+  ([pattern, template]) => [new RegExp(`^(?:${pattern})$`), template] as const,
+);
+const PLACEHOLDERS = new Set(PLACEHOLDER_GENRES.map(genreKey));
+const canonicalCache = new Map<string, string>();
+
+/** The replacement of the first beets pattern that matches the whole text. */
+function beetsAlias(folded: string): string | null {
+  for (const text of [folded, folded.replace(/\band\b/g, '&')]) {
+    for (const [pattern, template] of ALIASES) {
+      if (pattern.test(text)) return text.replace(pattern, template);
+    }
+  }
+  return null;
+}
+
+/**
+ * Comparison identity of one genre: our overrides first, then MusicBrainz
+ * names as they are, then beets aliases. Unknown names keep their own key.
+ * Not for storage or display.
+ */
+export function canonicalGenre(value: string): string {
+  const cached = canonicalCache.get(value);
+  if (cached !== undefined) return cached;
+
+  const folded = foldGenre(value);
+  const key = genreKey(folded);
+  let result = OVERRIDES.get(key);
+  if (result === undefined) {
+    const alias = MUSICBRAINZ_KEYS.has(key) ? null : beetsAlias(folded);
+    result = alias === null ? key : genreKey(alias);
+  }
+  canonicalCache.set(value, result);
+  return result;
+}
+
+export function isWeakGenre(genre: string): boolean {
+  return WEAK_GENRE_KEY.test(canonicalGenre(genre));
+}
+
+/** Names that stay whole even when they contain a separator. */
+const WHOLE_NAMES = new Set(
+  [...GENRE_NAMES, ...ID3_GENRE_NAMES, ...PLACEHOLDER_GENRES].map(genreKey),
+);
+
+/** Replacement characters, stray control codes and UTF-8 read as Latin-1. */
+const BROKEN_TEXT =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: finds them.
+  /[\ufffd\u0001-\u0008\u000e-\u001f\u007f-\u009f]|[ÃÐ][\u0080-\u00bf]|â€/;
+const ONLY_PUNCTUATION = /^[\s!-/:-@[-`{-~‐-―…]*$/;
+const URL_TEXT = /https?:\/\/|www\./i;
+
+function splitSlashes(part: string): string[] {
+  if (URL_TEXT.test(part)) return [];
+  const folded = foldGenre(part);
+  if (WHOLE_NAMES.has(genreKey(folded)) || beetsAlias(folded) !== null)
+    return [part];
+  return part.split('/');
+}
+
+/**
+ * The genres of one track as compared for similarity: multi-value tags are
+ * split, junk is dropped and the rest is canonical and unique.
+ */
+export function comparableGenres(values: readonly string[]): string[] {
+  const result = new Set<string>();
+  const parts = values
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: ID3 null.
+    .flatMap(value => value.split(/[\u0000;,；]/))
+    .flatMap(splitSlashes);
+  for (const part of parts) {
+    if (BROKEN_TEXT.test(part) || ONLY_PUNCTUATION.test(part)) continue;
+    const readable = normalizeGenre(part);
+    if (!readable) continue;
+    const genre = canonicalGenre(readable);
+    if (!PLACEHOLDERS.has(genre)) result.add(genre);
+    if (result.size >= MAX_GENRES_PER_SONG) break;
+  }
+  return [...result];
+}
+
 export type GenreTaxonomy = {
   parent: string | null;
   subfamily: string | null;
@@ -270,7 +373,7 @@ function addTaxonomy(
   genres: readonly string[],
 ): void {
   for (const genre of genres) {
-    GENRE_TAXONOMY.set(normalizeGenreText(genre), { parent, subfamily });
+    GENRE_TAXONOMY.set(canonicalGenre(genre), { parent, subfamily });
   }
 }
 
@@ -570,17 +673,79 @@ addTaxonomy('blues', 'blues', [
 
 export function genreTaxonomy(genre: string): GenreTaxonomy {
   return (
-    GENRE_TAXONOMY.get(normalizeGenreText(genre)) ?? {
+    GENRE_TAXONOMY.get(canonicalGenre(genre)) ?? {
       parent: null,
       subfamily: null,
     }
   );
 }
 
+type Placement = { families: Set<string>; parents: Set<string> };
+
+/**
+ * Places the genres our tiers lack, one step from their MusicBrainz parents.
+ * A parent that is itself top-level or broad relates nothing: two kinds of
+ * "rock" share no family just because both are rock.
+ */
+function placeLinkedGenres(): ReadonlyMap<string, Placement> {
+  const links = GENRE_LINKS.map(([child, parent]) => [
+    canonicalGenre(child),
+    canonicalGenre(parent),
+  ]);
+  const children = new Set(links.map(([child]) => child));
+  const parents = new Set(links.map(([, parent]) => parent));
+  /** A genre that is narrow enough to be the head of a family. */
+  const heads = (genre: string) =>
+    children.has(genre) && !GENRE_TAXONOMY.has(genre);
+  const placements = new Map<string, Placement>();
+  const placement = (genre: string) => {
+    const found = placements.get(genre) ?? {
+      families: new Set<string>(),
+      parents: new Set<string>(),
+    };
+    placements.set(genre, found);
+    return found;
+  };
+
+  for (const [child, parent] of links) {
+    if (GENRE_TAXONOMY.has(child)) continue;
+    const own = placement(child);
+    const tier = GENRE_TAXONOMY.get(parent);
+    if (tier?.parent) own.parents.add(tier.parent);
+    if (tier?.subfamily) own.families.add(tier.subfamily);
+    else if (heads(parent)) own.families.add(`mb:${parent}`);
+    if (parents.has(child)) own.families.add(`mb:${child}`);
+  }
+  return placements;
+}
+
+const LINKED_GENRES = placeLinkedGenres();
+
+/** The families that make two genres related. Our tiers give exactly one. */
+export function genreFamilies(genre: string): readonly string[] {
+  const key = canonicalGenre(genre);
+  const tier = GENRE_TAXONOMY.get(key);
+  if (tier) return tier.subfamily ? [tier.subfamily] : [];
+  return [...(LINKED_GENRES.get(key)?.families ?? [])];
+}
+
+export function genreParents(genre: string): readonly string[] {
+  const key = canonicalGenre(genre);
+  const tier = GENRE_TAXONOMY.get(key);
+  if (tier) return tier.parent ? [tier.parent] : [];
+  return [...(LINKED_GENRES.get(key)?.parents ?? [])];
+}
+
+/** A tag such as "rock" or "metal" that only names a top tier. */
+export function isBroadGenre(genre: string): boolean {
+  const tier = GENRE_TAXONOMY.get(canonicalGenre(genre));
+  return tier !== undefined && tier.subfamily === null;
+}
+
 export function genreParent(genre: string): string | null {
-  return genreTaxonomy(genre).parent;
+  return genreParents(genre)[0] ?? null;
 }
 
 export function genreSubfamily(genre: string): string | null {
-  return genreTaxonomy(genre).subfamily;
+  return genreFamilies(genre)[0] ?? null;
 }
