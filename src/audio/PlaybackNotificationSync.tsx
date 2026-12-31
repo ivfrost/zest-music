@@ -103,13 +103,17 @@ export function PlaybackNotificationSync() {
     wantsPlayRef.current = wantsPlay;
 
     if (!currentUri) {
-      controlsApplied.current = false;
       lastSentElapsed.current = 0;
       if (progressTimer.current != null) {
         clearInterval(progressTimer.current);
         progressTimer.current = null;
       }
-      enqueueNotification(() => PlaybackNotificationManager.hide());
+      // Hiding drops the controls. Reset the flag in queue order, or an update
+      // queued before the hide marks them as applied again.
+      enqueueNotification(() => {
+        controlsApplied.current = false;
+        return PlaybackNotificationManager.hide();
+      });
       return;
     }
 

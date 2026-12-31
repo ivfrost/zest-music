@@ -230,3 +230,38 @@ diff --git a/node_modules/react-native-audio-api/common/cpp/audioapi/core/source
    if (fileSource_ != nullptr) {
      fileSource_->bindMediaElementSource(bindingId_);
    }
+diff --git a/node_modules/react-native-audio-api/android/src/main/java/com/swmansion/audioapi/system/ForegroundServiceManager.kt b/node_modules/react-native-audio-api/android/src/main/java/com/swmansion/audioapi/system/ForegroundServiceManager.kt
+index b22a9fa..3e188be 100644
+--- a/node_modules/react-native-audio-api/android/src/main/java/com/swmansion/audioapi/system/ForegroundServiceManager.kt
++++ b/node_modules/react-native-audio-api/android/src/main/java/com/swmansion/audioapi/system/ForegroundServiceManager.kt
+@@ -56,6 +56,15 @@ object ForegroundServiceManager {
+     }
+   }
+ 
++  /**
++   * Ask for the foreground state again. Android takes an idle media service out of
++   * the foreground, and then stops it, without telling the subscribers.
++   */
++  @Synchronized
++  fun refresh() {
++    startServiceIfNeeded()
++  }
++
+   /**
+    * Get count of active subscribers
+    */
+diff --git a/node_modules/react-native-audio-api/android/src/main/java/com/swmansion/audioapi/system/notification/NotificationRegistry.kt b/node_modules/react-native-audio-api/android/src/main/java/com/swmansion/audioapi/system/notification/NotificationRegistry.kt
+index 78be381..b78a6f0 100644
+--- a/node_modules/react-native-audio-api/android/src/main/java/com/swmansion/audioapi/system/notification/NotificationRegistry.kt
++++ b/node_modules/react-native-audio-api/android/src/main/java/com/swmansion/audioapi/system/notification/NotificationRegistry.kt
+@@ -82,6 +82,10 @@ class NotificationRegistry(
+         Log.d(TAG, "Showing notification: $key (subscribed to foreground service)")
+       } else {
+         Log.d(TAG, "Updating notification: $key")
++        // Without the service, Android mutes playback once the app is hidden.
++        if (options?.hasKey("state") == true && options.getString("state") == "playing") {
++          ForegroundServiceManager.refresh()
++        }
+       }
+     } catch (e: Exception) {
+       Log.e(TAG, "Error showing notification $key: ${e.message}", e)
