@@ -1,48 +1,56 @@
 # Zest Music
 
-An offline-first music player for Android. The app scans granted folders, stores the library in SQLite, and plays files through `react-native-audio-api`. It supports background playback and a system media notification.
+A smart, offline-first music player for Android that plays the files already on your phone.
 
-Zest Music takes workflow inspiration from Vanilla Music. It targets a native Android interface. It handles workflow details such as the tap action for the current song and one-handed controls. It also plays another song without clearing the current queue.
+**Smart, with no network.** It learns what you play and skip, and builds queues of similar songs from your own library. All of this happens on your phone, with no account.
 
-Everything works offline with no account. There are no analytics, ads or crash reporting.
+**Richer when you want it.** [Online features](#online-features) are separate modules that need a network connection: artist pictures, synced lyrics, ListenBrainz and help finding music you don't have. Each is off until you turn it on or ask for it, and the player works without any of them.
+
+There are no ads, analytics or crash reporting.
+
+The design is Material 3 Expressive, in light and dark, built for one-handed use. Some workflow ideas come from Vanilla Music.
 
 ## Screenshots
 
-|    ![Songs](assets/screenshots/songs-v2.png)    | ![Artist](assets/screenshots/artist-v2.png) | ![Now playing](assets/screenshots/player-v2.png) |
-| :------------------------------------------: | :--------------------------------------: | :-------------------------------------------: |
-| **Songs**: mode and album filters, play all |    **Artist**: hero, albums, counts     |       **Now playing**: queue and seek        |
+| ![Artist page](assets/screenshots/artist-v3.png) | ![Playlists](assets/screenshots/playlists-v3.png) | ![Now playing](assets/screenshots/player-v3.png) |
+| :---: | :---: | :---: |
+| **Artist**: albums, play and shuffle | **Playlists**: Favorites and Discover | **Now playing**: queue, seek and similar songs |
 
 ## Features
 
 **Library**
 
-- Reads the folders you grant and never changes your files. It uses embedded tags and MusicBrainz IDs, and rescans only what changed.
-- Artists, Albums, Songs and Playlists, with Recent and Most played views.
+- Scans the folders you choose and never changes your files. It reads tags and MusicBrainz IDs, and rescans only what changed.
+- Browse artists, albums, songs and playlists. The first three have Recent and Most played views.
 - Search that tolerates typos and accents.
+- Playlists you can pin, reorder and give a cover.
 
 **Playback**
 
-- Background playback with a media notification. It pauses when headphones disconnect.
-- Full player with swipeable covers, an up-next queue, shuffle, repeat and fine seeking.
-- Lyrics from `.lrc` files or tags, with optional download.
+- Plays in the background with media controls, and pauses when headphones disconnect.
+- Swipe the cover to change songs. Hold the seek bar for fine seeking.
+- Play next or add to the queue without losing it. You choose what tapping the current song does.
+- Lyrics from `.lrc` files or tags.
 
 **Listening**
 
-- A star adds a song to Favorites.
-- Play and skip counts stay on the device. A play counts at half the song or 4 minutes. A skip is a change of song in the first 30 seconds.
-- **Play similar songs** builds a queue from your own library, using genres, artists and what you play.
-- **Export to file** and **Import from file** move Favorites and listening history between phones. The file is not encrypted.
+- Star a song to add it to Favorites.
+- Play and skip counts stay on the phone. A play counts at half the song or 4 minutes, and a skip is changing songs in the first 30 seconds.
+- **Play similar songs** builds a queue from your own library, using genres, artists and your listening.
+- Export Favorites and listening history to a file, and import it on a new phone. The file is not encrypted.
+
+It scans AAC, AIFF, APE, ASF, CAF, DSD, FLAC, M4A, MP1–3, MP4, Musepack, Ogg, Opus, WAV, WMA and WavPack. Whether a file plays depends on your phone's decoders.
 
 ## Online features
 
-Nothing is sent unless you turn a feature on or ask for it. Any service you contact sees your IP address.
+Each of these needs a network connection and works on its own. Nothing is sent unless you turn a feature on or ask for it. Any service you contact sees your IP address.
 
 | Feature | Service | What it does |
 | --- | --- | --- |
 | Artist images | MusicBrainz, Wikidata, Wikimedia Commons | Finds artist pictures. Deezer is a separate fallback. |
 | Lyrics download | LRCLIB | Finds synced lyrics for songs without them. |
-| ListenBrainz | listenbrainz.org | Sends listens and Favorites, imports Favorites and shows recommendations. **Listens and favorited tracks are public.** |
-| Find it | MusicBrainz, Bandcamp | Looks for where to get a recommended song you don't have. |
+| ListenBrainz | listenbrainz.org | Syncs listens and Favorites, imports Favorites and recommends music in Discover. **Listens and favorited tracks are public.** |
+| Find it | MusicBrainz, Bandcamp | Looks for where to get a recommended song you don't have. You can also keep it in a wishlist. |
 | External search | An app or browser you choose | Passes on your search words. |
 
 The Privacy screen in Settings lists what each one sends. The ListenBrainz token is kept in secure storage. The token and listening history are excluded from phone backups.
@@ -88,8 +96,10 @@ Queue, shuffle order, repeat mode and position are saved and restored after a re
 You need Node and the Android SDK. Expo Go does not run this app.
 
 ```bash
+git clone https://github.com/ivfrost/zest-music.git
+cd zest-music
 npm install
-npx expo run:android
+npx expo run:android   # build and start on a device or emulator
 npm test
 ```
 
@@ -99,13 +109,12 @@ Releases follow [Semantic Versioning](https://semver.org/) and use `vMAJOR.MINOR
 
 1. Update `expo.version` in `app.json` and `version` in `package.json`.
 2. Increment `expo.android.versionCode` (integer) and `expo.ios.buildNumber` (string) in `app.json`.
-3. Add a `CHANGELOG.md` entry for the version.
-4. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`. Attach `android/app/build/outputs/apk/release/app-release.apk` to the GitHub release.
+3. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`. Attach `android/app/build/outputs/apk/release/app-release.apk` to the GitHub release.
 
 ## License
 
 Copyright © 2026 ivfrost.
 
-Zest Music is free software under the GNU General Public License, version 3 or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE).
+Zest Music is free software under the GNU General Public License, version 3 or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE). Version 1.0.0, and source published before the change to GPL, stays available under Apache-2.0.
 
 Third-party code with its own terms is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
