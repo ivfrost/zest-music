@@ -14,7 +14,7 @@ internal class ModelFile(val role: String, val url: String, val size: Long, val 
 /** One directory per direction, such as ru-en, holding a file per role. */
 internal class ModelStore(private val root: File) {
   fun installed(): List<String> =
-    root.list()?.filter { !it.endsWith(PARTIAL) }?.sorted() ?: emptyList()
+    root.list()?.filter { PAIR.matches(it) && usable(it) }?.sorted() ?: emptyList()
 
   fun remove(pair: String) {
     directory(pair).deleteRecursively()
@@ -27,7 +27,7 @@ internal class ModelStore(private val root: File) {
     partial.deleteRecursively()
     if (!partial.mkdirs()) throw IOException("No room for the model")
     try {
-      files.forEach { fetch(it, File(partial, it.role)) }
+      files.forEach { fetch(it, File(partial, fileName(it.role))) }
       target.deleteRecursively()
       if (!partial.renameTo(target)) throw IOException("Could not keep the model")
     } finally {
@@ -38,9 +38,9 @@ internal class ModelStore(private val root: File) {
   /** The engine's settings for a downloaded direction, or null without it. */
   fun config(pair: String): String? {
     val directory = directory(pair)
-    if (!directory.isDirectory) return null
-    fun path(role: String) = File(directory, role).absolutePath
-    val split = File(directory, "srcVocab").exists()
+    if (!usable(pair)) return null
+    fun path(role: String) = File(directory, fileName(role)).absolutePath
+    val split = File(directory, fileName("srcVocab")).exists()
     val source = path(if (split) "srcVocab" else "vocab")
     val target = path(if (split) "trgVocab" else "vocab")
     return """
@@ -60,6 +60,14 @@ internal class ModelStore(private val root: File) {
       quiet-translation: true
       gemm-precision: int8shiftAlphaAll
     """.trimIndent()
+  }
+
+  private fun usable(pair: String) = File(directory(pair), fileName("model")).exists()
+
+  /** The engine tells a file's format from its extension. */
+  private fun fileName(role: String) = when (role) {
+    "model", "lexicalShortlist" -> "$role.bin"
+    else -> "$role.spm"
   }
 
   private fun directory(pair: String): File {
