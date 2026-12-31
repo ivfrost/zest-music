@@ -53,14 +53,19 @@ export function PlayButton({
   const isCircle = variant === 'circle';
   const resolvedIconSize =
     iconSize ?? (isCircle ? Math.round(size * 0.45) : 20);
+  // Material 3 swaps the colors of a disabled button. Fading the filled one
+  // leaves its dark label on a muddy fill in the dark theme.
   const backgroundColor =
     tone === 'flat'
       ? 'transparent'
-      : tone === 'tonal'
-        ? colors.primaryContainer
-        : colors.primary;
-  const contentColor =
-    tone === 'flat'
+      : disabled
+        ? withAlpha(colors.onSurface, 0.12)
+        : tone === 'tonal'
+          ? colors.primaryContainer
+          : colors.primary;
+  const contentColor = disabled
+    ? withAlpha(colors.onSurface, 0.38)
+    : tone === 'flat'
       ? colors.primary
       : tone === 'tonal'
         ? colors.onPrimaryContainer
@@ -105,7 +110,6 @@ export function PlayButton({
           justifyContent: 'center',
           backgroundColor,
           borderRadius: radius,
-          opacity: disabled ? 0.38 : 1,
           ...(isCircle
             ? { width: size, height: size }
             : {
