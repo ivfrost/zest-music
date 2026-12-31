@@ -546,11 +546,7 @@ export default function PlaylistDetailScreen() {
                   artworkUri={release?.artworkUri ?? null}
                   durationSeconds={song.duration}
                   highlighted={isCurrent}
-                  iconColor={
-                    isCurrent
-                      ? colors.onSecondaryContainer
-                      : colors.onSurfaceVariant
-                  }
+                  iconColor={colors.onSurfaceVariant}
                   rippleColor={rippleColor}
                   background={colors.surfaceContainerLow}
                   dragFrom={dragFrom}
