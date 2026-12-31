@@ -195,14 +195,19 @@ function LyricLines({
   const [isFollowing, setIsFollowing] = useState(true);
 
   const follow = useCallback(() => {
-    if (!isFollowing || current < 0) return;
+    if (!isFollowing || !lyrics.synced) return;
+    // Before the first line is sung, the song is at the top.
+    if (current < 0) {
+      scrollRef.current?.scrollTo({ y: 0, animated: !reducedMotion });
+      return;
+    }
     const line = lineLayouts.current.get(current);
     if (!line) return;
     scrollRef.current?.scrollTo({
       y: Math.max(0, line.y - (viewportHeight.current - line.height) / 2),
       animated: !reducedMotion,
     });
-  }, [current, isFollowing, reducedMotion]);
+  }, [current, isFollowing, lyrics.synced, reducedMotion]);
   useEffect(follow, [follow]);
   // Lines that go away under a finger never report it lifting.
   useEffect(() => () => onTouchingChange(false), []);
