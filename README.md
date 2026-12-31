@@ -63,7 +63,7 @@ Each of these needs a network connection and works on its own. Nothing is sent u
 | English titles and names | MusicBrainz | Finds published titles and names, and the language of a song's lyrics from its recording ID. Lyric text is not sent. Off until you agree, and you can turn it off in Settings. |
 | ListenBrainz | listenbrainz.org | Syncs listens and Favorites, imports Favorites and recommends music in Discover. **Listens and favorited tracks are public.** |
 | Find it | MusicBrainz, Bandcamp | Looks for where to get a recommended song you don't have. You can also keep it in a wishlist. |
-| External search | An app or browser you choose | Passes on your search words. |
+| External search | An app or browser you choose | Passes on your search words, or a song title and artist name, to a YouTube search. |
 
 The Privacy screen in Settings lists what each one sends. The ListenBrainz token is kept in secure storage. The token and listening history are excluded from phone backups.
 
@@ -107,7 +107,7 @@ Queue, shuffle order, repeat mode and position are saved and restored after a re
 
 You need Node, the Android SDK and the Android NDK. Expo Go does not run this app.
 
-The translation engine is a Git submodule, and the commands below fetch it. The first build of the engine also downloads the PCRE2 source.
+The translation engine is a Git submodule, and the commands below fetch it. The first build of the engine also downloads the PCRE2 source and checks its hash. To build without that download, set `ZEST_PCRE2_SOURCE_DIR` to an unpacked copy of PCRE2 10.39.
 
 ```bash
 git clone https://github.com/ivfrost/zest-music.git
@@ -125,7 +125,7 @@ Releases follow [Semantic Versioning](https://semver.org/) and use `vMAJOR.MINOR
 
 1. Update `expo.version` in `app.json` and `version` in `package.json`.
 2. Increment `expo.android.versionCode` (integer) and `expo.ios.buildNumber` (string) in `app.json`.
-3. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`. Attach `android/app/build/outputs/apk/release/app-release.apk` to the GitHub release.
+3. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`. Attach `android/app/build/outputs/apk/release/app-release.apk`, `LICENSE` and `THIRD_PARTY_NOTICES.md` to the GitHub release.
 
 ## License
 
