@@ -982,21 +982,28 @@ export function FullPlayer({
           )}
         </CoverStrip>
 
-        <View className="mt-8 w-full">
-          <View className="flex-row items-center gap-2">
+        {/* The line under the title is always there, so a translation never
+            moves what is below. The smaller top margin pays for it. */}
+        <View className="mt-5 w-full">
+          <View className="flex-row items-start gap-2">
             <View className="min-w-0 flex-1">
-              <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
-                {title}
-              </MarqueeText>
-              {shownTitle.value && shownTitle.value !== title ? (
-                <Animated.View style={shownTitle.style}>
-                  <MarqueeText textClassName="text-title-medium text-on-surface-variant">
-                    {shownTitle.value}
-                  </MarqueeText>
-                </Animated.View>
-              ) : null}
+              <View style={{ height: 28 }}>
+                <MarqueeText textClassName="text-title-large font-semibold tracking-tight text-on-surface">
+                  {title}
+                </MarqueeText>
+              </View>
+              <View style={{ height: 24 }}>
+                {shownTitle.value && shownTitle.value !== title ? (
+                  <Animated.View style={shownTitle.style}>
+                    <MarqueeText textClassName="text-title-medium text-on-surface-variant">
+                      {shownTitle.value}
+                    </MarqueeText>
+                  </Animated.View>
+                ) : null}
+              </View>
             </View>
-            <View className="flex-row">
+            {/* Centered on the title, not on both lines. */}
+            <View className="flex-row" style={{ marginTop: -6 }}>
               {onPlaySimilar ? (
                 <IconButton
                   icon={{

@@ -157,7 +157,7 @@ export function LyricsOverlay({
               ? { ios: 'xmark', android: 'close', web: 'close' }
               : { ios: 'quote.bubble', android: 'lyrics', web: 'lyrics' }
           }
-          size={20}
+          size={24}
           tintColor={BRIGHT}
         />
       </OverlayButton>
@@ -256,7 +256,8 @@ function LyricLines({
                   lineLayouts.current.set(index, { y, height });
                   if (isCurrent) follow();
                 }}
-                className="py-2"
+                // Pairs need more air between them than within them.
+                className={line.translation ? 'py-3' : 'py-2'}
               >
                 <Animated.View
                   style={{
@@ -277,7 +278,7 @@ function LyricLines({
                   </Text>
                   {line.translation ? (
                     <Text
-                      className="mt-0.5 text-center text-body-medium"
+                      className="mt-0.5 text-center text-body-medium italic"
                       style={{ color: BRIGHT, opacity: DIMMED_OPACITY }}
                     >
                       {line.translation}

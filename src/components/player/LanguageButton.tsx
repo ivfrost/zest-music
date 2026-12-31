@@ -63,9 +63,11 @@ export function LanguageButton({
   const [asking, setAsking] = useState(false);
   const [picking, setPicking] = useState(false);
   const { problem, blocked, on, label } = translation;
-  const ink = on ? colors.onPrimaryContainer : BRIGHT;
   const [from, to] = label.split(' → ');
   const needsDownload = problem === 'missing-pack';
+  // Waiting for a download is not being switched on.
+  const lit = on && !needsDownload;
+  const ink = lit ? colors.onPrimaryContainer : BRIGHT;
   const offline = !!explaining?.offline && needsDownload;
   const explanation = needsDownload
     ? {
@@ -90,13 +92,8 @@ export function LanguageButton({
       return;
     }
     if (on) {
-      const shown =
-        translation.title ||
-        translation.lyrics ||
-        translation.albumTitle ||
-        Object.keys(translation.artistNames).length > 0;
-      // Nothing to turn off: offer what is missing instead.
-      if (needsDownload && !shown) {
+      // It looks on but cannot do its work: offer what is missing.
+      if (needsDownload) {
         explain();
         return;
       }
@@ -147,10 +144,10 @@ export function LanguageButton({
             : `Translate, ${label}`
         }
         accessibilityHint="Long press to choose languages"
-        accessibilityState={{ selected: on }}
+        accessibilityState={{ selected: lit }}
         onPress={press}
         onLongPress={() => setPicking(true)}
-        color={on ? colors.primaryContainer : BUTTON_BACKING}
+        color={lit ? colors.primaryContainer : BUTTON_BACKING}
         dimmed={blocked}
         style={{
           position: 'absolute',
@@ -167,7 +164,17 @@ export function LanguageButton({
         </Text>
         {/* The spinner takes the arrow's place, so the pill never grows. */}
         {translation.downloading ? (
-          <ActivityIndicator size={16} color={ink} />
+          <ActivityIndicator size={20} color={ink} />
+        ) : needsDownload ? (
+          <SymbolView
+            name={{
+              ios: 'arrow.down.circle',
+              android: 'download',
+              web: 'download',
+            }}
+            size={20}
+            tintColor={ink}
+          />
         ) : (
           <SymbolView
             name={{
@@ -175,7 +182,7 @@ export function LanguageButton({
               android: 'arrow_forward',
               web: 'arrow_forward',
             }}
-            size={16}
+            size={20}
             tintColor={ink}
           />
         )}
@@ -201,9 +208,12 @@ export function LanguageButton({
           ...(offline ? ['Connect to the internet to download it.'] : []),
         ]}
         confirmLabel={offline ? 'OK' : (explanation?.action ?? 'OK')}
-        cancelLabel="Close"
+        cancelLabel={needsDownload && on ? 'Turn off' : 'Close'}
         onConfirm={act}
-        onClose={() => setExplaining(null)}
+        onClose={() => {
+          setExplaining(null);
+          if (needsDownload && on) translation.setOn(false);
+        }}
       />
       <ConsentDialog
         visible={asking}

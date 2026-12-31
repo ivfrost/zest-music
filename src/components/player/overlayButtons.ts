@@ -2,8 +2,8 @@
 export const BUTTON_BACKING = 'rgba(0, 0, 0, 0.65)';
 export const BRIGHT = '#ffffff';
 export const PRESSED = 'rgba(255, 255, 255, 0.24)';
-/** What is drawn. The area that takes a touch is larger. */
-export const BUTTON_SIZE = 36;
+/** Material 3's small button. The area that takes a touch is 48dp. */
+export const BUTTON_SIZE = 40;
 export const TOUCH_SIZE = 48;
 export const BUTTON_INSET = 8;
 /** Where a touch area sits so that its button is BUTTON_INSET from the edge. */

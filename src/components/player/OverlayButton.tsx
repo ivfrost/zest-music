@@ -48,13 +48,13 @@ export function OverlayButton({
           style={{
             height: BUTTON_SIZE,
             width: round ? BUTTON_SIZE : undefined,
-            paddingHorizontal: round ? 0 : 12,
+            paddingHorizontal: round ? 0 : 16,
             borderRadius: BUTTON_SIZE / 2,
             overflow: 'hidden',
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 6,
+            gap: 8,
             backgroundColor: color,
             opacity: dimmed ? 0.5 : 1,
           }}

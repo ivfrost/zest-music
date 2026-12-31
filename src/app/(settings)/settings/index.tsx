@@ -262,14 +262,16 @@ export default function SettingsScreen() {
 
             {Platform.OS === 'android' ? (
               <Section title="Translation">
-                <View className="rounded-md3-xl bg-surface-container p-4">
-                  <Text className="text-body-large text-on-surface leading-tight">
-                    Translate into
-                  </Text>
-                  <Text className="mt-1 text-body-medium text-on-surface-variant">
-                    Titles and lyrics, translated on this phone.
-                  </Text>
-                  <View className="mt-3 items-start">
+                <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+                  <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                    <View className="flex-1">
+                      <Text className="text-body-large text-on-surface">
+                        Translate into
+                      </Text>
+                      <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                        Translated on this phone.
+                      </Text>
+                    </View>
                     <FilterDropdown
                       label={targetLanguage}
                       options={TRANSLATION_LANGUAGES.map(item => item.label)}
@@ -287,29 +289,30 @@ export default function SettingsScreen() {
                       accessibilityLabel={`Translate into, ${targetLanguage}`}
                     />
                   </View>
-                </View>
-                <View className="mt-3 min-h-[72px] flex-row items-center gap-4 rounded-md3-xl bg-surface-container px-4 py-2">
-                  <View className="flex-1">
-                    <Text className="text-body-large text-on-surface">
-                      Look up names on MusicBrainz
-                    </Text>
-                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      Published titles and names, and the language of lyrics.
-                    </Text>
+                  <RowSeparator dividerColor={dividerColor} />
+                  <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                    <View className="flex-1">
+                      <Text className="text-body-large text-on-surface">
+                        Look up names on MusicBrainz
+                      </Text>
+                      <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                        Published titles and names, and the language of lyrics.
+                      </Text>
+                    </View>
+                    <MaterialSwitch
+                      accessibilityLabel="Look up names on MusicBrainz"
+                      value={preferences.musicBrainzLookup}
+                      onValueChange={value => {
+                        if (value) {
+                          setConsentDialog('lookup');
+                          return;
+                        }
+                        void updatePreferences({ musicBrainzLookup: false });
+                      }}
+                    />
                   </View>
-                  <MaterialSwitch
-                    accessibilityLabel="Look up names on MusicBrainz"
-                    value={preferences.musicBrainzLookup}
-                    onValueChange={value => {
-                      if (value) {
-                        setConsentDialog('lookup');
-                        return;
-                      }
-                      void updatePreferences({ musicBrainzLookup: false });
-                    }}
-                  />
+                  <LanguagePackList dividerColor={dividerColor} />
                 </View>
-                <LanguagePackList />
               </Section>
             ) : null}
 
