@@ -1,0 +1,10 @@
+[
+  {
+    "label": "Apksim: current APK",
+    "command": "/var/home/ivfrost/.local/bin/zed-apksim",
+    "args": [],
+    "reveal": "no_focus",
+    "use_new_terminal": true,
+    "allow_concurrent_runs": false
+  }
+]
