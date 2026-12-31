@@ -31,6 +31,7 @@ The Privacy screen in Settings lists what each service receives.
 - Artists, Albums and Songs tabs include an All / Recent / Most played dropdown driven by persisted play counts. Recent lists can show the last played time for each item.
 - Artist names that differ only by case, compatibility form or whitespace refer to one artist. Duplicate rows merge on refresh.
 - The song long-press menu adds to a playlist, enqueues, plays next or plays now.
+- The full player draws a soft glow in the cover's dominant color behind the artwork. The color is computed on the device, and Settings can turn the glow off.
 - The Playlists tab creates playlists and adds songs from the song long-press menu. The app cannot delete the built-in Favorites playlist, which stays pinned first. Long-press a playlist to rename it, choose an automatic or custom cover, or delete it. Open a playlist to play it, drag the handle to reorder songs, or long-press a song to remove it.
 - Tapping an album anywhere filters the Songs tab behind a dismissible chip.
 - The artist page shows a rounded-square hero image, play and shuffle actions, an album list and library counts. Album rows show the release year when the tags include it, and the album list sorts newest first. After an upgrade, the app reindexes the library once to backfill release years from tags.

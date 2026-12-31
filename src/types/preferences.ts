@@ -22,6 +22,8 @@ export const AppPreferencesSchema = z.object({
   currentPlayingTapBehavior: TapBehaviorSchema.default('none'),
   externalSearchTarget: ExternalSearchTargetSchema.default('youtube'),
   showLastPlayedTime: z.boolean().default(true),
+  // Halo behind the large artwork, in the cover's color. Android only.
+  artworkGlow: z.boolean().default(true),
   // Lyrics over the artwork, kept across songs.
   showLyrics: z.boolean().default(false),
   // Opt-in through the consent dialog: asks LRCLIB for synced lyrics.

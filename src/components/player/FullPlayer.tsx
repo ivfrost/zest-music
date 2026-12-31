@@ -58,6 +58,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { ArtworkGlow } from './ArtworkGlow';
 import { type CoverQueue, CoverStrip } from './CoverStrip';
 import { type LyricsGuard, LyricsOverlay } from './LyricsOverlay';
 
@@ -915,33 +916,41 @@ export function FullPlayer({
         className="flex-1 items-center justify-center px-8 py-6"
         style={{ paddingBottom: PLAYER_HEADER_HEIGHT + spacing.lg }}
       >
-        <CoverStrip
-          // A new queue starts from a fresh strip.
-          queue={queueCovers}
-          artworkUri={artworkUri}
-          size={artworkSize}
-          colors={colors}
-          onSettle={onSettleSlot}
-        >
-          {({ gesture, slideStyle }) =>
-            lyrics ? (
-              <LyricsOverlay
-                trackKey={trackKey}
-                swipeGesture={gesture}
-                slideStyle={slideStyle}
-                lyrics={lyrics}
-                open={lyricsOpen}
-                onToggle={toggleLyrics}
-                artworkUri={artworkUri}
-                size={artworkSize}
-                onSeek={onSeek}
-                onTouchingChange={touching => {
-                  lyricsGuard.current.touching = touching;
-                }}
-              />
-            ) : null
-          }
-        </CoverStrip>
+        <View style={{ width: artworkSize, height: artworkSize }}>
+          {/* Behind the strip, so it stays put while covers slide. */}
+          <ArtworkGlow
+            artworkUri={artworkUri}
+            isShown={isExpanded}
+            colors={colors}
+          />
+          <CoverStrip
+            // A new queue starts from a fresh strip.
+            queue={queueCovers}
+            artworkUri={artworkUri}
+            size={artworkSize}
+            colors={colors}
+            onSettle={onSettleSlot}
+          >
+            {({ gesture, slideStyle }) =>
+              lyrics ? (
+                <LyricsOverlay
+                  trackKey={trackKey}
+                  swipeGesture={gesture}
+                  slideStyle={slideStyle}
+                  lyrics={lyrics}
+                  open={lyricsOpen}
+                  onToggle={toggleLyrics}
+                  artworkUri={artworkUri}
+                  size={artworkSize}
+                  onSeek={onSeek}
+                  onTouchingChange={touching => {
+                    lyricsGuard.current.touching = touching;
+                  }}
+                />
+              ) : null
+            }
+          </CoverStrip>
+        </View>
 
         <View className="mt-8 w-full">
           <View className="flex-row items-center gap-2">

@@ -16,6 +16,8 @@ export const releases = sqliteTable('releases', {
   title: text('title').notNull(),
   type: text('type', { enum: ['single', 'album', 'ep', 'unknown'] }).notNull(),
   artworkUri: text('artwork_uri'),
+  // #RRGGBB of the cover, '' when it has none usable, null if not computed.
+  artworkColor: text('artwork_color'),
   musicBrainzId: text('musicbrainz_id'),
   musicBrainzReleaseGroupId: text('musicbrainz_release_group_id'),
   releaseYear: integer('release_year'),
