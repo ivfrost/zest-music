@@ -3,6 +3,14 @@
 All notable changes to Zest Music are recorded here. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The license is now GPL-3.0-or-later. Version 1.0.0 is the last version
+  released under Apache-2.0. That release, and source code published before
+  this change, stays available under Apache-2.0.
+
 ## [1.0.0] - 2026-12-28
 
 First public release.

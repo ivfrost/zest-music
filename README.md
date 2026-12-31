@@ -104,4 +104,8 @@ Releases follow [Semantic Versioning](https://semver.org/) and use `vMAJOR.MINOR
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Copyright © 2026 ivfrost.
+
+Zest Music is free software under the GNU General Public License, version 3 or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE).
+
+Third-party code with its own terms is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
