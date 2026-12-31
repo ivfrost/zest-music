@@ -1,6 +1,10 @@
 # Third-party notices
 
-Zest Music is licensed under GPL-3.0-or-later. The following library keeps its own license.
+Zest Music is licensed under GPL-3.0-or-later. The following code keeps its own license.
+
+## Translation engine
+
+Zest Music translates on the phone with the engine from [mozilla/translations](https://github.com/mozilla/translations). bergamot-translator is licensed under the Mozilla Public License 2.0, Marian under the MIT License, and PCRE2 under the BSD License. The source is the pinned submodule in `modules/translator/vendor/translations`. See [the module's notices](modules/translator/NOTICES.md).
 
 ## jaudiotagger 3.0.1
 
