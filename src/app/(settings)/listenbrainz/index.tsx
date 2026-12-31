@@ -1,4 +1,5 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
+import { FavoritesImport } from '@/components/FavoritesImport';
 import { PressableScale } from '@/components/PressableScale';
 import { TextField } from '@/components/TextField';
 import { ICON_SIZES } from '@/hooks/materialPalette';
@@ -136,6 +137,8 @@ export default function ListenBrainzScreen() {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Set by a successful connect, to offer the import once. */
+  const [offerImport, setOfferImport] = useState(false);
   const [cooling, setCooling] = useState(() => (engine?.syncWaitMs() ?? 0) > 0);
   useEffect(() => {
     if (!cooling) return;
@@ -162,6 +165,7 @@ export default function ListenBrainzScreen() {
       return;
     }
     setToken('');
+    setOfferImport(true);
     await sync();
   };
 
@@ -276,6 +280,12 @@ export default function ListenBrainzScreen() {
                   }
                 />
               </View>
+
+              <FavoritesImport
+                offer={offerImport}
+                onOffered={() => setOfferImport(false)}
+                disabled={status?.paused ?? false}
+              />
 
               <ActionButton
                 label="See what was sent"

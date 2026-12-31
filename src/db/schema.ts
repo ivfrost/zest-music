@@ -82,6 +82,8 @@ export const songPlaylists = sqliteTable(
       .notNull()
       .references(() => playlists.id, { onDelete: 'cascade' }),
     position: integer('position').notNull().default(0),
+    // When the song was added; an imported favorite keeps its original date.
+    addedAt: integer('added_at'),
   },
   t => [primaryKey({ columns: [t.songId, t.playlistId] })],
 );

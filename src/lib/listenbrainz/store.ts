@@ -9,6 +9,10 @@ export const LISTENBRAINZ_SCHEMA = `
     key TEXT PRIMARY KEY NOT NULL,
     value TEXT NOT NULL
   );
+  -- Plays restored from a backup file. They are never uploaded.
+  CREATE TABLE IF NOT EXISTS imported_plays (
+    play_log_id TEXT PRIMARY KEY NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS lb_listens (
     play_log_id TEXT PRIMARY KEY NOT NULL,
     sent INTEGER NOT NULL DEFAULT 0
@@ -97,7 +101,8 @@ export function createListenBrainzStore(db: SqlDatabase) {
   const notQueued = `
     FROM play_log p
     WHERE p.completed_at IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM lb_listens l WHERE l.play_log_id = p.id)`;
+      AND NOT EXISTS (SELECT 1 FROM lb_listens l WHERE l.play_log_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM imported_plays i WHERE i.play_log_id = p.id)`;
 
   // Re-key rows written with the old separator. Does nothing once done.
   for (const row of db.getAllSync<TrackInfo & { id: number }>(
@@ -138,7 +143,8 @@ export function createListenBrainzStore(db: SqlDatabase) {
     queueListen(playLogId: string): void {
       db.runSync(
         `INSERT OR IGNORE INTO lb_listens (play_log_id)
-         SELECT id FROM play_log WHERE id = ? AND completed_at IS NOT NULL`,
+         SELECT id FROM play_log WHERE id = ? AND completed_at IS NOT NULL
+           AND id NOT IN (SELECT play_log_id FROM imported_plays)`,
         playLogId,
       );
     },
@@ -218,7 +224,10 @@ export function createListenBrainzStore(db: SqlDatabase) {
          VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(stable_key) DO UPDATE SET
            score = excluded.score,
-           recording_mbid = COALESCE(excluded.recording_mbid, recording_mbid),
+           -- Revoke under the ID it was sent or imported with.
+           recording_mbid = CASE WHEN recording_msid IS NULL
+             THEN COALESCE(recording_mbid, excluded.recording_mbid)
+             ELSE recording_mbid END,
            revision = revision + 1,
            state = 'pending'`,
         favoriteKey(track),
@@ -233,6 +242,40 @@ export function createListenBrainzStore(db: SqlDatabase) {
       return (
         db.getFirstSync(
           'SELECT 1 AS n FROM lb_feedback WHERE stable_key = ? AND score = 1',
+          favoriteKey(track),
+        ) != null
+      );
+    },
+    /** ListenBrainz already has this one: record it as sent. */
+    markImported(
+      track: TrackInfo,
+      recordingMbid: string | null,
+      recordingMsid: string | null,
+    ): void {
+      db.runSync(
+        `INSERT INTO lb_feedback
+           (stable_key, artist, title, release_name, recording_mbid,
+            recording_msid, score, state)
+         VALUES (?, ?, ?, ?, ?, ?, 1, 'sent')
+         ON CONFLICT(stable_key) DO UPDATE SET
+           score = 1,
+           recording_mbid = excluded.recording_mbid,
+           recording_msid = excluded.recording_msid,
+           revision = revision + 1,
+           state = 'sent'`,
+        favoriteKey(track),
+        track.artist,
+        track.title,
+        track.release,
+        recordingMbid,
+        recordingMsid,
+      );
+    },
+    isRemovalPending(track: TrackInfo): boolean {
+      return (
+        db.getFirstSync(
+          `SELECT 1 AS n FROM lb_feedback
+           WHERE stable_key = ? AND score = 0 AND state != 'sent'`,
           favoriteKey(track),
         ) != null
       );

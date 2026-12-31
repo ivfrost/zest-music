@@ -1,4 +1,5 @@
 import { type ApiDeps, type ApiResult, createApi } from './api';
+import type { RemoteFavorite } from './importFavorites';
 import {
   type TrackInfo,
   buildListen,
@@ -17,6 +18,9 @@ const FIRST_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 15 * 60_000;
 export const OFFER_AT_FAVORITES = 3;
 const RECOMMENDATION_COUNT = 100;
+const FEEDBACK_PAGE = 100;
+/** Stops a server that never reports the end. */
+const MAX_FEEDBACK_PAGES = 100;
 /** Floors for what the user can trigger by hand, to spare their servers. */
 export const SYNC_COOLDOWN_MS = 60 * 1000;
 const FORCED_REFRESH_MIN_AGE_MS = 10 * 60 * 1000;
@@ -53,6 +57,10 @@ export type SyncStatus = {
 export type ConnectResult =
   | { ok: true; username: string }
   | { ok: false; reason: 'invalid' | 'network' };
+
+export type FavoritesResult =
+  | { ok: true; favorites: RemoteFavorite[] }
+  | { ok: false; reason: 'unavailable' | 'failed' };
 
 /** Thrown inside a flush to stop it; the queue is kept. */
 class StopFlush {
@@ -455,6 +463,69 @@ export function createListenBrainzSync(deps: SyncDeps) {
         emit();
       }
     },
+
+    /** The user's favorited tracks. Reads only; nothing is changed. */
+    async fetchFavorites(): Promise<FavoritesResult> {
+      if (!canSend()) return { ok: false, reason: 'unavailable' };
+      const signal = abort.signal;
+      const token = await tokens.get();
+      if (!token || signal.aborted) {
+        return { ok: false, reason: 'unavailable' };
+      }
+      const user = encodeURIComponent(store.getMeta('username') ?? '');
+      const favorites: RemoteFavorite[] = [];
+      try {
+        for (let page = 0; page < MAX_FEEDBACK_PAGES; page += 1) {
+          const result = await call(
+            signal,
+            token,
+            `/1/feedback/user/${user}/get-feedback?score=1&metadata=true&count=${FEEDBACK_PAGE}&offset=${page * FEEDBACK_PAGE}`,
+          );
+          if (result.status !== 200) return { ok: false, reason: 'failed' };
+          const entries = field(result.body, 'feedback');
+          if (!Array.isArray(entries)) return { ok: false, reason: 'failed' };
+          for (const entry of entries) {
+            const meta = field(entry, 'track_metadata');
+            const created = Number(field(entry, 'created'));
+            favorites.push({
+              recordingMbid:
+                text(field(entry, 'recording_mbid')) ??
+                text(field(field(meta, 'mbid_mapping'), 'recording_mbid')),
+              recordingMsid: text(field(entry, 'recording_msid')),
+              artist: text(field(meta, 'artist_name')),
+              title: text(field(meta, 'track_name')),
+              createdAt: created > 0 ? created * 1000 : null,
+            });
+          }
+          const total = Number(field(result.body, 'total_count')) || 0;
+          if (entries.length === 0 || favorites.length >= total) break;
+        }
+      } catch (error) {
+        if (!(error instanceof StopFlush)) throw error;
+        return { ok: false, reason: 'failed' };
+      } finally {
+        emit();
+      }
+      return { ok: true, favorites };
+    },
+
+    noteImported(
+      imported: readonly {
+        track: TrackInfo;
+        recordingMbid: string | null;
+        recordingMsid: string | null;
+      }[],
+    ): void {
+      if (store.getMeta('username') === null) return;
+      for (const item of imported) {
+        if (!isSubmittable(item.track)) continue;
+        store.markImported(item.track, item.recordingMbid, item.recordingMsid);
+      }
+      emit();
+    },
+
+    isRemovalPending: (track: TrackInfo): boolean =>
+      store.isRemovalPending(track),
 
     sentItems: () => ({
       listens: store.sentListens(200),

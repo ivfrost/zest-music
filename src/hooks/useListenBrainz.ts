@@ -57,5 +57,5 @@ export function useFavoriteSync() {
     [favoriteIds, tracksFor],
   );
 
-  return { noteFavoriteChange, favoritesToUpload };
+  return { noteFavoriteChange, favoritesToUpload, tracksFor };
 }

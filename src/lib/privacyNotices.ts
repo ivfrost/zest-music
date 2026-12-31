@@ -22,8 +22,10 @@ export type PrivacyServiceNotice = {
   sent: string;
 };
 
-export const LISTENING_DATA_PRIVACY_TEXT =
-  "Stored only on this device and not included in device backups, so it won't move to a new phone.";
+export const LISTENING_DATA_PRIVACY_TEXT = [
+  'Stored only on this device and not included in device backups. It moves to a new phone only if you export it to a file and import it there.',
+  'An exported file holds your Favorites and what you played, and when. It is not encrypted, so anyone or any app that can open the folder can read it, and a folder synced to a cloud service is copied there. Clearing history or removing the app does not delete exported files.',
+].join('\n\n');
 
 export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
   {
@@ -55,7 +57,7 @@ export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
     title: 'ListenBrainz',
     trigger: 'Off by default. On only after you connect an account.',
     service: 'ListenBrainz (api.listenbrainz.org)',
-    sent: 'Completed listens and Favorites, including earlier ones when you connect, favorite changes, artist and title lookups, your username to read recommendations and listen history, and track IDs to fetch their details. ListenBrainz sees your IP address.',
+    sent: 'Completed listens and Favorites, including earlier ones when you connect, favorite changes, artist and title lookups, your username to read recommendations, listen history and your favorited tracks, and track IDs to fetch their details. ListenBrainz sees your IP address.',
   },
   {
     id: 'lrclib',

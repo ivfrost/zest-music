@@ -451,6 +451,7 @@ export function clearListeningHistory(): void {
       DELETE FROM song_stats;
       DELETE FROM similar_queue_offers;
       DELETE FROM lb_listens;
+      DELETE FROM imported_plays;
     `);
   });
 }

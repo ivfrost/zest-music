@@ -395,6 +395,7 @@ export async function addSongsToPlaylist(
         songId,
         playlistId,
         position: start + index,
+        addedAt: Date.now(),
       })),
     )
     .onConflictDoNothing()
@@ -415,6 +416,7 @@ export async function addSongToPlaylist(
   db: LibraryDatabase,
   songId: string,
   playlistId: string,
+  addedAt = Date.now(),
 ): Promise<boolean> {
   const nextPosition = (
     await db
@@ -427,7 +429,7 @@ export async function addSongToPlaylist(
 
   const inserted = await db
     .insert(schema.songPlaylists)
-    .values({ songId, playlistId, position: nextPosition ?? 0 })
+    .values({ songId, playlistId, position: nextPosition ?? 0, addedAt })
     .onConflictDoNothing()
     .returning({ songId: schema.songPlaylists.songId });
 

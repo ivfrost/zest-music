@@ -515,3 +515,61 @@ describe('request code', () => {
     }
   });
 });
+
+describe('reading favorites back', () => {
+  const page = (offset: number, count: number, total: number) => ({
+    status: 200,
+    body: {
+      total_count: total,
+      feedback: Array.from({ length: count }, (_, i) => ({
+        created: 1000 + offset + i,
+        recording_mbid: `m${offset + i}`,
+        track_metadata: { artist_name: 'Artist', track_name: `T${offset + i}` },
+      })),
+    },
+  });
+  const reply = (url: string): Reply => {
+    const offset = Number(new URL(url).searchParams.get('offset'));
+    return page(offset, offset === 0 ? 100 : 20, 120);
+  };
+
+  it('reads nothing while disconnected or paused', async () => {
+    const t = setup(reply);
+    expect((await t.sync.fetchFavorites()).ok).toBe(false);
+    await t.connect();
+    t.sync.setPaused(true);
+    expect((await t.sync.fetchFavorites()).ok).toBe(false);
+    expect(t.requests).toEqual([]);
+  });
+
+  it('pages through them all and only reads', async () => {
+    const t = setup(reply);
+    await t.connect();
+    const result = await t.sync.fetchFavorites();
+    expect(result.ok && result.favorites).toHaveLength(120);
+    expect(result.ok && result.favorites[0]).toMatchObject({
+      recordingMbid: 'm0',
+      title: 'T0',
+      createdAt: 1_000_000,
+    });
+    expect(t.requests.every(r => r.url.includes('get-feedback'))).toBe(true);
+    expect(t.requests.every(r => r.body === undefined)).toBe(true);
+  });
+
+  it('unfavorites an imported track under the ID it was imported with', async () => {
+    const t = setup();
+    await t.connect();
+    t.sync.noteImported([
+      { track, recordingMbid: 'theirs', recordingMsid: null },
+    ]);
+    expect(t.sync.favoritesToUpload([track])).toEqual([]);
+    t.sync.onFavoriteChange([{ ...track, recordingMbid: 'mine' }], 0);
+    expect(t.sync.isRemovalPending(track)).toBe(true);
+    await t.sync.flush();
+    expect(t.requests.at(-1)?.body).toEqual({
+      recording_mbid: 'theirs',
+      score: 0,
+    });
+    expect(t.sync.isRemovalPending(track)).toBe(false);
+  });
+});

@@ -1,0 +1,1 @@
+ALTER TABLE `song_playlists` ADD `added_at` integer;

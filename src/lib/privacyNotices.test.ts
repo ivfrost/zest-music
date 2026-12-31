@@ -55,8 +55,16 @@ describe('privacy notices', () => {
   });
 
   it('states that listening data is local and excluded from backups', () => {
-    expect(LISTENING_DATA_PRIVACY_TEXT).toBe(
-      "Stored only on this device and not included in device backups, so it won't move to a new phone.",
+    expect(LISTENING_DATA_PRIVACY_TEXT).toContain(
+      'Stored only on this device and not included in device backups.',
+    );
+  });
+
+  it('says what an exported file exposes and what keeps it', () => {
+    expect(LISTENING_DATA_PRIVACY_TEXT).toContain('not encrypted');
+    expect(LISTENING_DATA_PRIVACY_TEXT).toContain('cloud');
+    expect(LISTENING_DATA_PRIVACY_TEXT).toContain(
+      'does not delete exported files',
     );
   });
 });
