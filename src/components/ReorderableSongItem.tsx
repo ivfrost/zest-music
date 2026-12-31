@@ -97,7 +97,12 @@ export function ReorderableSongItem({
   const animatedStyle = useAnimatedStyle(() => {
     const from = dragFrom.value;
     if (from === -1) {
-      return { transform: [{ translateY: 0 }], zIndex: 0, elevation: 0 };
+      return {
+        backgroundColor: 'transparent',
+        transform: [{ translateY: 0 }],
+        zIndex: 0,
+        elevation: 0,
+      };
     }
     const to = dragTo.value;
     let translateY = 0;
@@ -109,6 +114,9 @@ export function ReorderableSongItem({
       translateY = dragPitch.value;
     }
     return {
+      // Only the lifted row is opaque: on a resting row, the fill would cover
+      // the shadow of the highlighted row above it.
+      backgroundColor: index === from ? background : 'transparent',
       transform: [{ translateY }],
       zIndex: index === from ? 2 : 1,
       elevation: index === from ? 6 : 0,
@@ -147,7 +155,7 @@ export function ReorderableSongItem({
   );
 
   return (
-    <Animated.View style={[{ backgroundColor: background }, animatedStyle]}>
+    <Animated.View style={animatedStyle}>
       <SongRow
         title={title}
         subtitle={subtitle}
