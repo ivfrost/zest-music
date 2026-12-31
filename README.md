@@ -1,6 +1,6 @@
 # Zest Music
 
-A smart, offline-first music player for Android that plays the files already on your phone.
+A smart, offline-first music player for Android 7.0 or newer that plays the files already on your phone.
 
 **Smart, with no network.** It learns what you play and skip, and builds queues of similar songs from your own library. All of this happens on your phone, with no account.
 
@@ -30,15 +30,15 @@ The design is Material 3 Expressive, in light and dark, built for one-handed use
 - Plays in the background with media controls, and pauses when headphones disconnect.
 - Swipe the cover to change songs. Hold the seek bar for fine seeking.
 - Play next or add to the queue without losing it. You choose what tapping the current song does.
-- Lyrics from `.lrc` files or tags.
+- Lyrics from `.lrc` files or tags. Timed lyrics follow the song, and a tap on a line jumps to it.
 
 **Translation**
 
-- A button on the cover translates titles, album names and lyrics. Titles and lyrics show the original and the translation together. Long press it to choose the languages.
+- A button on the cover translates titles, album names and lyrics. The title and each lyric line show the original with the translation below it. Long press the button to choose the languages.
 - Artist names change only when MusicBrainz has a published name. They are never machine-translated.
 - The phone does the translation. Your files and the original text do not change.
 - Languages are Chinese, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish and Ukrainian.
-- A download is about 15 to 40 MB, and the app asks first. Two languages other than English need two downloads. You can remove downloads in Settings.
+- The button shows a download icon when a language is missing. A download is about 15 to 40 MB, and the app asks first. Two languages other than English need two downloads. You can remove downloads in Settings.
 - Translation needs Android 9 or newer and a 64-bit ARM processor. On Android 9, songs in Latin script get no button, because Android 10 added the language detection.
 - Machine translation makes mistakes, including wrong or misspelled words.
 
