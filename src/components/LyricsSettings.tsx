@@ -1,4 +1,5 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
+import { MaterialSwitch } from '@/components/MaterialSwitch';
 import RowSeparator from '@/components/RowSeparator';
 import { useDownloadedLyricsCount } from '@/hooks/useDownloadedLyricsCount';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -11,7 +12,7 @@ import type { DownloadState } from '@/lib/lyrics/downloader';
 import { LRCLIB_CONSENT_PARAGRAPHS } from '@/lib/privacyNotices';
 import { router } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
-import { Alert, Pressable, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 
 function describe({ status, done, total }: DownloadState): string {
   switch (status) {
@@ -71,7 +72,7 @@ export function LyricsSettings() {
             {enabled ? describe(state) : 'Off by default. Uses LRCLIB.'}
           </Text>
         </View>
-        <Switch
+        <MaterialSwitch
           accessibilityLabel="Download synced lyrics"
           value={enabled}
           onValueChange={value => {
@@ -82,9 +83,6 @@ export function LyricsSettings() {
             void lyricsDownloader.stop();
             void updatePreferences({ downloadLyrics: false });
           }}
-          trackColor={{ false: colors.outlineVariant, true: colors.primary }}
-          thumbColor={enabled ? colors.onPrimary : colors.outline}
-          ios_backgroundColor={colors.outlineVariant}
         />
       </View>
       {downloaded > 0 ? (

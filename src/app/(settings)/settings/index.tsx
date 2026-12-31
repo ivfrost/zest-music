@@ -3,6 +3,7 @@ import { FilterDropdown } from '@/components/FilterDropdown';
 import { HiddenRecommendations } from '@/components/HiddenRecommendations';
 import { LanguagePackList } from '@/components/LanguagePackList';
 import { LyricsSettings } from '@/components/LyricsSettings';
+import { MaterialSwitch } from '@/components/MaterialSwitch';
 import RowSeparator from '@/components/RowSeparator';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useListenBrainzStatus } from '@/hooks/useListenBrainz';
@@ -31,7 +32,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -246,22 +246,12 @@ export default function SettingsScreen() {
                       Show when each item was last played in Recent lists
                     </Text>
                   </View>
-                  <Switch
+                  <MaterialSwitch
                     accessibilityLabel="Show last played time"
                     value={preferences.showLastPlayedTime}
                     onValueChange={value =>
                       void updatePreferences({ showLastPlayedTime: value })
                     }
-                    trackColor={{
-                      false: colors.outlineVariant,
-                      true: colors.primary,
-                    }}
-                    thumbColor={
-                      preferences.showLastPlayedTime
-                        ? colors.onPrimary
-                        : colors.outline
-                    }
-                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
               </View>
@@ -308,7 +298,7 @@ export default function SettingsScreen() {
                       Published titles and names, and the language of lyrics.
                     </Text>
                   </View>
-                  <Switch
+                  <MaterialSwitch
                     accessibilityLabel="Look up names on MusicBrainz"
                     value={preferences.musicBrainzLookup}
                     onValueChange={value => {
@@ -318,16 +308,6 @@ export default function SettingsScreen() {
                       }
                       void updatePreferences({ musicBrainzLookup: false });
                     }}
-                    trackColor={{
-                      false: colors.outlineVariant,
-                      true: colors.primary,
-                    }}
-                    thumbColor={
-                      preferences.musicBrainzLookup
-                        ? colors.onPrimary
-                        : colors.outline
-                    }
-                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
                 <LanguagePackList />
@@ -345,7 +325,7 @@ export default function SettingsScreen() {
                       Off by default. Looks up portraits online.
                     </Text>
                   </View>
-                  <Switch
+                  <MaterialSwitch
                     accessibilityLabel="Show artist images"
                     value={!imagesDisabled}
                     onValueChange={value => {
@@ -358,14 +338,6 @@ export default function SettingsScreen() {
                         artistImageDeezerFallback: false,
                       });
                     }}
-                    trackColor={{
-                      false: colors.outlineVariant,
-                      true: colors.primary,
-                    }}
-                    thumbColor={
-                      !imagesDisabled ? colors.onPrimary : colors.outline
-                    }
-                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
                 <RowSeparator dividerColor={dividerColor} />
@@ -381,7 +353,7 @@ export default function SettingsScreen() {
                       Separate opt-in. Sends artist names to Deezer.
                     </Text>
                   </View>
-                  <Switch
+                  <MaterialSwitch
                     accessibilityLabel="Look up missing artists on Deezer"
                     disabled={imagesDisabled}
                     value={
@@ -396,16 +368,6 @@ export default function SettingsScreen() {
                         artistImageDeezerFallback: false,
                       });
                     }}
-                    trackColor={{
-                      false: colors.outlineVariant,
-                      true: colors.primary,
-                    }}
-                    thumbColor={
-                      preferences.artistImageDeezerFallback
-                        ? colors.onPrimary
-                        : colors.outline
-                    }
-                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
               </View>
@@ -580,7 +542,7 @@ export default function SettingsScreen() {
                       are forgotten.
                     </Text>
                   </View>
-                  <Switch
+                  <MaterialSwitch
                     accessibilityLabel="Forget favorites of removed songs"
                     value={preferences.forgetFavoritesOnRemoval}
                     onValueChange={value =>
@@ -588,16 +550,6 @@ export default function SettingsScreen() {
                         forgetFavoritesOnRemoval: value,
                       })
                     }
-                    trackColor={{
-                      false: colors.outlineVariant,
-                      true: colors.primary,
-                    }}
-                    thumbColor={
-                      preferences.forgetFavoritesOnRemoval
-                        ? colors.onPrimary
-                        : colors.outline
-                    }
-                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
               </View>

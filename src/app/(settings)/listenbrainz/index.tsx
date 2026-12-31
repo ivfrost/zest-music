@@ -1,5 +1,6 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
 import { FavoritesImport } from '@/components/FavoritesImport';
+import { MaterialSwitch } from '@/components/MaterialSwitch';
 import { PressableScale } from '@/components/PressableScale';
 import { TextField } from '@/components/TextField';
 import { ICON_SIZES } from '@/hooks/materialPalette';
@@ -15,7 +16,7 @@ import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -267,17 +268,10 @@ export default function ListenBrainzScreen() {
                     Listens and favorites stay on this device until you resume.
                   </Text>
                 </View>
-                <Switch
+                <MaterialSwitch
                   accessibilityLabel="Pause sync"
                   value={status?.paused ?? false}
                   onValueChange={value => engine.setPaused(value)}
-                  trackColor={{
-                    false: colors.outlineVariant,
-                    true: colors.primary,
-                  }}
-                  thumbColor={
-                    status?.paused ? colors.onPrimary : colors.outline
-                  }
                 />
               </View>
 
