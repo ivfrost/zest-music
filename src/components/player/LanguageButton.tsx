@@ -72,7 +72,7 @@ export function LanguageButton({
   const explanation = needsDownload
     ? {
         title: 'Download the language?',
-        text: `${downloadMegabytes(translation.missing)} MB from Google’s servers, where Mozilla keeps its models. Your lyrics and titles are translated on this phone and never sent.`,
+        text: `${downloadMegabytes(translation.missing)} MB from Google’s servers, where Mozilla keeps its models. Your lyrics and titles are translated on this phone, not sent to be translated.`,
         action: 'Download',
       }
     : problem

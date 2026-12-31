@@ -1,5 +1,5 @@
 export const ARTIST_IMAGE_CONSENT_PARAGRAPHS = [
-  'Zest Music will send artist names from your library to online services to fetch portraits.',
+  'Zest Music will send artist names and MusicBrainz artist IDs from your library to online services to fetch portraits.',
 ] as const;
 
 export const DEEZER_CONSENT_PARAGRAPHS = [
@@ -7,7 +7,8 @@ export const DEEZER_CONSENT_PARAGRAPHS = [
 ] as const;
 
 export const LISTENBRAINZ_CONSENT_PARAGRAPHS = [
-  'Zest Music will send your existing listening history and Favorites to ListenBrainz, then new listens, favorite changes, and metadata lookups by artist and title. Listens and favorited tracks are public and may remain in published copies after deletion.',
+  'Zest Music will send your existing listening history and Favorites to ListenBrainz, then new listens and favorite changes. Listens include artist, title, album, length, time, MusicBrainz IDs and the app version. It also looks up songs by artist and title, and uses your username to read your data and recommendations.',
+  'Listens and favorited tracks are public and may remain in published copies after deletion.',
 ] as const;
 
 export const LRCLIB_CONSENT_PARAGRAPHS = [
@@ -53,16 +54,16 @@ export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
   {
     id: 'external-search',
     title: 'External search',
-    trigger: 'When you open a search.',
-    service: 'The app or browser you choose',
-    sent: 'Your search words.',
+    trigger: 'When you tap a YouTube search.',
+    service: 'YouTube, in the app or browser you choose',
+    sent: 'What you typed, or the artist name and song title.',
   },
   {
     id: 'listenbrainz',
     title: 'ListenBrainz',
     trigger: 'Off until you connect an account.',
     service: 'ListenBrainz',
-    sent: 'Songs you finish and your Favorites, including those from before you connected. Artist, title and song IDs, to match songs. Your username, to get your data and recommendations back.',
+    sent: 'Songs you finish, your Favorites and later changes to them, including listens from before you connected. Listens carry artist, title, album, length, time, MusicBrainz IDs and the app version. Artist and title, to match songs. Your username and token, to get your data and recommendations back.',
   },
   {
     id: 'lrclib',
@@ -75,8 +76,8 @@ export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
     id: 'find-it',
     title: 'Find it',
     trigger: 'When you tap Find it.',
-    service: 'MusicBrainz and Bandcamp (in your browser)',
-    sent: 'Album and artist names.',
+    service: 'MusicBrainz, and Bandcamp in your browser',
+    sent: 'MusicBrainz gets album, artist or song IDs. If you tap Search Bandcamp, it gets the artist name and the album or song title.',
   },
   {
     id: 'english-titles',
