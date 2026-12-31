@@ -1,10 +1,10 @@
 # Zest Music
 
-A smart, offline-first music player for Android that plays the files already on your phone.
+A smart, offline-first music player for Android 7.0 or newer that plays the files already on your phone.
 
 **Smart, with no network.** It learns what you play and skip, and builds queues of similar songs from your own library. All of this happens on your phone, with no account.
 
-**Richer when you want it.** [Online features](#online-features) are separate modules that need a network connection: artist pictures, synced lyrics, ListenBrainz and help finding music you don't have. Each is off until you turn it on or ask for it, and the player works without any of them.
+**Richer when you want it.** [Online features](#online-features) are separate modules that need a network connection: artist pictures, synced lyrics, translation, ListenBrainz and help finding music you don't have. Each is off until you turn it on or ask for it, and the player works without any of them.
 
 There are no ads, analytics or crash reporting.
 
@@ -30,7 +30,17 @@ The design is Material 3 Expressive, in light and dark, built for one-handed use
 - Plays in the background with media controls, and pauses when headphones disconnect.
 - Swipe the cover to change songs. Hold the seek bar for fine seeking.
 - Play next or add to the queue without losing it. You choose what tapping the current song does.
-- Lyrics from `.lrc` files or tags.
+- Lyrics from `.lrc` files or tags. Timed lyrics follow the song, and a tap on a line jumps to it.
+
+**Translation**
+
+- A button on the cover translates titles, album names and lyrics. The title and each lyric line show the original with the translation below it. Long press the button to choose the languages.
+- Artist names change only when MusicBrainz has a published name. They are never machine-translated.
+- The phone does the translation. Your files and the original text do not change.
+- Languages are Chinese, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish and Ukrainian.
+- The button shows a download icon when a language is missing. A download is about 15 to 40 MB, and the app asks first. Two languages other than English need two downloads. You can remove downloads in Settings.
+- Translation needs Android 9 or newer and a 64-bit ARM processor. On Android 9, songs in Latin script get no button, because Android 10 added the language detection.
+- Machine translation makes mistakes, including wrong or misspelled words.
 
 **Listening**
 
@@ -49,9 +59,11 @@ Each of these needs a network connection and works on its own. Nothing is sent u
 | --- | --- | --- |
 | Artist images | MusicBrainz, Wikidata, Wikimedia Commons | Finds artist pictures. Deezer is a separate fallback. |
 | Lyrics download | LRCLIB | Finds synced lyrics for songs without them. |
+| Translation languages | Google Cloud Storage | Downloads the Mozilla model for a language when you tap Download. |
+| English titles and names | MusicBrainz | Finds published titles and names, and the language of a song's lyrics from its recording ID. Lyric text is not sent. Off until you agree, and you can turn it off in Settings. |
 | ListenBrainz | listenbrainz.org | Syncs listens and Favorites, imports Favorites and recommends music in Discover. **Listens and favorited tracks are public.** |
 | Find it | MusicBrainz, Bandcamp | Looks for where to get a recommended song you don't have. You can also keep it in a wishlist. |
-| External search | An app or browser you choose | Passes on your search words. |
+| External search | An app or browser you choose | Passes on your search words, or a song title and artist name, to a YouTube search. |
 
 The Privacy screen in Settings lists what each one sends. The ListenBrainz token is kept in secure storage. The token and listening history are excluded from phone backups.
 
@@ -83,7 +95,7 @@ Queue, shuffle order, repeat mode and position are saved and restored after a re
 
 | Path | Contents |
 | --- | --- |
-| `modules/` | Native modules: folder scan, tag reading, SAF file access, private storage, external search |
+| `modules/` | Native modules: folder scan, tag reading, SAF file access, private storage, external search, translation |
 | `src/app/` | Screens (Expo Router) |
 | `src/audio/` | Playback engine, queue, notification and listening sync |
 | `src/components/` | UI components |
@@ -93,11 +105,15 @@ Queue, shuffle order, repeat mode and position are saved and restored after a re
 
 ## Run locally
 
-You need Node and the Android SDK. Expo Go does not run this app.
+You need Node, the Android SDK and the Android NDK. Expo Go does not run this app.
+
+The translation engine is a Git submodule, and the commands below fetch it. The first build of the engine also downloads the PCRE2 source and checks its hash. To build without that download, set `ZEST_PCRE2_SOURCE_DIR` to an unpacked copy of PCRE2 10.39.
 
 ```bash
 git clone https://github.com/ivfrost/zest-music.git
 cd zest-music
+git submodule update --init --depth 1 modules/translator/vendor/translations
+git -C modules/translator/vendor/translations submodule update --init --recursive --depth 1 inference
 npm install
 npx expo run:android   # build and start on a device or emulator
 npm test
@@ -109,7 +125,7 @@ Releases follow [Semantic Versioning](https://semver.org/) and use `vMAJOR.MINOR
 
 1. Update `expo.version` in `app.json` and `version` in `package.json`.
 2. Increment `expo.android.versionCode` (integer) and `expo.ios.buildNumber` (string) in `app.json`.
-3. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`. Attach `android/app/build/outputs/apk/release/app-release.apk` to the GitHub release.
+3. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`. Attach `android/app/build/outputs/apk/release/app-release.apk`, `LICENSE` and `THIRD_PARTY_NOTICES.md` to the GitHub release.
 
 ## License
 

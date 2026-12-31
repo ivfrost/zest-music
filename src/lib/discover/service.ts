@@ -3,6 +3,7 @@ import { USER_AGENT } from '@/lib/http';
 import { getListenBrainz } from '@/lib/listenbrainz/service';
 import type { Recommendation } from '@/lib/listenbrainz/store';
 import { createListenBrainzStore } from '@/lib/listenbrainz/store';
+import { musicBrainzQueue } from '@/lib/musicbrainzQueue';
 import { createLinkFinder } from './links';
 import { type DiscoverStore, createDiscoverStore } from './store';
 
@@ -44,6 +45,7 @@ export async function updateRecommendations(force: boolean): Promise<void> {
 }
 
 export const findStoreLinks = createLinkFinder({
+  queue: musicBrainzQueue,
   fetch: (url, init) => fetch(url, init),
   userAgent: USER_AGENT,
   now: () => Date.now(),

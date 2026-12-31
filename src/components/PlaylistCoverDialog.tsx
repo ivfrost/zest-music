@@ -1,3 +1,4 @@
+import { MaterialSwitch } from '@/components/MaterialSwitch';
 import { updatePlaylistCover } from '@/db/library';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { type PlaylistSummary, useLibraryDatabase } from '@/hooks/usePlaylists';
@@ -14,7 +15,7 @@ import {
 import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { CenteredDialog } from './CenteredDialog';
 import { PlaylistCover } from './PlaylistCover';
 import { PressableScale } from './PressableScale';
@@ -188,14 +189,11 @@ export function PlaylistCoverDialog({
                 : "Use the first song's artwork"}
             </Text>
           </View>
-          <Switch
+          <MaterialSwitch
             accessibilityLabel="Song artwork"
             value={isAutomatic}
             disabled={isBusy}
             onValueChange={setIsAutomatic}
-            trackColor={{ false: colors.outlineVariant, true: colors.primary }}
-            thumbColor={isAutomatic ? colors.onPrimary : colors.outline}
-            ios_backgroundColor={colors.outlineVariant}
           />
         </View>
 

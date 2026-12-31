@@ -17,6 +17,8 @@ describe('privacy notices', () => {
       'listenbrainz',
       'lrclib',
       'find-it',
+      'english-titles',
+      'translation-models',
     ]);
     for (const notice of PRIVACY_SERVICE_NOTICES) {
       expect(notice.trigger.length).toBeGreaterThan(0);
@@ -35,7 +37,7 @@ describe('privacy notices', () => {
     expect(consentText).not.toMatch(/http/i);
     expect(consentText).not.toMatch(/IP address/i);
     expect(ARTIST_IMAGE_CONSENT_PARAGRAPHS.join(' ')).toBe(
-      'Zest Music will send artist names from your library to online services to fetch portraits.',
+      'Zest Music will send artist names and MusicBrainz artist IDs from your library to online services to fetch portraits.',
     );
     expect(ARTIST_IMAGE_CONSENT_PARAGRAPHS.length).toBeLessThanOrEqual(2);
     expect(DEEZER_CONSENT_PARAGRAPHS.length).toBeLessThanOrEqual(2);
@@ -43,7 +45,7 @@ describe('privacy notices', () => {
 
   it('covers ListenBrainz and Find it in the privacy screen data', () => {
     expect(PRIVACY_SERVICE_NOTICES[3].sent).toMatch(
-      /Artist, title and song IDs, to match songs/,
+      /MusicBrainz IDs and the app version\. Artist and title, to match songs/,
     );
     expect(PRIVACY_SERVICE_NOTICES[5].title).toBe('Find it');
     expect(PRIVACY_SERVICE_NOTICES[5].service).toMatch(/MusicBrainz/);

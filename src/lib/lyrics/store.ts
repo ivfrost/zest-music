@@ -1,3 +1,4 @@
+import { TRANSLATION_SCHEMA } from '@/lib/translation/translate';
 import {
   type DownloadKind,
   type TrackQuery,
@@ -88,6 +89,7 @@ export async function ensureLyricsSchema(db: LyricsDatabase): Promise<void> {
       raw TEXT,
       fetched_at INTEGER NOT NULL
     );
+    ${TRANSLATION_SCHEMA}
   `);
   try {
     const existing = await db.getFirstAsync<{ name: string }>(

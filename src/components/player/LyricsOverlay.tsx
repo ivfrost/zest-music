@@ -1,4 +1,5 @@
 import { useAudioProgress } from '@/hooks/useAudio';
+import { FADE_IN_MS, FADE_OUT_MS } from '@/hooks/useFadeSwap';
 import type { ParsedLyrics } from '@/lib/lyrics/parse';
 import { currentLineIndex } from '@/lib/lyrics/position';
 import { SymbolView } from 'expo-symbols';
@@ -9,33 +10,41 @@ import {
   type ScrollViewInstance,
   Text,
   View,
+  type ViewStyle,
 } from 'react-native';
 import {
   GestureDetector,
   type usePanGesture,
 } from 'react-native-gesture-handler';
 import Animated, {
+  type AnimatedStyle,
   FadeIn,
-  FadeInDown,
+  LayoutAnimationConfig,
   FadeOut,
   cubicBezier,
   useReducedMotion,
 } from 'react-native-reanimated';
+
+import { OverlayButton } from './OverlayButton';
+import {
+  BRIGHT,
+  BUTTON_INSET,
+  BUTTON_SIZE,
+  TOUCH_INSET,
+} from './overlayButtons';
 
 /**
  * Fixed colors, not theme colors: the text must read on any cover. On a white
  * cover the scrim leaves #595959, which gives white 7:1 and dimmed 5.2:1.
  */
 const SCRIM = 'rgba(0, 0, 0, 0.65)';
-const BUTTON_BACKING = 'rgba(0, 0, 0, 0.65)';
-const BRIGHT = '#ffffff';
-const PRESSED = 'rgba(255, 255, 255, 0.24)';
 
 const PANEL_IN = FadeIn.duration(220);
 const PANEL_OUT = FadeOut.duration(160);
-const LINES_IN = FadeInDown.duration(220).withInitialValues({ translateY: 6 });
-const LINES_OUT = FadeOut.duration(160);
-/** Outgoing and incoming lyrics overlap while they crossfade. */
+// The same fade as a translation: the old lines leave, then the new ones arrive.
+const LINES_IN = FadeIn.duration(FADE_IN_MS).delay(FADE_OUT_MS);
+const LINES_OUT = FadeOut.duration(FADE_OUT_MS);
+/** Outgoing and incoming lyrics share the panel. */
 const FILL = {
   position: 'absolute',
   top: 0,
@@ -52,8 +61,6 @@ const LINE_WIDTH = `${Math.floor(100 / CURRENT_SCALE)}%` as const;
 const LINE_GROW_MS = 250;
 const LINE_EASING = cubicBezier(0.23, 1, 0.32, 1);
 
-const BUTTON_SIZE = 48;
-const BUTTON_INSET = 8;
 /** Height of a one-line lyric: its text and padding. */
 const LINE_HEIGHT = 40;
 /** Auto-scroll stays off this long after the listener scrolls. */
@@ -70,6 +77,8 @@ type LyricsOverlayProps = {
   trackKey: string | null;
   /** Undefined while the song's lyrics load. */
   lyrics: ParsedLyrics | undefined;
+  /** Fades the lines when they switch between original and translation. */
+  linesStyle?: AnimatedStyle<ViewStyle>;
   open: boolean;
   onToggle: () => void;
   size: number;
@@ -84,6 +93,7 @@ type LyricsOverlayProps = {
 export function LyricsOverlay({
   trackKey,
   lyrics,
+  linesStyle,
   open,
   onToggle,
   size,
@@ -104,69 +114,53 @@ export function LyricsOverlay({
         >
           <GestureDetector gesture={swipeGesture}>
             <View style={{ width: size, height: size, backgroundColor: SCRIM }}>
-              {/* A new song starts from its top and follows again. */}
-              {lyrics ? (
-                <Animated.View
-                  key={trackKey}
-                  entering={LINES_IN}
-                  exiting={LINES_OUT}
-                  style={FILL}
-                >
-                  <LyricLines
-                    lyrics={lyrics}
-                    size={size}
-                    onSeek={onSeek}
-                    onTouchingChange={onTouchingChange}
-                  />
-                </Animated.View>
-              ) : null}
+              {/* Opening the panel is fade enough for its first lines. */}
+              <LayoutAnimationConfig skipEntering>
+                {/* A new song starts from its top and follows again. */}
+                {lyrics ? (
+                  <Animated.View
+                    key={trackKey}
+                    entering={LINES_IN}
+                    exiting={LINES_OUT}
+                    style={FILL}
+                  >
+                    <LyricLines
+                      lyrics={lyrics}
+                      linesStyle={linesStyle}
+                      size={size}
+                      onSeek={onSeek}
+                      onTouchingChange={onTouchingChange}
+                    />
+                  </Animated.View>
+                ) : null}
+              </LayoutAnimationConfig>
             </View>
           </GestureDetector>
         </Animated.View>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
+      <OverlayButton
+        round
         accessibilityLabel={open ? 'Hide lyrics' : 'Show lyrics'}
         onPress={() => {
           onTouchingChange(false);
           onToggle();
         }}
-        // The same circular ripple as IconButton. Plain styles only: class
-        // names beside them lose the position.
-        android_ripple={{
-          color: PRESSED,
-          borderless: true,
-          foreground: true,
-          radius: BUTTON_SIZE / 2,
-        }}
         style={{
           position: 'absolute',
-          right: BUTTON_INSET,
-          bottom: BUTTON_INSET,
-          width: BUTTON_SIZE,
-          height: BUTTON_SIZE,
+          right: TOUCH_INSET,
+          bottom: TOUCH_INSET,
         }}
       >
-        <View
-          style={{
-            flex: 1,
-            borderRadius: BUTTON_SIZE / 2,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: BUTTON_BACKING,
-          }}
-        >
-          <SymbolView
-            name={
-              open
-                ? { ios: 'xmark', android: 'close', web: 'close' }
-                : { ios: 'quote.bubble', android: 'lyrics', web: 'lyrics' }
-            }
-            size={24}
-            tintColor={BRIGHT}
-          />
-        </View>
-      </Pressable>
+        <SymbolView
+          name={
+            open
+              ? { ios: 'xmark', android: 'close', web: 'close' }
+              : { ios: 'quote.bubble', android: 'lyrics', web: 'lyrics' }
+          }
+          size={24}
+          tintColor={BRIGHT}
+        />
+      </OverlayButton>
     </>
   );
 }
@@ -174,11 +168,13 @@ export function LyricsOverlay({
 /** Mounted only while open, so a closed overlay follows no playback position. */
 function LyricLines({
   lyrics,
+  linesStyle,
   size,
   onSeek,
   onTouchingChange,
 }: {
   lyrics: ParsedLyrics;
+  linesStyle?: AnimatedStyle<ViewStyle>;
   size: number;
   onSeek: (seconds: number) => void;
   onTouchingChange: (touching: boolean) => void;
@@ -213,102 +209,106 @@ function LyricLines({
 
   return (
     <>
-      <ScrollView
-        ref={scrollRef}
-        // The frame stops above the button, so no line can pass under it.
-        // The strip below it drags the player, like the bare artwork.
-        style={{ marginBottom: BUTTON_SIZE + BUTTON_INSET * 2 }}
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingVertical: edgeSpace,
-        }}
-        // The first scroll can run before the content has its full height.
-        onContentSizeChange={follow}
-        showsVerticalScrollIndicator={false}
-        fadingEdgeLength={48}
-        nestedScrollEnabled
-        onTouchStart={() => onTouchingChange(true)}
-        onTouchEnd={() => onTouchingChange(false)}
-        onTouchCancel={() => onTouchingChange(false)}
-        onLayout={event => {
-          viewportHeight.current = event.nativeEvent.layout.height;
-          follow();
-        }}
-        onScrollBeginDrag={() => setIsFollowing(false)}
-      >
-        {lyrics.lines.map((line, index) => {
-          const isCurrent = index === current;
-          const time = line.timeSeconds;
-          return (
-            <Pressable
-              // Lines repeat and the list never reorders.
-              key={`${index}-${time}`}
-              disabled={time === null}
-              accessibilityRole={time === null ? 'text' : 'button'}
-              accessibilityHint={time === null ? undefined : 'Plays from here'}
-              accessibilityState={{ selected: isCurrent }}
-              onPress={() => {
-                if (time === null) return;
-                setIsFollowing(true);
-                onSeek(time);
-              }}
-              onLayout={event => {
-                const { y, height } = event.nativeEvent.layout;
-                lineLayouts.current.set(index, { y, height });
-                if (isCurrent) follow();
-              }}
-              className="py-2"
-            >
-              <Animated.View
-                style={{
-                  alignSelf: 'center',
-                  width: LINE_WIDTH,
-                  opacity: isCurrent || !lyrics.synced ? 1 : DIMMED_OPACITY,
-                  transform: [{ scale: isCurrent ? CURRENT_SCALE : 1 }],
-                  transitionProperty: ['transform', 'opacity'],
-                  transitionDuration: reducedMotion ? 0 : LINE_GROW_MS,
-                  transitionTimingFunction: LINE_EASING,
+      <Animated.View style={[{ flex: 1 }, linesStyle]}>
+        <ScrollView
+          ref={scrollRef}
+          // The frame stops above the button, so no line can pass under it.
+          // The strip below it drags the player, like the bare artwork.
+          style={{ marginBottom: BUTTON_SIZE + BUTTON_INSET * 2 }}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingVertical: edgeSpace,
+          }}
+          // The first scroll can run before the content has its full height.
+          onContentSizeChange={follow}
+          showsVerticalScrollIndicator={false}
+          fadingEdgeLength={48}
+          nestedScrollEnabled
+          onTouchStart={() => onTouchingChange(true)}
+          onTouchEnd={() => onTouchingChange(false)}
+          onTouchCancel={() => onTouchingChange(false)}
+          onLayout={event => {
+            viewportHeight.current = event.nativeEvent.layout.height;
+            follow();
+          }}
+          onScrollBeginDrag={() => setIsFollowing(false)}
+        >
+          {lyrics.lines.map((line, index) => {
+            const isCurrent = index === current;
+            const time = line.timeSeconds;
+            return (
+              <Pressable
+                // Lines repeat and the list never reorders.
+                key={`${index}-${time}`}
+                disabled={time === null}
+                accessibilityRole={time === null ? 'text' : 'button'}
+                accessibilityHint={
+                  time === null ? undefined : 'Plays from here'
+                }
+                accessibilityState={{ selected: isCurrent }}
+                onPress={() => {
+                  if (time === null) return;
+                  setIsFollowing(true);
+                  onSeek(time);
                 }}
+                onLayout={event => {
+                  const { y, height } = event.nativeEvent.layout;
+                  lineLayouts.current.set(index, { y, height });
+                  if (isCurrent) follow();
+                }}
+                // Pairs need more air between them than within them.
+                className={line.translation ? 'py-3' : 'py-2'}
               >
-                <Text
-                  className="text-center text-body-large font-semibold"
-                  style={{ color: BRIGHT }}
+                <Animated.View
+                  style={{
+                    alignSelf: 'center',
+                    width: LINE_WIDTH,
+                    opacity: isCurrent || !lyrics.synced ? 1 : DIMMED_OPACITY,
+                    transform: [{ scale: isCurrent ? CURRENT_SCALE : 1 }],
+                    transitionProperty: ['transform', 'opacity'],
+                    transitionDuration: reducedMotion ? 0 : LINE_GROW_MS,
+                    transitionTimingFunction: LINE_EASING,
+                  }}
                 >
-                  {line.text}
-                </Text>
-              </Animated.View>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+                  <Text
+                    className="text-center text-body-large font-semibold"
+                    style={{ color: BRIGHT }}
+                  >
+                    {line.text}
+                  </Text>
+                  {line.translation ? (
+                    <Text
+                      className="mt-0.5 text-center text-body-medium italic"
+                      style={{ color: BRIGHT, opacity: DIMMED_OPACITY }}
+                    >
+                      {line.translation}
+                    </Text>
+                  ) : null}
+                </Animated.View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </Animated.View>
       {lyrics.synced && !isFollowing ? (
-        // Beside the close button, in the space no line passes under.
-        <View
-          className="overflow-hidden"
+        // Beside the close button, clear of the language pill on the left.
+        <OverlayButton
+          accessibilityHint="Scrolls with the song again"
+          onPress={() => setIsFollowing(true)}
           style={{
             position: 'absolute',
-            left: BUTTON_INSET,
-            bottom: BUTTON_INSET,
-            borderRadius: BUTTON_SIZE / 2,
-            backgroundColor: BUTTON_BACKING,
+            right: BUTTON_INSET * 2 + BUTTON_SIZE,
+            bottom: TOUCH_INSET,
           }}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint="Scrolls with the song again"
-            onPress={() => setIsFollowing(true)}
-            android_ripple={{ color: PRESSED }}
-            className="justify-center px-4"
-            style={{ height: BUTTON_SIZE }}
+          <Text
+            numberOfLines={1}
+            className="text-label-large font-medium"
+            style={{ color: BRIGHT }}
           >
-            <Text
-              className="text-body-medium font-medium"
-              style={{ color: BRIGHT }}
-            >
-              Follow song
-            </Text>
-          </Pressable>
-        </View>
+            Follow song
+          </Text>
+        </OverlayButton>
       ) : null}
     </>
   );

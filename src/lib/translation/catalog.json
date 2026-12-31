@@ -1,0 +1,394 @@
+{
+  "baseUrl": "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data",
+  "models": {
+    "ru-en": {
+      "lexicalShortlist": {
+        "path": "models/ru-en/next26_RSpwfHrcSUC_rKTnhOEXzw/exported/lex.50.50.ruen.s2t.bin.gz",
+        "size": 2139703,
+        "md5": "2dmh4vpiwsHuP/WF9IWyLQ=="
+      },
+      "model": {
+        "path": "models/ru-en/next26_RSpwfHrcSUC_rKTnhOEXzw/exported/model.ruen.intgemm.alphas.bin.gz",
+        "size": 22805722,
+        "md5": "droHlX895JJfXi6bwg4Rtg=="
+      },
+      "vocab": {
+        "path": "models/ru-en/next26_RSpwfHrcSUC_rKTnhOEXzw/exported/vocab.ruen.spm.gz",
+        "size": 441622,
+        "md5": "WjOD0rA0RJSCEiMk6xZqNw=="
+      }
+    },
+    "en-ru": {
+      "lexicalShortlist": {
+        "path": "models/en-ru/retrain_base-memory_KJ23-iDVTcymG1ZldWY17w/exported/lex.50.50.enru.s2t.bin.gz",
+        "size": 1378563,
+        "md5": "/fBh5Bz07Jefr/nsjcIKEg=="
+      },
+      "model": {
+        "path": "models/en-ru/retrain_base-memory_KJ23-iDVTcymG1ZldWY17w/exported/model.enru.intgemm.alphas.bin.gz",
+        "size": 21988864,
+        "md5": "KAO9cTNYRQCOxtTYBCVEig=="
+      },
+      "vocab": {
+        "path": "models/en-ru/retrain_base-memory_KJ23-iDVTcymG1ZldWY17w/exported/vocab.enru.spm.gz",
+        "size": 419005,
+        "md5": "RKDqeUGOK1P/DgGT856OYA=="
+      }
+    },
+    "uk-en": {
+      "lexicalShortlist": {
+        "path": "models/uk-en/spring-2024_WEPBsc-zQWSDn34b5KFscw/exported/lex.50.50.uken.s2t.bin.gz",
+        "size": 1790588,
+        "md5": "OFlQy+Cc9oIVsyZWXxypgA=="
+      },
+      "model": {
+        "path": "models/uk-en/spring-2024_WEPBsc-zQWSDn34b5KFscw/exported/model.uken.intgemm.alphas.bin.gz",
+        "size": 12677432,
+        "md5": "a+Z7Jgmm6G4dteZVhjVBhw=="
+      },
+      "vocab": {
+        "path": "models/uk-en/spring-2024_WEPBsc-zQWSDn34b5KFscw/exported/vocab.uken.spm.gz",
+        "size": 415266,
+        "md5": "jWFbDa6ZgXJ+Me5sLHO5ew=="
+      }
+    },
+    "en-uk": {
+      "lexicalShortlist": {
+        "path": "models/en-uk/docmt-vocab_a2OVwdI-Sg-SBZ_0Joqb0w/exported/lex.50.50.enuk.s2t.bin.gz",
+        "size": 1564122,
+        "md5": "6Ek2riFY+nINc5cGrjGJtA=="
+      },
+      "model": {
+        "path": "models/en-uk/docmt-vocab_a2OVwdI-Sg-SBZ_0Joqb0w/exported/model.enuk.intgemm.alphas.bin.gz",
+        "size": 22864374,
+        "md5": "XpOTqs8cb385c6Qkr0Hm+A=="
+      },
+      "vocab": {
+        "path": "models/en-uk/docmt-vocab_a2OVwdI-Sg-SBZ_0Joqb0w/exported/vocab.enuk.spm.gz",
+        "size": 436850,
+        "md5": "JUD/hz2x9w9NZoqrMT35Dg=="
+      }
+    },
+    "es-en": {
+      "lexicalShortlist": {
+        "path": "models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/lex.50.50.esen.s2t.bin.gz",
+        "size": 2543246,
+        "md5": "DOgoSJ/aJ17SqbfLnVJA8g=="
+      },
+      "model": {
+        "path": "models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/model.esen.intgemm.alphas.bin.gz",
+        "size": 23288494,
+        "md5": "dfHZVEqTyQ2Pqcse4/uECg=="
+      },
+      "vocab": {
+        "path": "models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/vocab.esen.spm.gz",
+        "size": 409312,
+        "md5": "k1FbdqjL4SJTeObhp37IRw=="
+      }
+    },
+    "en-es": {
+      "lexicalShortlist": {
+        "path": "models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/lex.50.50.enes.s2t.bin.gz",
+        "size": 2265250,
+        "md5": "DKMXWGlvGNaEco4vcje63Q=="
+      },
+      "model": {
+        "path": "models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/model.enes.intgemm.alphas.bin.gz",
+        "size": 22698792,
+        "md5": "BWV6pEwrxfHReXqEGTgSiQ=="
+      },
+      "vocab": {
+        "path": "models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/vocab.enes.spm.gz",
+        "size": 409312,
+        "md5": "YJkmYv+J9CqDYqXkgceU2A=="
+      }
+    },
+    "fr-en": {
+      "lexicalShortlist": {
+        "path": "models/fr-en/retrain_hr_EFgIftH_RrCyzl5gjemVNg/exported/lex.50.50.fren.s2t.bin.gz",
+        "size": 2649934,
+        "md5": "VkyDeBY9+lBZg0jEZEvzQg=="
+      },
+      "model": {
+        "path": "models/fr-en/retrain_hr_EFgIftH_RrCyzl5gjemVNg/exported/model.fren.intgemm.alphas.bin.gz",
+        "size": 23175075,
+        "md5": "yBInAdDkQ0lQlLidQKkb8w=="
+      },
+      "vocab": {
+        "path": "models/fr-en/retrain_hr_EFgIftH_RrCyzl5gjemVNg/exported/vocab.fren.spm.gz",
+        "size": 409706,
+        "md5": "ieUaZZmjrCpfHbypXq9fpw=="
+      }
+    },
+    "en-fr": {
+      "lexicalShortlist": {
+        "path": "models/en-fr/retrain_hr_NLIxDbE1TBGyOTI-zwZagw/exported/lex.50.50.enfr.s2t.bin.gz",
+        "size": 2297334,
+        "md5": "ctqtLj1gXO6Z09c1DgFzdQ=="
+      },
+      "model": {
+        "path": "models/en-fr/retrain_hr_NLIxDbE1TBGyOTI-zwZagw/exported/model.enfr.intgemm.alphas.bin.gz",
+        "size": 23045432,
+        "md5": "sK28Qm1+/PlpJYsPtFkakg=="
+      },
+      "vocab": {
+        "path": "models/en-fr/retrain_hr_NLIxDbE1TBGyOTI-zwZagw/exported/vocab.enfr.spm.gz",
+        "size": 409706,
+        "md5": "JsvhKgDzseJfweoj8u4HTA=="
+      }
+    },
+    "de-en": {
+      "lexicalShortlist": {
+        "path": "models/de-en/retrain_hr2_WZOW24i4QJmIib61LeHfwg/exported/lex.50.50.deen.s2t.bin.gz",
+        "size": 2626658,
+        "md5": "fm4Ee5/pV2gDQ0LxgmbkbA=="
+      },
+      "model": {
+        "path": "models/de-en/retrain_hr2_WZOW24i4QJmIib61LeHfwg/exported/model.deen.intgemm.alphas.bin.gz",
+        "size": 22403755,
+        "md5": "cqQ4lgvdQ5MZvNOnmQwlCQ=="
+      },
+      "vocab": {
+        "path": "models/de-en/retrain_hr2_WZOW24i4QJmIib61LeHfwg/exported/vocab.deen.spm.gz",
+        "size": 413879,
+        "md5": "kY7YvNDZLO/Y4IljzPi8Zw=="
+      }
+    },
+    "en-de": {
+      "lexicalShortlist": {
+        "path": "models/en-de/retrain_hr_fix_names_SCgGhxUPQ2WAECHLRtzrMg/exported/lex.50.50.ende.s2t.bin.gz",
+        "size": 2314750,
+        "md5": "lA4dqml9xk+4K9fUeM5IMg=="
+      },
+      "model": {
+        "path": "models/en-de/retrain_hr_fix_names_SCgGhxUPQ2WAECHLRtzrMg/exported/model.ende.intgemm.alphas.bin.gz",
+        "size": 22992073,
+        "md5": "uAfd5QcG1VfWmzk4AMAsMA=="
+      },
+      "vocab": {
+        "path": "models/en-de/retrain_hr_fix_names_SCgGhxUPQ2WAECHLRtzrMg/exported/vocab.ende.spm.gz",
+        "size": 413879,
+        "md5": "oZLZ3QHDIfMGqNqFjAjKrg=="
+      }
+    },
+    "it-en": {
+      "lexicalShortlist": {
+        "path": "models/it-en/retrain_hr_d1nPDwVeSD6t-HdtWA4xNg/exported/lex.50.50.iten.s2t.bin.gz",
+        "size": 2532929,
+        "md5": "cXq7yOd8F4ob0B3H4zoC7A=="
+      },
+      "model": {
+        "path": "models/it-en/retrain_hr_d1nPDwVeSD6t-HdtWA4xNg/exported/model.iten.intgemm.alphas.bin.gz",
+        "size": 23301774,
+        "md5": "gkZ2hnbinS2vVLQzvkIXow=="
+      },
+      "vocab": {
+        "path": "models/it-en/retrain_hr_d1nPDwVeSD6t-HdtWA4xNg/exported/vocab.iten.spm.gz",
+        "size": 407598,
+        "md5": "m6pO3rOsv55XP4CbzLMGJw=="
+      }
+    },
+    "en-it": {
+      "lexicalShortlist": {
+        "path": "models/en-it/retrain_hr_fix_names_GPSr_u8PSmC9fOx1ZDCHoA/exported/lex.50.50.enit.s2t.bin.gz",
+        "size": 2209348,
+        "md5": "/AGUSDFGGYXrB4yBuKs73Q=="
+      },
+      "model": {
+        "path": "models/en-it/retrain_hr_fix_names_GPSr_u8PSmC9fOx1ZDCHoA/exported/model.enit.intgemm.alphas.bin.gz",
+        "size": 23892889,
+        "md5": "RHPdLlWZrylQ2DkV4oz5mw=="
+      },
+      "vocab": {
+        "path": "models/en-it/retrain_hr_fix_names_GPSr_u8PSmC9fOx1ZDCHoA/exported/vocab.enit.spm.gz",
+        "size": 407598,
+        "md5": "ed2vYgDwfy6/siBVJpC/tA=="
+      }
+    },
+    "pt-en": {
+      "lexicalShortlist": {
+        "path": "models/pt-en/retrain_hr_drxrs5bGSsOWvfK9lyZISw/exported/lex.50.50.pten.s2t.bin.gz",
+        "size": 2487847,
+        "md5": "UkPAWMJIoPLGvGHwFzwLmQ=="
+      },
+      "model": {
+        "path": "models/pt-en/retrain_hr_drxrs5bGSsOWvfK9lyZISw/exported/model.pten.intgemm.alphas.bin.gz",
+        "size": 22700409,
+        "md5": "IFN39khQyYERdYHTX2i4XA=="
+      },
+      "vocab": {
+        "path": "models/pt-en/retrain_hr_drxrs5bGSsOWvfK9lyZISw/exported/vocab.pten.spm.gz",
+        "size": 408686,
+        "md5": "qSVjCrrTIAlTkfH4mYY8QQ=="
+      }
+    },
+    "en-pt": {
+      "lexicalShortlist": {
+        "path": "models/en-pt/retrain_hr_fix_names_Vnb0RUXTTd67hR-oLHM3eg/exported/lex.50.50.enpt.s2t.bin.gz",
+        "size": 2117608,
+        "md5": "tZSWyCMz4u4PFhIfDx4/Qw=="
+      },
+      "model": {
+        "path": "models/en-pt/retrain_hr_fix_names_Vnb0RUXTTd67hR-oLHM3eg/exported/model.enpt.intgemm.alphas.bin.gz",
+        "size": 23340019,
+        "md5": "kRzdRWZSiMRHVT2+fkWMHg=="
+      },
+      "vocab": {
+        "path": "models/en-pt/retrain_hr_fix_names_Vnb0RUXTTd67hR-oLHM3eg/exported/vocab.enpt.spm.gz",
+        "size": 408686,
+        "md5": "FMvqpvp736rZnYmXmErsGQ=="
+      }
+    },
+    "pl-en": {
+      "lexicalShortlist": {
+        "path": "models/pl-en/retrain_hr_HLLa6ZwsSomB0kyBr7Iz6w/exported/lex.50.50.plen.s2t.bin.gz",
+        "size": 2489764,
+        "md5": "Kk3M/+2QmkWPWCZ24GDjaQ=="
+      },
+      "model": {
+        "path": "models/pl-en/retrain_hr_HLLa6ZwsSomB0kyBr7Iz6w/exported/model.plen.intgemm.alphas.bin.gz",
+        "size": 22630393,
+        "md5": "szDgrDKmMZGcKAaSOuij4A=="
+      },
+      "vocab": {
+        "path": "models/pl-en/retrain_hr_HLLa6ZwsSomB0kyBr7Iz6w/exported/vocab.plen.spm.gz",
+        "size": 413194,
+        "md5": "NtAncLeZK8DqTZrXs9Y8bA=="
+      }
+    },
+    "en-pl": {
+      "lexicalShortlist": {
+        "path": "models/en-pl/retrain_hr_fix_names_YmTlfuUsSKCbUp75UXaUuw/exported/lex.50.50.enpl.s2t.bin.gz",
+        "size": 1874327,
+        "md5": "gZb7b5HNblRQIZWRIgSqqQ=="
+      },
+      "model": {
+        "path": "models/en-pl/retrain_hr_fix_names_YmTlfuUsSKCbUp75UXaUuw/exported/model.enpl.intgemm.alphas.bin.gz",
+        "size": 22577447,
+        "md5": "BsOd1v4k9dUid1NtLdndPQ=="
+      },
+      "vocab": {
+        "path": "models/en-pl/retrain_hr_fix_names_YmTlfuUsSKCbUp75UXaUuw/exported/vocab.enpl.spm.gz",
+        "size": 413194,
+        "md5": "zpFOhJDSRL6r1h6YaN0vaA=="
+      }
+    },
+    "ja-en": {
+      "lexicalShortlist": {
+        "path": "models/ja-en/cjk_retrain_base-memory_NLRJLD_pQFyrvgKtbie2nA/exported/lex.50.50.jaen.s2t.bin.gz",
+        "size": 4819610,
+        "md5": "Y6Zql1L3ImI62LOszIkZ4A=="
+      },
+      "model": {
+        "path": "models/ja-en/cjk_retrain_base-memory_NLRJLD_pQFyrvgKtbie2nA/exported/model.jaen.intgemm.alphas.bin.gz",
+        "size": 32577435,
+        "md5": "LnwXXjA/u6Xp6k8qZAH5dg=="
+      },
+      "vocab": {
+        "path": "models/ja-en/cjk_retrain_base-memory_NLRJLD_pQFyrvgKtbie2nA/exported/vocab.jaen.spm.gz",
+        "size": 746616,
+        "md5": "klW3UigctNmMTBBacLvRWg=="
+      }
+    },
+    "en-ja": {
+      "lexicalShortlist": {
+        "path": "models/en-ja/llmaat_finetune10M_qe8_f2_ApiGGQIwTKuF9i_k3n9Q2Q/exported/lex.50.50.enja.s2t.bin.gz",
+        "size": 2341409,
+        "md5": "sbitJZ01IaJDERZfZoesWQ=="
+      },
+      "model": {
+        "path": "models/en-ja/llmaat_finetune10M_qe8_f2_ApiGGQIwTKuF9i_k3n9Q2Q/exported/model.enja.intgemm.alphas.bin.gz",
+        "size": 33052218,
+        "md5": "lqlZHdwsHZuNSLpRqpCSag=="
+      },
+      "srcVocab": {
+        "path": "models/en-ja/llmaat_finetune10M_qe8_f2_ApiGGQIwTKuF9i_k3n9Q2Q/exported/srcvocab.enja.spm.gz",
+        "size": 404352,
+        "md5": "bCaHoZDo68RbTl7CUV8MIQ=="
+      },
+      "trgVocab": {
+        "path": "models/en-ja/llmaat_finetune10M_qe8_f2_ApiGGQIwTKuF9i_k3n9Q2Q/exported/trgvocab.enja.spm.gz",
+        "size": 431278,
+        "md5": "1GI8zeCyYLGPycprteYpGA=="
+      }
+    },
+    "zh-en": {
+      "lexicalShortlist": {
+        "path": "models/zh-en/cjk_retrain_base-memory_cNY_yaJCStGwnTeXgW8A5w/exported/lex.50.50.zhen.s2t.bin.gz",
+        "size": 4822158,
+        "md5": "ulh2vhSOlolrnr11UvTePg=="
+      },
+      "model": {
+        "path": "models/zh-en/cjk_retrain_base-memory_cNY_yaJCStGwnTeXgW8A5w/exported/model.zhen.intgemm.alphas.bin.gz",
+        "size": 32726806,
+        "md5": "GNxFPbD81GMV/BUfLjk0tA=="
+      },
+      "vocab": {
+        "path": "models/zh-en/cjk_retrain_base-memory_cNY_yaJCStGwnTeXgW8A5w/exported/vocab.zhen.spm.gz",
+        "size": 738862,
+        "md5": "wcIsVqBzl7Yal+NaZzo6+A=="
+      }
+    },
+    "en-zh": {
+      "lexicalShortlist": {
+        "path": "models/en-zh/llmaat_finetune10M_qe8_f2_ByQcSxGXQRqGi-UTxYE43g/exported/lex.50.50.enzh.s2t.bin.gz",
+        "size": 2536039,
+        "md5": "HH7Vi4t4eS8+65HA8Ug7XA=="
+      },
+      "model": {
+        "path": "models/en-zh/llmaat_finetune10M_qe8_f2_ByQcSxGXQRqGi-UTxYE43g/exported/model.enzh.intgemm.alphas.bin.gz",
+        "size": 33375922,
+        "md5": "IDakNXKE4DNdZxCZ7aNZwQ=="
+      },
+      "srcVocab": {
+        "path": "models/en-zh/llmaat_finetune10M_qe8_f2_ByQcSxGXQRqGi-UTxYE43g/exported/srcvocab.enzh.spm.gz",
+        "size": 407784,
+        "md5": "0pGdoNKYO6gaA0JF93bZqg=="
+      },
+      "trgVocab": {
+        "path": "models/en-zh/llmaat_finetune10M_qe8_f2_ByQcSxGXQRqGi-UTxYE43g/exported/trgvocab.enzh.spm.gz",
+        "size": 425748,
+        "md5": "yOTKfC2jW1W6m6HwsIFY0A=="
+      }
+    },
+    "ko-en": {
+      "lexicalShortlist": {
+        "path": "models/ko-en/cjk_retrain_base-memory_QgYNtG3BTzKBFSV1wl06Pg/exported/lex.50.50.koen.s2t.bin.gz",
+        "size": 4381854,
+        "md5": "QE89LWgZAqF0IK+VGfViVA=="
+      },
+      "model": {
+        "path": "models/ko-en/cjk_retrain_base-memory_QgYNtG3BTzKBFSV1wl06Pg/exported/model.koen.intgemm.alphas.bin.gz",
+        "size": 32152814,
+        "md5": "3nTjgMewWPKGtNA3RtJXmA=="
+      },
+      "vocab": {
+        "path": "models/ko-en/cjk_retrain_base-memory_QgYNtG3BTzKBFSV1wl06Pg/exported/vocab.koen.spm.gz",
+        "size": 706864,
+        "md5": "PIEHM55u5qS/vbbPXPZ90Q=="
+      }
+    },
+    "en-ko": {
+      "lexicalShortlist": {
+        "path": "models/en-ko/cjk_retrain_base-memory_GP50C3MpQ9apCWZOW-f3PA/exported/lex.50.50.enko.s2t.bin.gz",
+        "size": 3471311,
+        "md5": "24EYmlcv5t5mWrSttV5Evg=="
+      },
+      "model": {
+        "path": "models/en-ko/cjk_retrain_base-memory_GP50C3MpQ9apCWZOW-f3PA/exported/model.enko.intgemm.alphas.bin.gz",
+        "size": 33738001,
+        "md5": "dxSgIB0oiiSMr8kTOwL3CQ=="
+      },
+      "srcVocab": {
+        "path": "models/en-ko/cjk_retrain_base-memory_GP50C3MpQ9apCWZOW-f3PA/exported/srcvocab.enko.spm.gz",
+        "size": 402480,
+        "md5": "rRu0Opgf2kQ/AZDU5/lVzQ=="
+      },
+      "trgVocab": {
+        "path": "models/en-ko/cjk_retrain_base-memory_GP50C3MpQ9apCWZOW-f3PA/exported/trgvocab.enko.spm.gz",
+        "size": 412614,
+        "md5": "j8DLQbRRl8NCR8gfloNusQ=="
+      }
+    }
+  }
+}

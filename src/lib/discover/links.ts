@@ -1,8 +1,8 @@
 import type { FetchLike } from '@/lib/listenbrainz/api';
 import type { Recommendation } from '@/lib/listenbrainz/store';
+import { type RequestQueue, createRequestQueue } from '@/lib/musicbrainzQueue';
 
 const MUSICBRAINZ = 'https://musicbrainz.org';
-const REQUEST_GAP_MS = 1100;
 const CACHE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type StoreLink = { label: string; url: string };
@@ -12,6 +12,8 @@ export type LinkDeps = {
   userAgent: string;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
+  /** The queue shared with other MusicBrainz callers. */
+  queue?: RequestQueue;
   cache: {
     getLinks(key: string, now: number): string[] | null;
     putLinks(key: string, urls: string[], expiresAt: number): void;
@@ -39,7 +41,7 @@ function domain(url: string): string {
 
 /** Makes requests only when find() is called, which only a tap does. */
 export function createLinkFinder(deps: LinkDeps) {
-  let nextAllowedAt = 0;
+  const queue = deps.queue ?? createRequestQueue(deps.now, deps.sleep);
 
   const lookup = async (
     entity: 'release' | 'artist',
@@ -49,9 +51,7 @@ export function createLinkFinder(deps: LinkDeps) {
     const cached = deps.cache.getLinks(cacheKey, deps.now());
     if (cached) return cached;
 
-    const wait = nextAllowedAt - deps.now();
-    nextAllowedAt = Math.max(deps.now(), nextAllowedAt) + REQUEST_GAP_MS;
-    if (wait > 0) await deps.sleep(wait);
+    await queue();
     try {
       const response = await deps.fetch(
         `${MUSICBRAINZ}/ws/2/${entity}/${encodeURIComponent(mbid)}?inc=url-rels&fmt=json`,

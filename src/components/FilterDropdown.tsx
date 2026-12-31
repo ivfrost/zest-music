@@ -64,18 +64,22 @@ export function FilterDropdown({
   const { colors, rippleColor } = useMaterialTheme();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+  // 48dp to touch, drawn flat, so the extra is not seen. The margins give
+  // the space back.
   const triggerStyle: ViewStyle = icon
     ? {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: 48,
+        height: 48,
+        margin: -4,
+        borderRadius: 24,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
       }
     : {
-        height: 40,
-        borderRadius: 20,
+        height: 48,
+        marginVertical: -4,
+        borderRadius: 24,
         paddingHorizontal: 10,
         flexDirection: 'row',
         alignItems: 'center',
@@ -149,7 +153,14 @@ export function FilterDropdown({
   }
 
   return (
-    <View style={{ height: 40, width: icon ? 40 : undefined }}>
+    <View
+      style={{
+        height: 48,
+        marginVertical: -4,
+        width: icon ? 48 : undefined,
+        marginHorizontal: icon ? -4 : 0,
+      }}
+    >
       <Host matchContents>
         <DropdownMenu
           expanded={isExpanded}
@@ -161,8 +172,7 @@ export function FilterDropdown({
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
                 onPress={() => setIsExpanded(true)}
-                style={triggerStyle}
-                hitSlop={4}
+                style={[triggerStyle, { margin: 0, marginVertical: 0 }]}
                 android_ripple={{ color: rippleColor }}
               >
                 {content}

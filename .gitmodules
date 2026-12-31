@@ -1,0 +1,5 @@
+[submodule "modules/translator/vendor/translations"]
+	path = modules/translator/vendor/translations
+	url = https://github.com/mozilla/translations.git
+	shallow = true
+	ignore = dirty

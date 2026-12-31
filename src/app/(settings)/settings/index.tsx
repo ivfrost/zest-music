@@ -1,6 +1,9 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
-import { LyricsSettings } from '@/components/LyricsSettings';
+import { FilterDropdown } from '@/components/FilterDropdown';
 import { HiddenRecommendations } from '@/components/HiddenRecommendations';
+import { LanguagePackList } from '@/components/LanguagePackList';
+import { LyricsSettings } from '@/components/LyricsSettings';
+import { MaterialSwitch } from '@/components/MaterialSwitch';
 import RowSeparator from '@/components/RowSeparator';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useListenBrainzStatus } from '@/hooks/useListenBrainz';
@@ -14,7 +17,9 @@ import {
 import {
   ARTIST_IMAGE_CONSENT_PARAGRAPHS,
   DEEZER_CONSENT_PARAGRAPHS,
+  ENGLISH_TITLE_CONSENT_PARAGRAPHS,
 } from '@/lib/privacyNotices';
+import { TRANSLATION_LANGUAGES } from '@/lib/translation/languages';
 import type { MusicLocation } from '@/types/musicLocation';
 import type { TapBehavior } from '@/types/preferences';
 import { pickDirectory } from '@react-native-documents/picker';
@@ -27,7 +32,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -88,18 +92,17 @@ function RadioGroup<T extends string>({
       {options.map(option => {
         const selected = value === option.value;
         return (
-          <View
-            key={option.value}
-            className="flex-1 overflow-hidden rounded-md3-sm"
-          >
+          <View key={option.value} className="flex-1">
             <Pressable
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
               onPress={() => onChange(option.value)}
               android_ripple={{
                 color: rippleColor,
+                foreground: true,
               }}
-              className={`h-11 items-center justify-center rounded-md3-sm ${
+              hitSlop={{ top: 2, bottom: 2 }}
+              className={`h-11 items-center justify-center overflow-hidden rounded-md3-sm ${
                 selected ? 'bg-primary-container' : ''
               }`}
             >
@@ -142,9 +145,13 @@ export default function SettingsScreen() {
   const listenBrainz = useListenBrainzStatus();
   const [isAdding, setIsAdding] = useState(false);
   const [consentDialog, setConsentDialog] = useState<
-    'artist-images' | 'deezer' | null
+    'artist-images' | 'deezer' | 'lookup' | null
   >(null);
   const imagesDisabled = preferences.artistImages === 'off';
+  const targetLanguage =
+    TRANSLATION_LANGUAGES.find(
+      item => item.value === preferences.translationTarget,
+    )?.label ?? '';
 
   const addMusicFolder = async () => {
     setIsAdding(true);
@@ -238,22 +245,12 @@ export default function SettingsScreen() {
                       Show when each item was last played in Recent lists
                     </Text>
                   </View>
-                  <Switch
+                  <MaterialSwitch
                     accessibilityLabel="Show last played time"
                     value={preferences.showLastPlayedTime}
                     onValueChange={value =>
                       void updatePreferences({ showLastPlayedTime: value })
                     }
-                    trackColor={{
-                      false: colors.outlineVariant,
-                      true: colors.primary,
-                    }}
-                    thumbColor={
-                      preferences.showLastPlayedTime
-                        ? colors.onPrimary
-                        : colors.outline
-                    }
-                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
               </View>
@@ -262,6 +259,62 @@ export default function SettingsScreen() {
             <Section title="Lyrics">
               <LyricsSettings />
             </Section>
+
+            {Platform.OS === 'android' ? (
+              <Section title="Translation">
+                <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+                  <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                    <View className="flex-1">
+                      <Text className="text-body-large text-on-surface">
+                        Translate into
+                      </Text>
+                      <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                        Translated on this phone.
+                      </Text>
+                    </View>
+                    <FilterDropdown
+                      label={targetLanguage}
+                      options={TRANSLATION_LANGUAGES.map(item => item.label)}
+                      selectedIndex={TRANSLATION_LANGUAGES.findIndex(
+                        item => item.value === preferences.translationTarget,
+                      )}
+                      onSelect={index => {
+                        const item = TRANSLATION_LANGUAGES[index];
+                        if (item) {
+                          void updatePreferences({
+                            translationTarget: item.value,
+                          });
+                        }
+                      }}
+                      accessibilityLabel={`Translate into, ${targetLanguage}`}
+                    />
+                  </View>
+                  <RowSeparator dividerColor={dividerColor} />
+                  <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                    <View className="flex-1">
+                      <Text className="text-body-large text-on-surface">
+                        Look up names on MusicBrainz
+                      </Text>
+                      <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                        Published titles and names, and the language of lyrics.
+                      </Text>
+                    </View>
+                    <MaterialSwitch
+                      accessibilityLabel="Look up names on MusicBrainz"
+                      value={preferences.musicBrainzLookup}
+                      onValueChange={value => {
+                        if (value) {
+                          setConsentDialog('lookup');
+                          return;
+                        }
+                        void updatePreferences({ musicBrainzLookup: false });
+                      }}
+                    />
+                  </View>
+                  <LanguagePackList dividerColor={dividerColor} />
+                </View>
+              </Section>
+            ) : null}
 
             <Section title="Artist images">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">
@@ -274,7 +327,7 @@ export default function SettingsScreen() {
                       Off by default. Looks up portraits online.
                     </Text>
                   </View>
-                  <Switch
+                  <MaterialSwitch
                     accessibilityLabel="Show artist images"
                     value={!imagesDisabled}
                     onValueChange={value => {
@@ -287,14 +340,6 @@ export default function SettingsScreen() {
                         artistImageDeezerFallback: false,
                       });
                     }}
-                    trackColor={{
-                      false: colors.outlineVariant,
-                      true: colors.primary,
-                    }}
-                    thumbColor={
-                      !imagesDisabled ? colors.onPrimary : colors.outline
-                    }
-                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
                 <RowSeparator dividerColor={dividerColor} />
@@ -310,7 +355,7 @@ export default function SettingsScreen() {
                       Separate opt-in. Sends artist names to Deezer.
                     </Text>
                   </View>
-                  <Switch
+                  <MaterialSwitch
                     accessibilityLabel="Look up missing artists on Deezer"
                     disabled={imagesDisabled}
                     value={
@@ -325,16 +370,6 @@ export default function SettingsScreen() {
                         artistImageDeezerFallback: false,
                       });
                     }}
-                    trackColor={{
-                      false: colors.outlineVariant,
-                      true: colors.primary,
-                    }}
-                    thumbColor={
-                      preferences.artistImageDeezerFallback
-                        ? colors.onPrimary
-                        : colors.outline
-                    }
-                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
               </View>
@@ -509,7 +544,7 @@ export default function SettingsScreen() {
                       are forgotten.
                     </Text>
                   </View>
-                  <Switch
+                  <MaterialSwitch
                     accessibilityLabel="Forget favorites of removed songs"
                     value={preferences.forgetFavoritesOnRemoval}
                     onValueChange={value =>
@@ -517,16 +552,6 @@ export default function SettingsScreen() {
                         forgetFavoritesOnRemoval: value,
                       })
                     }
-                    trackColor={{
-                      false: colors.outlineVariant,
-                      true: colors.primary,
-                    }}
-                    thumbColor={
-                      preferences.forgetFavoritesOnRemoval
-                        ? colors.onPrimary
-                        : colors.outline
-                    }
-                    ios_backgroundColor={colors.outlineVariant}
                   />
                 </View>
               </View>
@@ -623,6 +648,21 @@ export default function SettingsScreen() {
             artistImages: 'wikimedia',
             artistImagesPrivacyMigrated: true,
           });
+        }}
+      />
+      <ConsentDialog
+        visible={consentDialog === 'lookup'}
+        title="Look up English titles?"
+        paragraphs={ENGLISH_TITLE_CONSENT_PARAGRAPHS}
+        confirmLabel="Turn on"
+        onClose={() => setConsentDialog(null)}
+        onDetails={() => {
+          setConsentDialog(null);
+          router.push('/(settings)/privacy');
+        }}
+        onConfirm={() => {
+          setConsentDialog(null);
+          void updatePreferences({ musicBrainzLookup: true });
         }}
       />
       <ConsentDialog

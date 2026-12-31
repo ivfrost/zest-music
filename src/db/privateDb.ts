@@ -1,5 +1,6 @@
 import { DISCOVER_SCHEMA } from '@/lib/discover/store';
 import { LISTENBRAINZ_SCHEMA } from '@/lib/listenbrainz/store';
+import { ENGLISH_TITLE_SCHEMA } from '@/lib/titles/store';
 import { randomUUID } from 'expo-crypto';
 import { type SQLiteDatabase, openDatabaseSync } from 'expo-sqlite';
 import { getPrivateDirectory } from '../../modules/private-storage';
@@ -73,6 +74,7 @@ export function getPrivateDatabase(): SQLiteDatabase {
     );
     ${LISTENBRAINZ_SCHEMA}
     ${DISCOVER_SCHEMA}
+    ${ENGLISH_TITLE_SCHEMA}
     PRAGMA user_version = ${SCHEMA_VERSION};
   `);
 

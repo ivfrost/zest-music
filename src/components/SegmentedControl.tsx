@@ -89,14 +89,8 @@ export function SegmentedControl<T extends string>({
       {options.map(option => {
         const selected = option.value === value;
         return (
-          <View
-            key={option.value}
-            className="flex-1 overflow-hidden rounded-md3-full"
-            style={{
-              marginHorizontal: INSET,
-              marginVertical: INSET,
-            }}
-          >
+          // The full 48dp, so the slop around the 40dp segment counts.
+          <View key={option.value} className="flex-1">
             <PressableScale
               accessibilityRole={role}
               accessibilityState={
@@ -110,6 +104,8 @@ export function SegmentedControl<T extends string>({
                   : rippleColor,
               }}
               className="flex-1 items-center justify-center rounded-md3-full"
+              style={{ margin: INSET }}
+              hitSlop={INSET}
             >
               <Text
                 numberOfLines={1}

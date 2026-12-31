@@ -36,7 +36,8 @@ export function TabMenuButton() {
   }
 
   return (
-    <View style={{ width: 40, height: 40 }}>
+    // 48dp to touch in a 40dp space.
+    <View style={{ width: 48, height: 48, margin: -4 }}>
       <Host matchContents>
         <DropdownMenu
           expanded={isMenuExpanded}

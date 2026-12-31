@@ -8,7 +8,10 @@
       "docs/**",
       "patches/**",
       ".expo/**",
-      ".husky/**"
+      ".husky/**",
+      "modules/translator/vendor/**",
+      "modules/translator/android/build/**",
+      "modules/translator/android/.cxx/**"
     ]
   },
   "formatter": {
