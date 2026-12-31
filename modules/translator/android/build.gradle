@@ -3,6 +3,9 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 
+// An unpacked PCRE2 10.39 source directory, for builds without network access.
+def pcre2SourceDir = findProperty("zest.pcre2SourceDir") ?: System.getenv("ZEST_PCRE2_SOURCE_DIR")
+
 group = 'expo.modules.translator'
 version = '0.1.0'
 
@@ -17,6 +20,9 @@ android {
         arguments "-DANDROID_PLATFORM=android-28", "-DANDROID_STL=c++_static",
           "-DCMAKE_BUILD_TYPE=Release"
         targets "zest_translator"
+        if (pcre2SourceDir) {
+          arguments "-DFETCHCONTENT_SOURCE_DIR_PCRE2=${rootProject.file(pcre2SourceDir).absolutePath}"
+        }
       }
     }
     ndk {
