@@ -1,13 +1,17 @@
 import RowSeparator from '@/components/RowSeparator';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
-import { SUPPORT_LINKS } from '@/lib/supportLinks';
+import { SUPPORT_LINKS, type SupportLink } from '@/lib/supportLinks';
 import * as Linking from 'expo-linking';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, Text, View } from 'react-native';
+import { Fragment } from 'react/jsx-runtime';
 
 export function SupportSection() {
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
+  const links = SUPPORT_LINKS.filter(
+    (link): link is SupportLink & { url: string } => link.url !== null,
+  );
 
   return (
     <View className="overflow-hidden rounded-md3-xl bg-surface-container">
@@ -26,32 +30,26 @@ export function SupportSection() {
           prefer.
         </Text>
       </View>
-      <RowSeparator dividerColor={dividerColor} />
-      {SUPPORT_LINKS.map(({ id, title, description, url }, index) => (
+
+      {links.map(({ id, title, description, url }) => (
         <View key={id}>
-          {index > 0 ? <RowSeparator dividerColor={dividerColor} /> : null}
+          <RowSeparator dividerColor={dividerColor} />
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel={
-              url ? `Support on ${title}` : `${title}, link not added yet`
-            }
-            disabled={!url}
+            accessibilityLabel={`Support on ${title}. ${description}`}
             onPress={() => {
-              if (!url) return;
               Linking.openURL(url).catch(error =>
                 console.warn('[Support] Could not open link', error),
               );
             }}
             android_ripple={{ color: rippleColor, foreground: true }}
-            style={({ pressed }) => ({
-              opacity: !url ? 0.4 : pressed ? 0.7 : 1,
-            })}
+            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
             className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
           >
             <View className="flex-1">
               <Text className="text-body-large text-on-surface">{title}</Text>
               <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                {url ? description : 'Link not added yet'}
+                {description}
               </Text>
             </View>
             <SymbolView
