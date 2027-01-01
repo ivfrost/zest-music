@@ -18,13 +18,8 @@ export function SupportSection() {
           with respect for the person using it.
         </Text>
         <Text className="mt-2 text-body-medium text-on-surface-variant">
-          I also brought it in line with modern Android, with Material 3
-          Expressive in light and dark.
-        </Text>
-        <Text className="mt-2 text-body-medium text-on-surface-variant">
-          I’m a hobbyist programmer. I built the first working version, then
-          used AI heavily to grow it. I test features on emulators and a real
-          phone, and I care about the details because I use Zest myself.
+          I’m a hobbyist developer: I built the first working version, then grew
+          it with heavy use of AI. I test it on a real phone and use it myself.
         </Text>
         <Text className="mt-2 text-body-large text-on-surface">
           If you enjoy it and find it useful, consider donating in the way you
