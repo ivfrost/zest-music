@@ -16,6 +16,7 @@ import {
 import {
   FlatList,
   PanResponder,
+  Platform,
   Pressable,
   Text,
   View,
@@ -38,13 +39,16 @@ import { FilterDropdown } from '@/components/FilterDropdown';
 import { IconButton } from '@/components/IconButton';
 import { MarqueeText } from '@/components/MarqueeText';
 import { PlayButton } from '@/components/PlayButton';
+import { SongInfoDialog } from '@/components/player/SongInfoDialog';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useFadeSwap } from '@/hooks/useFadeSwap';
 import type { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { usePlaybackPosition } from '@/hooks/usePlaybackState';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useSongDetails } from '@/hooks/useSongDetails';
 import { useSongTranslation } from '@/hooks/useSongTranslation';
 import { useTrackLyrics } from '@/hooks/useTrackLyrics';
+import { qualityLabel } from '@/lib/audioQuality';
 import { openExternalSearch } from '@/lib/externalSearch';
 import {
   LIBRARY_LIST_PROPS,
@@ -192,8 +196,11 @@ function SeekBar({
   onSeek,
   colors,
   trackUri,
+  badge,
 }: {
   trackUri: string | null;
+  /** Source and quality, centred between the two times. */
+  badge?: string;
   positionSeconds: number;
   durationSeconds: number;
   onSeek: (seconds: number) => void;
@@ -610,6 +617,16 @@ function SeekBar({
         <Text className="text-label-medium text-on-surface-variant">
           {formatTime(durationSeconds)}
         </Text>
+        {badge ? (
+          // Absolute, so the row and the player keep their height.
+          <Text
+            numberOfLines={1}
+            pointerEvents="none"
+            className="absolute inset-x-14 text-center text-label-medium text-on-surface-variant"
+          >
+            {badge}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -624,8 +641,10 @@ function SeekBarWithProgress({
   onSeek,
   colors,
   isShown,
+  badge,
 }: Pick<FullPlayerProps, 'durationSeconds' | 'onSeek' | 'colors'> & {
   isShown: boolean;
+  badge?: string;
 }) {
   const positionSeconds = usePlaybackPosition(isShown);
   const trackUri = useSyncExternalStore(
@@ -640,6 +659,7 @@ function SeekBarWithProgress({
       durationSeconds={durationSeconds}
       onSeek={onSeek}
       colors={colors}
+      badge={badge}
     />
   );
 }
@@ -687,10 +707,22 @@ export function FullPlayer({
   colors,
   rippleColor,
 }: FullPlayerProps) {
+  const details = useSongDetails(trackKey);
+  const badge = [
+    details.origin?.site,
+    details.song ? qualityLabel(details.song) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  /** The song the info sheet opened on; it stays when the track changes. */
+  const [infoUri, setInfoUri] = useState<string | null>(null);
   const youtubeQuery = [title, artist]
     .filter(value => value && value !== 'Unknown Artist')
     .join(' ');
   const playerActions = [
+    ...(Platform.OS === 'android' && trackKey
+      ? [{ label: 'Song info', onPress: () => setInfoUri(trackKey) }]
+      : []),
     ...(onAddToPlaylist
       ? [{ label: 'Add to playlist', onPress: onAddToPlaylist }]
       : []),
@@ -1235,6 +1267,7 @@ export function FullPlayer({
           durationSeconds={durationSeconds}
           onSeek={onSeek}
           colors={colors}
+          badge={badge}
         />
       </View>
       <View
@@ -1464,6 +1497,9 @@ export function FullPlayer({
           backgroundColor: colors.surfaceContainer,
         }}
       />
+      {infoUri ? (
+        <SongInfoDialog uri={infoUri} onClose={() => setInfoUri(null)} />
+      ) : null}
     </SafeAreaView>
   );
 }

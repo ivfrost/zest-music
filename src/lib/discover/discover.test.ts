@@ -96,6 +96,25 @@ describe('Find it', () => {
     expect(finder({}).requests).toEqual([]);
   });
 
+  it('asks again when MusicBrainz is busy', async () => {
+    let calls = 0;
+    const find = createLinkFinder({
+      fetch: async () => {
+        calls += 1;
+        return calls < 3
+          ? new Response('', { status: 503 })
+          : new Response(JSON.stringify({ relations: [] }));
+      },
+      userAgent: 'test',
+      now: () => 0,
+      sleep: async () => {},
+      queue: async () => {},
+      cache: memoryStore(),
+    });
+    expect((await find({ ...item, artistMbid: null })).failed).toBe(false);
+    expect(calls).toBe(3);
+  });
+
   it('uses release links, caches them and keeps fallbacks', async () => {
     const t = finder({
       release: [

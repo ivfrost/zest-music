@@ -1,6 +1,7 @@
 import type { FetchLike } from '@/lib/listenbrainz/api';
 import type { Recommendation } from '@/lib/listenbrainz/store';
 import { type RequestQueue, createRequestQueue } from '@/lib/musicbrainzQueue';
+import { busyDelay } from '@/lib/musicbrainzRetry';
 
 const MUSICBRAINZ = 'https://musicbrainz.org';
 const CACHE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -51,12 +52,19 @@ export function createLinkFinder(deps: LinkDeps) {
     const cached = deps.cache.getLinks(cacheKey, deps.now());
     if (cached) return cached;
 
-    await queue();
     try {
-      const response = await deps.fetch(
-        `${MUSICBRAINZ}/ws/2/${entity}/${encodeURIComponent(mbid)}?inc=url-rels&fmt=json`,
-        { headers: { 'User-Agent': deps.userAgent } },
-      );
+      let response: Response;
+      for (let attempt = 0; ; attempt += 1) {
+        await queue();
+        response = await deps.fetch(
+          `${MUSICBRAINZ}/ws/2/${entity}/${encodeURIComponent(mbid)}?inc=url-rels&fmt=json`,
+          { headers: { 'User-Agent': deps.userAgent } },
+        );
+        const busy =
+          response.status === 503 ? busyDelay(response, attempt) : null;
+        if (busy === null) break;
+        await deps.sleep(busy);
+      }
       if (!response.ok) return null;
       const urls = storeUrls(await response.json());
       // Empty results are cached too; failures are not.

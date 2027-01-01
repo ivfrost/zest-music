@@ -17,6 +17,7 @@ export const LRCLIB_CONSENT_PARAGRAPHS = [
 
 export const ENGLISH_TITLE_CONSENT_PARAGRAPHS = [
   'While translation is on, Zest Music will send artist and album names, or artist, album and recording IDs, to MusicBrainz to find translated names and the lyrics’ language.',
+  'For untagged songs it also sends the artist and title read from their file names, to find the right artist and album, now and then while the app is open and when you review them. For names you apply, it sends the release ID to the Cover Art Archive to download the cover.',
 ] as const;
 
 export type PrivacyServiceNotice = {
@@ -81,11 +82,11 @@ export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
   },
   {
     id: 'english-titles',
-    title: 'English titles',
+    title: 'MusicBrainz names',
     trigger:
-      'After you agree once. Used while translation is on, for songs you view.',
+      'After you agree once. Used while translation is on, for songs you view, and for untagged songs, now and then while the app is open.',
     service: 'MusicBrainz',
-    sent: 'Artist and album names, or artist, album and recording IDs.',
+    sent: 'Artist and album names, or artist, album and recording IDs. For untagged songs, the artist and title read from the file name. For names you apply, a release ID to the Cover Art Archive.',
   },
   {
     id: 'translation-models',

@@ -2,6 +2,7 @@ import { GotItCard } from '@/components/GotItCard';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { SearchOverlay } from '@/components/SearchOverlay';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
+import { UntaggedCard } from '@/components/UntaggedCard';
 import {
   MiniPlayerAccessory,
   PlayerLayer,
@@ -101,6 +102,7 @@ export default function TabsLayout() {
         onSnackbar={showSnackbar}
       />
 
+      <UntaggedCard />
       <GotItCard />
 
       {playlistSongId ? (

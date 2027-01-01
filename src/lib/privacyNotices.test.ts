@@ -1,6 +1,7 @@
 import {
   ARTIST_IMAGE_CONSENT_PARAGRAPHS,
   DEEZER_CONSENT_PARAGRAPHS,
+  ENGLISH_TITLE_CONSENT_PARAGRAPHS,
   EXPORT_WARNING_PARAGRAPHS,
   LISTENING_DATA_PRIVACY_TEXT,
   LRCLIB_CONSENT_PARAGRAPHS,
@@ -59,6 +60,12 @@ describe('privacy notices', () => {
     ].join(' ');
     expect(text).toMatch(/title, artist, album and length/i);
     expect(text).not.toMatch(/nothing is uploaded/i);
+  });
+
+  it('says that names read from files are looked up', () => {
+    expect(ENGLISH_TITLE_CONSENT_PARAGRAPHS.join(' ')).toMatch(/file names/);
+    expect(ENGLISH_TITLE_CONSENT_PARAGRAPHS.join(' ')).toMatch(/Cover Art/);
+    expect(PRIVACY_SERVICE_NOTICES[6].sent).toMatch(/file name/);
   });
 
   it('states that listening data is local and excluded from backups', () => {

@@ -1,5 +1,7 @@
 package expo.modules.audiotags
 
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
@@ -129,7 +131,41 @@ class AudioTagsResult : Record {
 
     @Field
     var artworkUri = ""
+
+    @Field
+    var urls: List<String> = emptyList()
+
+    @Field
+    var date = ""
+
+    @Field
+    var codec = ""
+
+    @Field
+    var sampleRate = 0
+
+    @Field
+    var bitsPerSample = 0
 }
+
+class AudioPropertiesResult : Record {
+    @Field
+    var mimeType = ""
+
+    @Field
+    var bitrate = 0
+
+    @Field
+    var sampleRate = 0
+
+    @Field
+    var bitsPerSample = 0
+
+    @Field
+    var durationSeconds = 0.0
+}
+
+private val URL_KEYS = listOf("PURL", "TXXX:purl", "WOAF", "WOAS")
 
 /**
  * Reads embedded tags natively, so indexing does not cross the JS bridge for each
@@ -212,6 +248,42 @@ class AudioTagsModule : Module() {
             }
         }
 
+        // The stream's own format, for any container Android can demux.
+        AsyncFunction("readProperties") Coroutine { uriString: String ->
+            val context = appContext.reactContext
+                ?: throw IllegalStateException("React context is not available")
+
+            withContext(Dispatchers.IO) {
+                val extractor = MediaExtractor()
+                try {
+                    extractor.setDataSource(context, Uri.parse(uriString), null)
+                    val format = (0 until extractor.trackCount)
+                        .map { extractor.getTrackFormat(it) }
+                        .firstOrNull {
+                            it.getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")
+                        }
+                        ?: throw IllegalStateException("No audio track")
+                    fun number(key: String) =
+                        if (format.containsKey(key)) format.getInteger(key) else 0
+
+                    AudioPropertiesResult().apply {
+                        mimeType = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                        bitrate = number(MediaFormat.KEY_BIT_RATE)
+                        sampleRate = number(MediaFormat.KEY_SAMPLE_RATE)
+                        bitsPerSample = number("bits-per-sample")
+                        durationSeconds =
+                            if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                                format.getLong(MediaFormat.KEY_DURATION) / 1_000_000.0
+                            } else {
+                                0.0
+                            }
+                    }
+                } finally {
+                    extractor.release()
+                }
+            }
+        }
+
         AsyncFunction("read") Coroutine { uriString: String ->
             val context = appContext.reactContext
                 ?: throw IllegalStateException("React context is not available")
@@ -250,6 +322,11 @@ class AudioTagsModule : Module() {
                         musicBrainzTrackId = firstMatching(tag, RELEASE_TRACK_ID_KEYS)
                         musicBrainzArtistIds = allMatching(tag, ARTIST_ID_KEYS)
                         musicBrainzAlbumArtistIds = allMatching(tag, ALBUM_ARTIST_ID_KEYS)
+                        urls = all(tag, FieldKey.COMMENT) + allMatching(tag, URL_KEYS)
+                        date = first(tag, FieldKey.YEAR).orEmpty()
+                        codec = header?.encodingType.orEmpty()
+                        sampleRate = header?.sampleRateAsNumber ?: 0
+                        bitsPerSample = header?.bitsPerSample ?: 0
                         val artworkKey = releaseArtworkKey(tag)
                         val artworkLock = artworkLocks.computeIfAbsent(artworkKey) { Any() }
                         artworkUri = try {

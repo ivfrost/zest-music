@@ -69,6 +69,7 @@ function setup(
 ) {
   const requests: string[] = [];
   const waits: number[] = [];
+  const busyWaits: number[] = [];
   const clock = { now: 0 };
   const store = memoryStore();
   const find = createTitleFinder({
@@ -105,8 +106,11 @@ function setup(
     ),
     hasConsent: () => consent,
     store,
+    sleep: async ms => {
+      busyWaits.push(ms);
+    },
   });
-  return { find, requests, waits, store, clock };
+  return { find, requests, waits, busyWaits, store, clock };
 }
 
 const query: TitleQuery = {
@@ -244,6 +248,12 @@ describe('English title lookup', () => {
     expect((await find(query)).status).toBe('found');
   });
 
+  it('waits longer each time it is busy, then fails', async () => {
+    const { find, busyWaits } = setup([source], { status: 503 });
+    expect(await find(query)).toEqual({ status: 'failed' });
+    expect(busyWaits).toEqual([2000, 4000, 8000]);
+  });
+
   it('does not cache a 503 as a miss', async () => {
     const { find, store } = setup([source], { status: 503 });
     expect(await find(query)).toEqual({ status: 'failed' });
@@ -359,6 +369,7 @@ describe('artist name', () => {
       fetch: async () => new Response(JSON.stringify({ aliases }), { status }),
       userAgent: 'test',
       queue: async () => {},
+      sleep: async () => {},
     });
   const alias = (name: string, locale: string, primary = false) => ({
     name,
@@ -375,6 +386,24 @@ describe('artist name', () => {
   it('gives none without an alias in that language', async () => {
     expect(await find([alias('Пример', 'ru', true)])('a', 'en')).toBeNull();
     expect(await find([], 404)('a', 'en')).toBeNull();
+  });
+
+  it('asks again when busy', async () => {
+    let calls = 0;
+    const lookUp = createArtistNameFinder({
+      fetch: async () => {
+        calls += 1;
+        if (calls < 4) return new Response('', { status: 503 });
+        return new Response(
+          JSON.stringify({ aliases: [alias('Primer', 'en', true)] }),
+        );
+      },
+      userAgent: 'test',
+      queue: async () => {},
+      sleep: async () => {},
+    });
+    expect(await lookUp('a', 'en')).toBe('Primer');
+    expect(calls).toBe(4);
   });
 
   it('throws when busy, so nothing is remembered', async () => {

@@ -1,6 +1,7 @@
 import { artistImageSource, heroImageWidths } from '@/lib/artistImagePolicy';
 import { USER_AGENT } from '@/lib/http';
 import { musicBrainzQueue } from '@/lib/musicbrainzQueue';
+import { busyDelay, sleepFor } from '@/lib/musicbrainzRetry';
 import { getPreferences, subscribeToPreferences } from '@/lib/preferences';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import type { Artist } from '@/types/artists';
@@ -288,13 +289,19 @@ async function getJson(
   throwIfCancelled(activeSignal);
   if (response.ok) return response.json();
 
-  // MusicBrainz throttles bursts with 403, 429, and 503. One retry is enough.
+  // MusicBrainz throttles bursts with 403, 429, and 503, and stays busy long
+  // enough to need several tries. Other services get one.
   const retryable =
     response.status === 403 ||
     response.status === 429 ||
     response.status === 503;
-  if (retryable && attempt === 0) {
-    await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+  const delay = url.startsWith(MUSICBRAINZ_API)
+    ? busyDelay(response, attempt)
+    : attempt === 0
+      ? RETRY_DELAY_MS
+      : null;
+  if (retryable && delay !== null) {
+    await sleepFor(delay);
     throwIfCancelled(activeSignal);
     return getJson(url, headers, attempt + 1, activeSignal);
   }

@@ -1,6 +1,10 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { repairLibraryKeys, repairListeningStats } from './identityRepair';
+import {
+  moveListeningKey,
+  repairLibraryKeys,
+  repairListeningStats,
+} from './identityRepair';
 import type { SqlDatabase } from './listenbrainz/store';
 import { trackBaseKey } from './trackIdentity';
 
@@ -75,5 +79,49 @@ describe('identity keys', () => {
         updated_at: 9,
       },
     ]);
+  });
+});
+
+describe('moveListeningKey', () => {
+  const listening = () => {
+    const db = open(`
+      CREATE TABLE song_stats (identity_key TEXT PRIMARY KEY, song_id TEXT,
+        play_count INTEGER NOT NULL, skip_count INTEGER NOT NULL,
+        last_played_at INTEGER, updated_at INTEGER NOT NULL);
+      CREATE TABLE play_log (id TEXT PRIMARY KEY, identity_key TEXT NOT NULL);
+    `);
+    return db;
+  };
+  const stats = (db: SqlDatabase) =>
+    db.getAllSync(
+      'SELECT identity_key AS k, play_count AS p, skip_count AS s, last_played_at AS t FROM song_stats',
+    );
+  const add = (db: SqlDatabase, k: string, p: number, t: number | null) =>
+    db.runSync(
+      'INSERT INTO song_stats VALUES (?, ?, ?, 1, ?, 0)',
+      k,
+      'id',
+      p,
+      t,
+    );
+
+  it('renames stats and the log, and can run twice', () => {
+    const db = listening();
+    add(db, 'old', 3, 50);
+    db.runSync("INSERT INTO play_log VALUES ('1', 'old')");
+    moveListeningKey(db, 'old', 'new', 100);
+    moveListeningKey(db, 'old', 'new', 100);
+    expect(stats(db)).toEqual([{ k: 'new', p: 3, s: 1, t: 50 }]);
+    expect(db.getAllSync('SELECT identity_key AS k FROM play_log')).toEqual([
+      { k: 'new' },
+    ]);
+  });
+
+  it('merges into a key that already has plays', () => {
+    const db = listening();
+    add(db, 'old', 3, null);
+    add(db, 'new', 2, 80);
+    moveListeningKey(db, 'old', 'new', 100);
+    expect(stats(db)).toEqual([{ k: 'new', p: 5, s: 2, t: 80 }]);
   });
 });

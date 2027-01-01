@@ -35,6 +35,13 @@ const song = {
   musicBrainzRecordingId: null,
   musicBrainzTrackId: null,
   artistIds: [],
+  fileName: null,
+  tagTitle: null,
+  artistSource: null,
+  codec: null,
+  bitrate: null,
+  sampleRate: null,
+  bitDepth: null,
 };
 
 describe('library snapshot privacy', () => {

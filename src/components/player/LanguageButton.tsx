@@ -217,7 +217,7 @@ export function LanguageButton({
       />
       <ConsentDialog
         visible={asking}
-        title="Look up English titles?"
+        title="Look up names on MusicBrainz?"
         paragraphs={ENGLISH_TITLE_CONSENT_PARAGRAPHS}
         confirmLabel="Look up"
         onConfirm={() => {
