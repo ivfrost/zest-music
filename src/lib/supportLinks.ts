@@ -10,8 +10,8 @@ export const SUPPORT_LINKS: readonly SupportLink[] = [
   {
     id: 'ko-fi',
     title: 'Ko-fi',
-    description: 'One-time tip',
-    url: null,
+    description: 'One-time tip, no account needed',
+    url: 'https://ko-fi.com/ivfrost',
   },
   {
     id: 'github-sponsors',
