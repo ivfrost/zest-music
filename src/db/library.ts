@@ -87,13 +87,7 @@ export async function findOrCreateRelease(
         .set({
           musicBrainzId,
           musicBrainzReleaseGroupId,
-          ...(artworkUri
-            ? {
-                artworkUri,
-                // SQLite reads the old row here: a changed cover drops its color.
-                artworkColor: sql`CASE WHEN ${schema.releases.artworkUri} = ${artworkUri} THEN ${schema.releases.artworkColor} END`,
-              }
-            : {}),
+          ...(artworkUri ? { artworkUri } : {}),
           ...(releaseYear != null ? { releaseYear } : {}),
         })
         .where(eq(schema.releases.id, existing.id));

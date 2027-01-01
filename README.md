@@ -30,7 +30,6 @@ The design is Material 3 Expressive, in light and dark, built for one-handed use
 
 - Plays in the background with media controls, and pauses when headphones disconnect.
 - Swipe the cover to change songs. Hold the seek bar for fine seeking.
-- A soft glow in the cover's dominant color sits behind the artwork. The phone computes the color, and Settings can turn the glow off.
 - Play next or add to the queue without losing it. You choose what tapping the current song does.
 - Lyrics from `.lrc` files or tags. Timed lyrics follow the song, and a tap on a line jumps to it.
 

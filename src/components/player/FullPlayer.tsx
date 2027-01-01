@@ -65,7 +65,6 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
-import { ArtworkGlow } from './ArtworkGlow';
 import { type CoverQueue, CoverStrip } from './CoverStrip';
 import { LanguageButton } from './LanguageButton';
 import { type LyricsGuard, LyricsOverlay } from './LyricsOverlay';
@@ -979,50 +978,42 @@ export function FullPlayer({
         className="flex-1 items-center justify-center px-8 py-6"
         style={{ paddingBottom: PLAYER_HEADER_HEIGHT + spacing.lg }}
       >
-        <View style={{ width: artworkSize, height: artworkSize }}>
-          {/* Behind the strip, so it stays put while covers slide. */}
-          <ArtworkGlow
-            artworkUri={artworkUri}
-            isShown={isExpanded}
-            colors={colors}
-          />
-          <CoverStrip
-            // A new queue starts from a fresh strip.
-            queue={queueCovers}
-            artworkUri={artworkUri}
-            size={artworkSize}
-            colors={colors}
-            onSettle={onSettleSlot}
-            blurred={lyricsOpen}
-          >
-            {({ gesture }) => (
-              <>
-                {lyrics !== null ? (
-                  <LyricsOverlay
-                    trackKey={trackKey}
-                    swipeGesture={gesture}
-                    lyrics={shownLyrics.value ?? undefined}
-                    linesStyle={shownLyrics.style}
-                    open={lyricsOpen}
-                    onToggle={toggleLyrics}
-                    size={artworkSize}
-                    onSeek={onSeek}
-                    onTouchingChange={touching => {
-                      lyricsGuard.current.touching = touching;
-                    }}
-                  />
-                ) : null}
-                {translation.visible ? (
-                  <LanguageButton
-                    key={trackKey}
-                    translation={translation}
-                    onLeave={onCollapse}
-                  />
-                ) : null}
-              </>
-            )}
-          </CoverStrip>
-        </View>
+        <CoverStrip
+          // A new queue starts from a fresh strip.
+          queue={queueCovers}
+          artworkUri={artworkUri}
+          size={artworkSize}
+          colors={colors}
+          onSettle={onSettleSlot}
+          blurred={lyricsOpen}
+        >
+          {({ gesture }) => (
+            <>
+              {lyrics !== null ? (
+                <LyricsOverlay
+                  trackKey={trackKey}
+                  swipeGesture={gesture}
+                  lyrics={shownLyrics.value ?? undefined}
+                  linesStyle={shownLyrics.style}
+                  open={lyricsOpen}
+                  onToggle={toggleLyrics}
+                  size={artworkSize}
+                  onSeek={onSeek}
+                  onTouchingChange={touching => {
+                    lyricsGuard.current.touching = touching;
+                  }}
+                />
+              ) : null}
+              {translation.visible ? (
+                <LanguageButton
+                  key={trackKey}
+                  translation={translation}
+                  onLeave={onCollapse}
+                />
+              ) : null}
+            </>
+          )}
+        </CoverStrip>
 
         {/* The line under the title is always there, so a translation never
             moves what is below. The smaller top margin pays for it. */}
