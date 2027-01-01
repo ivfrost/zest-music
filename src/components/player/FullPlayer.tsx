@@ -932,7 +932,7 @@ export function FullPlayer({
           onPress={onCollapse}
         />
         <View className="flex-1 flex-row items-center justify-center gap-1.5">
-          {isSimilarQueue && !notice ? (
+          {isSimilarQueue ? (
             <SymbolView
               name={{
                 ios: 'music.note.list',
