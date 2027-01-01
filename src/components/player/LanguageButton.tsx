@@ -158,7 +158,7 @@ export function LanguageButton({
         <Text
           numberOfLines={1}
           className="text-label-large font-medium"
-          style={{ color: ink }}
+          style={{ color: ink, includeFontPadding: false }}
         >
           {from}
         </Text>
@@ -176,14 +176,20 @@ export function LanguageButton({
             tintColor={ink}
           />
         ) : (
-          <Text className="text-label-large font-medium" style={{ color: ink }}>
-            →
-          </Text>
+          <SymbolView
+            name={{
+              ios: 'arrow.right',
+              android: 'arrow_forward',
+              web: 'arrow_forward',
+            }}
+            size={20}
+            tintColor={ink}
+          />
         )}
         <Text
           numberOfLines={1}
           className="text-label-large font-medium"
-          style={{ color: ink }}
+          style={{ color: ink, includeFontPadding: false }}
         >
           {to}
         </Text>
