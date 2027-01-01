@@ -1,5 +1,6 @@
 import type { FetchLike } from '@/lib/listenbrainz/api';
 import type { RequestQueue } from '@/lib/musicbrainzQueue';
+import { type Sleep, busyDelay, sleepFor } from '@/lib/musicbrainzRetry';
 
 const TIMEOUT_MS = 15_000;
 
@@ -15,8 +16,9 @@ export function createArtistNameFinder(deps: {
   fetch: FetchLike;
   userAgent: string;
   queue: RequestQueue;
+  sleep?: Sleep;
 }) {
-  return async (artistId: string, language: string): Promise<string | null> => {
+  async function request(artistId: string, attempt = 0): Promise<Response> {
     await deps.queue();
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
@@ -26,6 +28,14 @@ export function createArtistNameFinder(deps: {
         { headers: { 'User-Agent': deps.userAgent }, signal: abort.signal },
       )
       .finally(() => clearTimeout(timer));
+    const busy = response.status === 503 ? busyDelay(response, attempt) : null;
+    if (busy === null) return response;
+    await (deps.sleep ?? sleepFor)(busy);
+    return request(artistId, attempt + 1);
+  }
+
+  return async (artistId: string, language: string): Promise<string | null> => {
+    const response = await request(artistId);
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`MusicBrainz ${response.status}`);
     const body = (await response.json()) as { aliases?: Alias[] };

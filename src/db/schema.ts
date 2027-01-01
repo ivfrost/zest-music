@@ -42,6 +42,14 @@ export const songs = sqliteTable('songs', {
   metadataRevision: integer('metadata_revision'),
   musicBrainzRecordingId: text('musicbrainz_recording_id'),
   musicBrainzTrackId: text('musicbrainz_track_id'),
+  // Name suggestions read these: the file, and what its tags already named.
+  fileName: text('file_name'),
+  tagTitle: text('tag_title'),
+  artistSource: text('artist_source', { enum: ['tag', 'download'] }),
+  codec: text('codec'),
+  bitrate: integer('bitrate'),
+  sampleRate: integer('sample_rate'),
+  bitDepth: integer('bit_depth'),
   releaseId: text('release_id')
     .notNull()
     .references(() => releases.id, { onDelete: 'cascade' }),
@@ -87,3 +95,27 @@ export const songPlaylists = sqliteTable(
   },
   t => [primaryKey({ columns: [t.songId, t.playlistId] })],
 );
+
+/** Names the user accepted or turned down. Keyed by URI to survive a rescan. */
+export const songNames = sqliteTable('song_names', {
+  uri: text('uri').primaryKey(),
+  artist: text('artist').notNull(),
+  title: text('title').notNull(),
+  artistMusicBrainzId: text('artist_musicbrainz_id'),
+  status: text('status', { enum: ['accepted', 'skipped'] }).notNull(),
+  edited: integer('edited').notNull().default(0),
+  /** From MusicBrainz. Null: not asked yet. Empty: it has none. */
+  album: text('album'),
+  albumType: text('album_type'),
+  releaseGroupMusicBrainzId: text('release_group_musicbrainz_id'),
+  artworkUri: text('artwork_uri'),
+});
+
+/** What a download was when first read. Written once. */
+export const songOrigin = sqliteTable('song_origin', {
+  uri: text('uri').primaryKey(),
+  originalTitle: text('original_title').notNull(),
+  channel: text('channel'),
+  uploadDate: text('upload_date'),
+  site: text('site').notNull(),
+});

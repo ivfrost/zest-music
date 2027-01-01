@@ -7,13 +7,13 @@ import { useDiscoverVersion, useLibraryMatcher } from '@/hooks/useDiscover';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useFavoriteSync } from '@/hooks/useListenBrainz';
 import useMusicLocations from '@/hooks/useMusicLocation';
-import { useCurrentSongUri } from '@/hooks/usePlaybackState';
 import { useLibraryDatabase } from '@/hooks/usePlaylists';
 import { getDiscoverStore, notifyDiscover } from '@/lib/discover/service';
-import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
+import { MINI_PLAYER_CLEARANCE, TAB_BAR_HEIGHT } from '@/lib/layout';
 import { usePathname } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Tells the user when a wishlist song turns up in the library. Local only. */
 export function GotItCard() {
@@ -24,8 +24,8 @@ export function GotItCard() {
   const { playlistId: favoritesId } = useFavorites();
   const { noteFavoriteChange } = useFavoriteSync();
   const { playTrack } = useAudioActions();
-  const currentUri = useCurrentSongUri();
   const currentRoute = usePathname();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (songs.length === 0) return;
@@ -53,8 +53,10 @@ export function GotItCard() {
     <View
       pointerEvents="box-none"
       className="absolute inset-x-0 bottom-0 px-3"
-      // Sits above the tab bar and the mini player.
-      style={{ paddingBottom: MINI_PLAYER_CLEARANCE + (currentUri ? 80 : 16) }}
+      // The tab layout reaches the screen edge: clear the bar and the player.
+      style={{
+        paddingBottom: insets.bottom + TAB_BAR_HEIGHT + MINI_PLAYER_CLEARANCE,
+      }}
     >
       <View className="rounded-md3-xl bg-surface-container-highest p-4">
         <View className="flex-row items-start gap-2">

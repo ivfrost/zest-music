@@ -67,3 +67,33 @@ export function repairListeningStats(
     now,
   );
 }
+
+/** A renamed song keeps its plays. Safe to run again after a partial failure. */
+export function moveListeningKey(
+  listening: SqlDatabase,
+  from: string,
+  to: string,
+  now: number,
+): void {
+  listening.runSync(
+    `INSERT INTO song_stats
+       (identity_key, song_id, play_count, skip_count, last_played_at, updated_at)
+     SELECT ?, song_id, play_count, skip_count, last_played_at, ?
+     FROM song_stats WHERE identity_key = ?
+     ON CONFLICT(identity_key) DO UPDATE SET
+       play_count = song_stats.play_count + excluded.play_count,
+       skip_count = song_stats.skip_count + excluded.skip_count,
+       last_played_at = NULLIF(MAX(COALESCE(song_stats.last_played_at, 0),
+         COALESCE(excluded.last_played_at, 0)), 0),
+       updated_at = excluded.updated_at`,
+    to,
+    now,
+    from,
+  );
+  listening.runSync('DELETE FROM song_stats WHERE identity_key = ?', from);
+  listening.runSync(
+    'UPDATE play_log SET identity_key = ? WHERE identity_key = ?',
+    to,
+    from,
+  );
+}

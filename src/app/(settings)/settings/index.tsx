@@ -4,6 +4,7 @@ import { HiddenRecommendations } from '@/components/HiddenRecommendations';
 import { LanguagePackList } from '@/components/LanguagePackList';
 import { LyricsSettings } from '@/components/LyricsSettings';
 import { MaterialSwitch } from '@/components/MaterialSwitch';
+import { PressableScale } from '@/components/PressableScale';
 import RowSeparator from '@/components/RowSeparator';
 import { SupportSection } from '@/components/SupportSection';
 import { ICON_SIZES } from '@/hooks/materialPalette';
@@ -533,6 +534,25 @@ export default function SettingsScreen() {
 
             <HiddenRecommendations />
 
+            <Section title="Untagged songs">
+              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel="Review untagged songs"
+                  onPress={() => router.push('/(settings)/untagged')}
+                  android_ripple={{ color: rippleColor }}
+                  className="min-h-[72px] justify-center px-4 py-2"
+                >
+                  <Text className="text-body-large text-on-surface">
+                    Review untagged songs
+                  </Text>
+                  <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                    Find artists for songs named “Artist - Title”
+                  </Text>
+                </PressableScale>
+              </View>
+            </Section>
+
             <Section title="Removed songs">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">
                 <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
@@ -657,7 +677,7 @@ export default function SettingsScreen() {
       />
       <ConsentDialog
         visible={consentDialog === 'lookup'}
-        title="Look up English titles?"
+        title="Look up names on MusicBrainz?"
         paragraphs={ENGLISH_TITLE_CONSENT_PARAGRAPHS}
         confirmLabel="Turn on"
         onClose={() => setConsentDialog(null)}

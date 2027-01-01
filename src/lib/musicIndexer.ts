@@ -4,27 +4,34 @@ import {
   findOrCreateArtists,
   findOrCreateRelease,
   getFavoritesPlaylistId,
+  purgeOrphanedRows,
 } from '@/db/library';
 import {
   deleteFavoriteArchiveEntry,
   readFavoriteArchiveEntries,
 } from '@/db/privateDb';
+import { getPrivateDatabase, isPrivateStorageAvailable } from '@/db/privateDb';
 import * as schema from '@/db/schema';
 import {
+  type TrackIdentity,
   buildTrackIdentity,
   findUniqueArchiveMatch,
   normalizeDiscNumber,
   normalizeTrackNumber,
-  type TrackIdentity,
 } from '@/lib/trackIdentity';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { parseFromTokenizer } from 'music-metadata';
 import { fromBlob } from 'strtok3';
-import { readAudioTags as readNativeAudioTags } from '../../modules/audio-tags';
+import {
+  readAudioProperties,
+  readAudioTags as readNativeAudioTags,
+} from '../../modules/audio-tags';
 import { AudioFileBlob } from './audioFileBlob';
+import { codecName } from './audioQuality';
 import { serializeGenres } from './genres';
+import { moveListeningKey } from './identityRepair';
 import {
   artworkReleaseKey,
   firstTagValue,
@@ -33,9 +40,16 @@ import {
   titleFromFilename,
 } from './musicMetadata';
 import { storeArtwork } from './musicScan';
+import {
+  artistSource,
+  resolveNames,
+  uploadDate,
+  videoSite,
+  videoSiteFromName,
+} from './songNames';
 
 /** Bump to force a resumable re-read of all files with the current tag reader. */
-export const CURRENT_METADATA_REVISION = 2;
+export const CURRENT_METADATA_REVISION = 4;
 
 /** Tag values the row builder needs, whichever parser produced them. */
 type AudioTags = {
@@ -56,6 +70,17 @@ type AudioTags = {
   musicBrainzArtistIds: (string | null)[];
   musicBrainzAlbumArtistIds: (string | null)[];
   artworkUri: string | null;
+  /** Comment and URL tags, to tell where a download came from. */
+  urls: string[];
+  date: string | null;
+  audio: AudioStream;
+};
+
+type AudioStream = {
+  codec: string | null;
+  bitrate: number | null;
+  sampleRate: number | null;
+  bitDepth: number | null;
 };
 
 /**
@@ -69,8 +94,34 @@ export type LibraryAudioFile = {
   lastModified: number | null;
 };
 
-/** Runs the native reader first. Formats it does not cover use `music-metadata`. */
+/** Tags plus what the stream itself says, which no tag parser covers fully. */
 async function readTags(file: LibraryAudioFile): Promise<AudioTags> {
+  const [tags, stream] = await Promise.all([
+    readFileTags(file),
+    readAudioProperties(file.uri),
+  ]);
+  const duration =
+    tags.duration ??
+    (stream && stream.durationSeconds > 0
+      ? Math.round(stream.durationSeconds)
+      : null);
+  return {
+    ...tags,
+    duration,
+    audio: {
+      codec: codecName(stream?.mimeType) ?? tags.audio.codec,
+      // Measured over the whole file, which is what a stream reports least.
+      bitrate:
+        stream?.bitrate ||
+        (duration ? Math.round((file.size * 8) / duration) : null),
+      sampleRate: stream?.sampleRate || tags.audio.sampleRate,
+      bitDepth: stream?.bitsPerSample || tags.audio.bitDepth,
+    },
+  };
+}
+
+/** Runs the native reader first. Formats it does not cover use `music-metadata`. */
+async function readFileTags(file: LibraryAudioFile): Promise<AudioTags> {
   const native = await readNativeAudioTags(file.uri);
   // Older dev clients may not report genres yet; use the JS parser until rebuilt.
   if (native && Array.isArray(native.genres)) {
@@ -93,6 +144,14 @@ async function readTags(file: LibraryAudioFile): Promise<AudioTags> {
       musicBrainzArtistIds: native.musicBrainzArtistIds,
       musicBrainzAlbumArtistIds: native.musicBrainzAlbumArtistIds,
       artworkUri: native.artworkUri || null,
+      urls: native.urls ?? [],
+      date: native.date || null,
+      audio: {
+        codec: codecName(native.codec),
+        bitrate: null,
+        sampleRate: native.sampleRate || null,
+        bitDepth: native.bitsPerSample || null,
+      },
     };
   }
 
@@ -153,6 +212,20 @@ async function readTagsWithMusicMetadata(
     musicBrainzArtistIds: tagValues(tags.musicbrainz_artistid),
     musicBrainzAlbumArtistIds: tagValues(tags.musicbrainz_albumartistid),
     artworkUri: await storeArtwork(tags.picture?.[0], artworkKey),
+    urls: [
+      ...(tags.comment ?? []).map(comment => comment.text ?? ''),
+      ...Object.values(metadata.native)
+        .flat()
+        .filter(tag => /(^|:)(purl|woaf|woas)$/i.test(tag.id))
+        .map(tag => String(tag.value)),
+    ],
+    date: tags.date ?? null,
+    audio: {
+      codec: codecName(metadata.format.codec),
+      bitrate: null,
+      sampleRate: metadata.format.sampleRate ?? null,
+      bitDepth: metadata.format.bitsPerSample ?? null,
+    },
   };
 }
 
@@ -173,16 +246,30 @@ async function writeAudioFile(
   file: LibraryAudioFile,
   tags: AudioTags,
 ): Promise<string> {
-  const title = tags.title || titleFromFilename(file.name);
+  const site = videoSite(tags.urls);
+  const source = artistSource(tags, site);
+  const decision = (
+    await db
+      .select()
+      .from(schema.songNames)
+      .where(eq(schema.songNames.uri, file.uri))
+      .limit(1)
+  )[0];
+  const accepted = decision?.status === 'accepted' ? decision : null;
+  const resolved = resolveNames(tags, file.name, source, accepted);
+  const { title } = resolved;
 
-  const albumArtistNames = tags.albumArtists;
+  const albumArtistNames = resolved.albumArtists;
   const tagArtistNames = albumArtistNames.length
     ? albumArtistNames
-    : tags.artists;
+    : resolved.artists;
   const names = tagArtistNames.length ? tagArtistNames : ['Unknown Artist'];
-  const rawArtistIds = albumArtistNames.length
-    ? tags.musicBrainzAlbumArtistIds
-    : tags.musicBrainzArtistIds;
+  const rawArtistIds =
+    accepted && source !== 'tag'
+      ? [accepted.artistMusicBrainzId]
+      : albumArtistNames.length
+        ? tags.musicBrainzAlbumArtistIds
+        : tags.musicBrainzArtistIds;
   const artistMusicBrainzIds =
     rawArtistIds.length === names.length
       ? rawArtistIds
@@ -190,15 +277,39 @@ async function writeAudioFile(
         ? [rawArtistIds[0] ?? null]
         : [];
 
-  const releaseId = await findOrCreateRelease(db, {
-    title: tags.album || 'Unknown Album',
-    type: releaseTypeFromTags(tags.releaseTypes),
-    musicBrainzId: tags.musicBrainzAlbumId,
-    musicBrainzReleaseGroupId: tags.musicBrainzReleaseGroupId,
-    artworkUri: tags.artworkUri,
-    releaseYear: tags.releaseYear,
-  });
   const artistIds = await findOrCreateArtists(db, names, artistMusicBrainzIds);
+  // An applied name fills in what an untagged file lacks.
+  const added = accepted && source !== 'tag' && !tags.album ? accepted : null;
+  const albumTitle = tags.album || added?.album || 'Unknown Album';
+  const releaseId = await findOrCreateRelease(db, {
+    title: albumTitle,
+    type: releaseTypeFromTags(
+      added?.albumType ? [added.albumType] : tags.releaseTypes,
+    ),
+    musicBrainzId: tags.musicBrainzAlbumId,
+    musicBrainzReleaseGroupId:
+      tags.musicBrainzReleaseGroupId ??
+      added?.releaseGroupMusicBrainzId ??
+      null,
+    artworkUri: tags.artworkUri || added?.artworkUri || null,
+    releaseYear: tags.releaseYear,
+    artistIds: tags.album || tags.musicBrainzAlbumId ? undefined : artistIds,
+  });
+
+  const marker = site ?? videoSiteFromName(file.name);
+  if (marker) {
+    await db
+      .insert(schema.songOrigin)
+      .values({
+        uri: file.uri,
+        originalTitle: tags.title || titleFromFilename(file.name),
+        // With an album, the artist tag is music data and not the uploader.
+        channel: site && !tags.album ? (tags.artists[0] ?? null) : null,
+        uploadDate: site ? uploadDate(tags.date) : null,
+        site: marker,
+      })
+      .onConflictDoNothing();
+  }
 
   for (const artistId of artistIds) {
     await db
@@ -215,7 +326,6 @@ async function writeAudioFile(
   const musicBrainzTrackId = tags.musicBrainzTrackId;
   const trackNumber = tags.trackNumber;
   const discNumber = tags.discNumber;
-  const albumTitle = tags.album || 'Unknown Album';
   const identity = buildTrackIdentity({
     uri: file.uri,
     artists: names,
@@ -230,7 +340,10 @@ async function writeAudioFile(
   // id moved the first album's row to whichever copy was scanned last.
   const existingSong = (
     await db
-      .select({ id: schema.songs.id })
+      .select({
+        id: schema.songs.id,
+        identityKey: schema.songs.identityKey,
+      })
       .from(schema.songs)
       .where(eq(schema.songs.uri, file.uri))
       .limit(1)
@@ -246,6 +359,10 @@ async function writeAudioFile(
     identityKey: identity.baseKey,
     genres: serializeGenres(tags.genres),
     metadataRevision: CURRENT_METADATA_REVISION,
+    fileName: file.name,
+    tagTitle: tags.title,
+    artistSource: source,
+    ...tags.audio,
     releaseId,
     musicBrainzRecordingId,
     musicBrainzTrackId,
@@ -256,6 +373,7 @@ async function writeAudioFile(
       .update(schema.songs)
       .set(songValues)
       .where(eq(schema.songs.id, existingSong.id));
+    await keepPlays(db, existingSong.identityKey, identity.baseKey);
     return title;
   }
 
@@ -271,6 +389,23 @@ async function writeAudioFile(
       musicBrainzTrackId,
     });
   return title;
+}
+
+/** Moves plays to a song's new key unless another song still uses the old one. */
+async function keepPlays(
+  db: LibraryDatabase,
+  from: string | null,
+  to: string,
+): Promise<void> {
+  if (!from || from === to || !isPrivateStorageAvailable()) return;
+  const shared = await db
+    .select({ id: schema.songs.id })
+    .from(schema.songs)
+    .where(eq(schema.songs.identityKey, from))
+    .limit(1);
+  if (shared.length === 0) {
+    moveListeningKey(getPrivateDatabase(), from, to, Date.now());
+  }
 }
 
 /**
@@ -400,4 +535,6 @@ export async function indexAudioFiles(
   };
 
   await Promise.all([writer(), ...workers]);
+  // A renamed song leaves its old release and artist behind.
+  await db.$client.withTransactionAsync(() => purgeOrphanedRows(db));
 }

@@ -29,10 +29,16 @@ export interface SnackbarMessage {
 type SnackbarProps = {
   message: SnackbarMessage | null;
   onDismiss: () => void;
+  /** Distance from the bottom of the parent. */
+  bottom?: number;
 };
 
 /** Transient message above the mini player. Auto-dismisses. */
-export function Snackbar({ message, onDismiss }: SnackbarProps) {
+export function Snackbar({
+  message,
+  onDismiss,
+  bottom = MINI_PLAYER_CLEARANCE,
+}: SnackbarProps) {
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
   const [shown, setShown] = useState<SnackbarMessage | null>(message);
@@ -91,7 +97,7 @@ export function Snackbar({ message, onDismiss }: SnackbarProps) {
   return (
     <View
       pointerEvents={hasAction ? 'box-none' : 'none'}
-      style={styles.container}
+      style={[styles.container, { bottom }]}
     >
       <Animated.View
         pointerEvents={hasAction ? 'auto' : 'none'}
@@ -131,7 +137,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: MINI_PLAYER_CLEARANCE,
     alignItems: 'center',
     zIndex: 200,
   },

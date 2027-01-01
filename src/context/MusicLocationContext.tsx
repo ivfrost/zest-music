@@ -1,3 +1,4 @@
+import { checkedCovers } from '@/lib/names/checks';
 import { audioEngine } from '@/audio/audioEngine';
 import {
   deleteSongsBatch,
@@ -164,7 +165,9 @@ export function MusicLocationsProvider({ children }: PropsWithChildren) {
   const pruneArtwork = useCallback(async () => {
     // A track that stays on screen after its rows are deleted also keeps its cover.
     if (removedSongRef.current) return;
-    pruneCoverFiles(await readReferencedArtworkUris(db));
+    const referenced = await readReferencedArtworkUris(db);
+    for (const uri of checkedCovers()) referenced.add(uri);
+    pruneCoverFiles(referenced);
   }, [db]);
 
   // Snapshots the playing track before its rows are deleted. The player keeps

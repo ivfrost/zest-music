@@ -20,11 +20,27 @@ export type NativeAudioTags = {
   musicBrainzArtistIds: string[];
   musicBrainzAlbumArtistIds: string[];
   artworkUri: string;
+  /** Absent from dev clients built before these were added. */
+  urls?: string[];
+  date?: string;
+  codec?: string;
+  sampleRate?: number;
+  bitsPerSample?: number;
+};
+
+/** What the audio stream itself says. 0 or an empty string means unknown. */
+export type AudioProperties = {
+  mimeType: string;
+  bitrate: number;
+  sampleRate: number;
+  bitsPerSample: number;
+  durationSeconds: number;
 };
 
 type AudioTagsModuleType = {
   read(uri: string): Promise<NativeAudioTags>;
   clearArtworkCache(): void;
+  readProperties?(uri: string): Promise<AudioProperties>;
   readLyrics?(uri: string): Promise<string[] | null>;
   readText?(uri: string, maxBytes: number): Promise<string | null>;
 };
@@ -55,6 +71,17 @@ export async function readAudioTags(
 
   try {
     return await module.read(uri);
+  } catch {
+    return null;
+  }
+}
+
+/** Null where the stream cannot be read, or on an older dev client. */
+export async function readAudioProperties(
+  uri: string,
+): Promise<AudioProperties | null> {
+  try {
+    return (await getModule()?.readProperties?.(uri)) ?? null;
   } catch {
     return null;
   }

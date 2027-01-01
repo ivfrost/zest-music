@@ -18,6 +18,10 @@ export default function SettingsLayout() {
         options={{ title: 'ListenBrainz' }}
       />
       <Stack.Screen name="listenbrainz/sent" options={{ title: 'Sent' }} />
+      <Stack.Screen
+        name="untagged/index"
+        options={{ title: 'Untagged songs' }}
+      />
       <Stack.Screen name="privacy/index" options={{ title: 'Privacy' }} />
     </Stack>
   );

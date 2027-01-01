@@ -10,6 +10,9 @@ export const STORAGE_KEYS = {
   playbackPosition: '@zestmusic/playbackPosition',
   preferences: '@zestmusic/preferences',
   artistImages: '@zestmusic/artistImages',
+  untaggedSeen: '@zestmusic/untaggedSeen',
+  untaggedRemindedAt: '@zestmusic/untaggedRemindedAt',
+  untaggedUnticked: '@zestmusic/untaggedUnticked',
 } as const;
 
 export { AsyncStorage as storage };

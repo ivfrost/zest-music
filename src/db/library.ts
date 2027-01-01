@@ -3,6 +3,7 @@ import * as schema from '@/db/schema';
 import { nameCollator } from '@/lib/collator';
 import { artworkModeCover, chosenFavoritesCover } from '@/lib/favoritesCover';
 import { artistMatchKey } from '@/lib/musicMetadata';
+import { releaseWithArtists } from '@/lib/songNames';
 import {
   normalizeDiscNumber,
   normalizeTrackNumber,
@@ -33,6 +34,8 @@ export interface ReleaseInput {
   musicBrainzReleaseGroupId: string | null;
   artworkUri: string | null;
   releaseYear: number | null;
+  /** Set for a release without an album: only these artists may share it. */
+  artistIds?: readonly string[];
 }
 
 /** Returns the id of the matching release, creating it when absent. */
@@ -56,17 +59,21 @@ export async function findOrCreateRelease(
         .where(eq(schema.releases.musicBrainzId, musicBrainzId))
         .limit(1)
     : [];
-  const existing =
-    byMusicBrainzId[0] ??
-    (
-      await db
-        .select({ id: schema.releases.id })
-        .from(schema.releases)
-        .where(
-          and(eq(schema.releases.title, title), eq(schema.releases.type, type)),
-        )
-        .limit(1)
-    )[0];
+  const existing = input.artistIds
+    ? await findByArtists(db, title, type, input.artistIds)
+    : (byMusicBrainzId[0] ??
+      (
+        await db
+          .select({ id: schema.releases.id })
+          .from(schema.releases)
+          .where(
+            and(
+              eq(schema.releases.title, title),
+              eq(schema.releases.type, type),
+            ),
+          )
+          .limit(1)
+      )[0]);
 
   if (existing) {
     if (
@@ -109,6 +116,29 @@ export async function findOrCreateRelease(
       releaseYear,
     });
   return id;
+}
+
+async function findByArtists(
+  db: LibraryDatabase,
+  title: string,
+  type: ReleaseType,
+  artistIds: readonly string[],
+): Promise<{ id: string } | undefined> {
+  const links = await db
+    .select({
+      releaseId: schema.releaseArtists.releaseId,
+      artistId: schema.releaseArtists.artistId,
+    })
+    .from(schema.releaseArtists)
+    .innerJoin(
+      schema.releases,
+      eq(schema.releases.id, schema.releaseArtists.releaseId),
+    )
+    .where(
+      and(eq(schema.releases.title, title), eq(schema.releases.type, type)),
+    );
+  const id = releaseWithArtists(links, artistIds);
+  return id ? { id } : undefined;
 }
 
 type ArtistRow = {
@@ -677,6 +707,13 @@ export async function readLibrary(
         identityKey: schema.songs.identityKey,
         genres: schema.songs.genres,
         metadataRevision: schema.songs.metadataRevision,
+        fileName: schema.songs.fileName,
+        tagTitle: schema.songs.tagTitle,
+        artistSource: schema.songs.artistSource,
+        codec: schema.songs.codec,
+        bitrate: schema.songs.bitrate,
+        sampleRate: schema.songs.sampleRate,
+        bitDepth: schema.songs.bitDepth,
         releaseId: schema.songs.releaseId,
         lastModified: schema.songs.lastModified,
         musicBrainzRecordingId: schema.songs.musicBrainzRecordingId,
@@ -730,6 +767,13 @@ export async function readLibrary(
         identityKey: row.identityKey ?? '',
         genres: row.genres,
         metadataRevision: row.metadataRevision,
+        fileName: row.fileName,
+        tagTitle: row.tagTitle,
+        artistSource: row.artistSource,
+        codec: row.codec,
+        bitrate: row.bitrate,
+        sampleRate: row.sampleRate,
+        bitDepth: row.bitDepth,
         releaseId: row.releaseId,
         lastModified: row.lastModified,
         musicBrainzRecordingId: row.musicBrainzRecordingId,

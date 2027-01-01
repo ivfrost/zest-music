@@ -70,4 +70,25 @@ describe('artist image network gate', () => {
 
     vi.unstubAllGlobals();
   });
+
+  // Last: the fake clock leaves the shared request queue ahead of time.
+  it('retries a busy MusicBrainz three times', async () => {
+    preferences.artistImages = 'wikimedia';
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => new Response('', { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const failed = expect(
+      fetchArtistImage(
+        { id: 'artist-3', name: 'Artist', musicBrainzId: null },
+        'wikimedia',
+      ),
+    ).rejects.toThrow('503');
+    await vi.advanceTimersByTimeAsync(60_000);
+    await failed;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 });

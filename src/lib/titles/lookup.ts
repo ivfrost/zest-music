@@ -1,5 +1,6 @@
 import type { FetchLike } from '@/lib/listenbrainz/api';
 import type { RequestQueue } from '@/lib/musicbrainzQueue';
+import { type Sleep, busyDelay, sleepFor } from '@/lib/musicbrainzRetry';
 import { foldForSearch } from '@/lib/search';
 
 import {
@@ -40,6 +41,7 @@ export type TitleDeps = {
   userAgent: string;
   now: () => number;
   queue: RequestQueue;
+  sleep?: Sleep;
   hasConsent: () => boolean;
   store: Pick<TitleStore, 'get' | 'put'> | null;
 };
@@ -57,7 +59,7 @@ const quoted = (text: string) => `"${text.replace(/["\\]/g, '\\$&')}"`;
 /** Makes requests only when the returned function is called, which a tap does. */
 export function createTitleFinder(deps: TitleDeps) {
   /** Null means the thing does not exist. Other failures throw. */
-  async function get<T>(path: string, retry = true): Promise<T | null> {
+  async function get<T>(path: string, attempt = 0): Promise<T | null> {
     await deps.queue();
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
@@ -67,8 +69,12 @@ export function createTitleFinder(deps: TitleDeps) {
         signal: abort.signal,
       });
       if (response.status === 404) return null;
-      // MusicBrainz answers 503 when busy; the queue spaces the second try.
-      if (response.status === 503 && retry) return get<T>(path, false);
+      const busy =
+        response.status === 503 ? busyDelay(response, attempt) : null;
+      if (busy !== null) {
+        await (deps.sleep ?? sleepFor)(busy);
+        return get<T>(path, attempt + 1);
+      }
       // The message holds no request details: nothing here may be logged.
       if (!response.ok) throw new Error(`MusicBrainz ${response.status}`);
       return (await response.json()) as T;
