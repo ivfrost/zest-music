@@ -1,4 +1,5 @@
 import { PressableScale } from '@/components/PressableScale';
+import { Segment } from '@/components/SegmentedList';
 import { useDiscoverVersion } from '@/hooks/useDiscover';
 import { getDiscoverStore, notifyDiscover } from '@/lib/discover/service';
 import { Text, View } from 'react-native';
@@ -10,14 +11,14 @@ export function HiddenRecommendations() {
   if (hidden.length === 0) return null;
 
   return (
-    <View className="gap-2">
+    <Segment className="py-1">
       <Text
         accessibilityRole="header"
-        className="px-1 text-title-small font-semibold text-primary"
+        className="px-4 pt-3 text-title-small font-semibold text-on-surface-variant"
       >
         Hidden recommendations
       </Text>
-      <View className="rounded-md3-xl bg-surface-container py-1">
+      <View>
         {hidden.map(item => (
           <View
             key={item.recordingMbid}
@@ -45,6 +46,6 @@ export function HiddenRecommendations() {
           </View>
         ))}
       </View>
-    </View>
+    </Segment>
   );
 }

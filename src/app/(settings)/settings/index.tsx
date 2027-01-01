@@ -6,6 +6,7 @@ import { LyricsSettings } from '@/components/LyricsSettings';
 import { MaterialSwitch } from '@/components/MaterialSwitch';
 import { PressableScale } from '@/components/PressableScale';
 import RowSeparator from '@/components/RowSeparator';
+import { Segment, SegmentGroup } from '@/components/SegmentedList';
 import { SupportSection } from '@/components/SupportSection';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useListenBrainzStatus } from '@/hooks/useListenBrainz';
@@ -63,20 +64,6 @@ function folderInfo(uri: string) {
   const root = decoded.split('/')[0];
   const volume = root.includes(':') ? root.split(':')[0] : null;
   return { name, volume };
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View>
-      <Text
-        accessibilityRole="header"
-        className="mb-2 px-1 text-title-small font-semibold text-primary"
-      >
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
 }
 
 function RadioGroup<T extends string>({
@@ -194,191 +181,8 @@ export default function SettingsScreen() {
       <SafeAreaView edges={['bottom']} className="flex-1">
         <ScrollView contentContainerClassName="px-4 py-4 pb-10">
           <View className="gap-6">
-            <Section title="Playback">
-              <View className="rounded-md3-xl bg-surface-container p-4">
-                <Text className="text-body-large text-on-surface leading-tight">
-                  Tapping the current song
-                </Text>
-                <Text className="mt-1 text-body-medium text-on-surface-variant">
-                  Choose what happens when you tap the song that is already
-                  playing.
-                </Text>
-                <RadioGroup
-                  options={TAP_OPTIONS}
-                  value={preferences.currentPlayingTapBehavior}
-                  onChange={value =>
-                    void updatePreferences({ currentPlayingTapBehavior: value })
-                  }
-                />
-              </View>
-            </Section>
-
-            {Platform.OS === 'web' ? null : (
-              <Section title="External search">
-                <View className="rounded-md3-xl bg-surface-container p-4">
-                  <Text className="text-body-large text-on-surface leading-tight">
-                    Search on YouTube
-                  </Text>
-                  <Text className="mt-1 text-body-medium text-on-surface-variant">
-                    App that opens when you search for a song that is not in
-                    your library.
-                  </Text>
-                  <RadioGroup
-                    options={externalSearchTargets()}
-                    value={effectiveExternalSearchTarget(
-                      preferences.externalSearchTarget,
-                    )}
-                    onChange={value =>
-                      void updatePreferences({ externalSearchTarget: value })
-                    }
-                  />
-                </View>
-              </Section>
-            )}
-
-            <Section title="Lists">
-              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
-                <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
-                  <View className="flex-1">
-                    <Text className="text-body-large text-on-surface">
-                      Show last played time
-                    </Text>
-                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      Show when each item was last played in Recent lists
-                    </Text>
-                  </View>
-                  <MaterialSwitch
-                    accessibilityLabel="Show last played time"
-                    value={preferences.showLastPlayedTime}
-                    onValueChange={value =>
-                      void updatePreferences({ showLastPlayedTime: value })
-                    }
-                  />
-                </View>
-              </View>
-            </Section>
-
-            <Section title="Lyrics">
-              <LyricsSettings />
-            </Section>
-
-            {Platform.OS === 'android' ? (
-              <Section title="Translation">
-                <View className="overflow-hidden rounded-md3-xl bg-surface-container">
-                  <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
-                    <View className="flex-1">
-                      <Text className="text-body-large text-on-surface">
-                        Translate into
-                      </Text>
-                      <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                        Translated on this phone.
-                      </Text>
-                    </View>
-                    <FilterDropdown
-                      label={targetLanguage}
-                      options={TRANSLATION_LANGUAGES.map(item => item.label)}
-                      selectedIndex={TRANSLATION_LANGUAGES.findIndex(
-                        item => item.value === preferences.translationTarget,
-                      )}
-                      onSelect={index => {
-                        const item = TRANSLATION_LANGUAGES[index];
-                        if (item) {
-                          void updatePreferences({
-                            translationTarget: item.value,
-                          });
-                        }
-                      }}
-                      accessibilityLabel={`Translate into, ${targetLanguage}`}
-                    />
-                  </View>
-                  <RowSeparator dividerColor={dividerColor} />
-                  <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
-                    <View className="flex-1">
-                      <Text className="text-body-large text-on-surface">
-                        Look up names on MusicBrainz
-                      </Text>
-                      <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                        Published titles and names, and the language of lyrics.
-                      </Text>
-                    </View>
-                    <MaterialSwitch
-                      accessibilityLabel="Look up names on MusicBrainz"
-                      value={preferences.musicBrainzLookup}
-                      onValueChange={value => {
-                        if (value) {
-                          setConsentDialog('lookup');
-                          return;
-                        }
-                        void updatePreferences({ musicBrainzLookup: false });
-                      }}
-                    />
-                  </View>
-                  <LanguagePackList dividerColor={dividerColor} />
-                </View>
-              </Section>
-            ) : null}
-
-            <Section title="Artist images">
-              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
-                <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
-                  <View className="flex-1">
-                    <Text className="text-body-large text-on-surface">
-                      Show artist images
-                    </Text>
-                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      Off by default. Looks up portraits online.
-                    </Text>
-                  </View>
-                  <MaterialSwitch
-                    accessibilityLabel="Show artist images"
-                    value={!imagesDisabled}
-                    onValueChange={value => {
-                      if (value) {
-                        setConsentDialog('artist-images');
-                        return;
-                      }
-                      void updatePreferences({
-                        artistImages: 'off',
-                        artistImageDeezerFallback: false,
-                      });
-                    }}
-                  />
-                </View>
-                <RowSeparator dividerColor={dividerColor} />
-                <View
-                  className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
-                  style={{ opacity: imagesDisabled ? 0.4 : 1 }}
-                >
-                  <View className="flex-1">
-                    <Text className="text-body-large text-on-surface">
-                      Deezer fallback
-                    </Text>
-                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      Separate opt-in. Sends artist names to Deezer.
-                    </Text>
-                  </View>
-                  <MaterialSwitch
-                    accessibilityLabel="Look up missing artists on Deezer"
-                    disabled={imagesDisabled}
-                    value={
-                      !imagesDisabled && preferences.artistImageDeezerFallback
-                    }
-                    onValueChange={value => {
-                      if (value) {
-                        setConsentDialog('deezer');
-                        return;
-                      }
-                      void updatePreferences({
-                        artistImageDeezerFallback: false,
-                      });
-                    }}
-                  />
-                </View>
-              </View>
-            </Section>
-
-            <Section title="Library">
-              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+            <SegmentGroup title="Library">
+              <Segment>
                 {locations.map((location, index) => {
                   const { name, volume } = folderInfo(location.uri);
                   const isScanningThis =
@@ -475,67 +279,64 @@ export default function SettingsScreen() {
                     </Text>
                   </>
                 ) : null}
-              </View>
-
-              <View className="mt-3 overflow-hidden rounded-md3-full">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Add music folder"
-                  disabled={isAdding}
-                  onPress={() => void addMusicFolder()}
-                  android_ripple={{ color: rippleColor }}
-                  className="h-12 w-full flex-row items-center justify-center gap-2 rounded-md3-full bg-primary-container px-5"
-                >
-                  <SymbolView
-                    name={{
-                      ios: 'folder.badge.plus',
-                      android: 'create_new_folder',
-                      web: 'create_new_folder',
-                    }}
-                    size={ICON_SIZES.medium}
-                    tintColor={colors.onPrimaryContainer}
-                  />
-                  <Text className="text-label-large font-medium text-on-primary-container">
-                    {isAdding ? 'Opening folder picker…' : 'Add music folder'}
-                  </Text>
-                </Pressable>
-              </View>
-
-              {locations.length > 0 ? (
-                <View className="mt-3 overflow-hidden rounded-md3-full">
+                <View className="mx-4 mb-3 overflow-hidden rounded-md3-full">
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Rescan library"
-                    disabled={isScanning}
-                    onPress={() => void refresh()}
+                    accessibilityLabel="Add music folder"
+                    disabled={isAdding}
+                    onPress={() => void addMusicFolder()}
                     android_ripple={{ color: rippleColor }}
-                    className="h-12 w-full flex-row items-center justify-center gap-2 rounded-md3-full border border-outline px-5"
+                    className="h-12 w-full flex-row items-center justify-center gap-2 rounded-md3-full bg-primary-container px-5"
                   >
-                    {isScanning ? (
-                      <ActivityIndicator size="small" color={colors.primary} />
-                    ) : (
-                      <SymbolView
-                        name={{
-                          ios: 'arrow.clockwise',
-                          android: 'refresh',
-                          web: 'refresh',
-                        }}
-                        size={ICON_SIZES.medium}
-                        tintColor={colors.primary}
-                      />
-                    )}
-                    <Text className="text-label-large font-medium text-primary">
-                      {isScanning ? 'Scanning…' : 'Rescan library'}
+                    <SymbolView
+                      name={{
+                        ios: 'folder.badge.plus',
+                        android: 'create_new_folder',
+                        web: 'create_new_folder',
+                      }}
+                      size={ICON_SIZES.medium}
+                      tintColor={colors.onPrimaryContainer}
+                    />
+                    <Text className="text-label-large font-medium text-on-primary-container">
+                      {isAdding ? 'Opening folder picker…' : 'Add music folder'}
                     </Text>
                   </Pressable>
                 </View>
-              ) : null}
-            </Section>
 
-            <HiddenRecommendations />
-
-            <Section title="Untagged songs">
-              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+                {locations.length > 0 ? (
+                  <View className="mx-4 mb-3 overflow-hidden rounded-md3-full">
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Rescan library"
+                      disabled={isScanning}
+                      onPress={() => void refresh()}
+                      android_ripple={{ color: rippleColor }}
+                      className="h-12 w-full flex-row items-center justify-center gap-2 rounded-md3-full border border-outline px-5"
+                    >
+                      {isScanning ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={colors.primary}
+                        />
+                      ) : (
+                        <SymbolView
+                          name={{
+                            ios: 'arrow.clockwise',
+                            android: 'refresh',
+                            web: 'refresh',
+                          }}
+                          size={ICON_SIZES.medium}
+                          tintColor={colors.primary}
+                        />
+                      )}
+                      <Text className="text-label-large font-medium text-primary">
+                        {isScanning ? 'Scanning…' : 'Rescan library'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </Segment>
+              <Segment>
                 <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel="Review untagged songs"
@@ -550,36 +351,124 @@ export default function SettingsScreen() {
                     Find artists for songs named “Artist - Title”
                   </Text>
                 </PressableScale>
-              </View>
-            </Section>
-
-            <Section title="Removed songs">
-              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
-                <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
-                  <View className="flex-1">
-                    <Text className="text-body-large text-on-surface">
-                      Forget favorites of removed songs
-                    </Text>
-                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                      Off: favorites return if you add the songs again. On: they
-                      are forgotten.
-                    </Text>
-                  </View>
-                  <MaterialSwitch
-                    accessibilityLabel="Forget favorites of removed songs"
-                    value={preferences.forgetFavoritesOnRemoval}
-                    onValueChange={value =>
-                      void updatePreferences({
-                        forgetFavoritesOnRemoval: value,
-                      })
-                    }
-                  />
+              </Segment>
+              <Segment className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                <View className="flex-1">
+                  <Text className="text-body-large text-on-surface">
+                    Forget favorites of removed songs
+                  </Text>
+                  <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                    Off: favorites return if re-added.{'\n'}On: they are
+                    forgotten.
+                  </Text>
                 </View>
-              </View>
-            </Section>
+                <MaterialSwitch
+                  accessibilityLabel="Forget favorites of removed songs"
+                  value={preferences.forgetFavoritesOnRemoval}
+                  onValueChange={value =>
+                    void updatePreferences({
+                      forgetFavoritesOnRemoval: value,
+                    })
+                  }
+                />
+              </Segment>
+            </SegmentGroup>
 
-            <Section title="ListenBrainz">
-              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+            <SegmentGroup title="Playback and display">
+              <Segment className="p-4">
+                <Text className="text-body-large text-on-surface leading-tight">
+                  Tapping the current song
+                </Text>
+                <Text className="mt-1 text-body-medium text-on-surface-variant">
+                  Choose what happens when you tap the song that is already
+                  playing.
+                </Text>
+                <RadioGroup
+                  options={TAP_OPTIONS}
+                  value={preferences.currentPlayingTapBehavior}
+                  onChange={value =>
+                    void updatePreferences({
+                      currentPlayingTapBehavior: value,
+                    })
+                  }
+                />
+              </Segment>
+              <Segment className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                <View className="flex-1">
+                  <Text className="text-body-large text-on-surface">
+                    Show last played time
+                  </Text>
+                  <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                    Show when each item was last played in Recent lists
+                  </Text>
+                </View>
+                <MaterialSwitch
+                  accessibilityLabel="Show last played time"
+                  value={preferences.showLastPlayedTime}
+                  onValueChange={value =>
+                    void updatePreferences({ showLastPlayedTime: value })
+                  }
+                />
+              </Segment>
+
+              {Platform.OS === 'android' ? (
+                <>
+                  <Segment className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                    <View className="flex-1">
+                      <Text className="text-body-large text-on-surface">
+                        Translate into
+                      </Text>
+                      <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                        Translated on this phone.
+                      </Text>
+                    </View>
+                    <FilterDropdown
+                      label={targetLanguage}
+                      options={TRANSLATION_LANGUAGES.map(item => item.label)}
+                      selectedIndex={TRANSLATION_LANGUAGES.findIndex(
+                        item => item.value === preferences.translationTarget,
+                      )}
+                      onSelect={index => {
+                        const item = TRANSLATION_LANGUAGES[index];
+                        if (item) {
+                          void updatePreferences({
+                            translationTarget: item.value,
+                          });
+                        }
+                      }}
+                      accessibilityLabel={`Translate into, ${targetLanguage}`}
+                    />
+                  </Segment>
+                  <Segment className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                    <View className="flex-1">
+                      <Text className="text-body-large text-on-surface">
+                        Look up names on MusicBrainz
+                      </Text>
+                      <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                        Published titles and names, and the language of lyrics.
+                      </Text>
+                    </View>
+                    <MaterialSwitch
+                      accessibilityLabel="Look up names on MusicBrainz"
+                      value={preferences.musicBrainzLookup}
+                      onValueChange={value => {
+                        if (value) {
+                          setConsentDialog('lookup');
+                          return;
+                        }
+                        void updatePreferences({
+                          musicBrainzLookup: false,
+                        });
+                      }}
+                    />
+                  </Segment>
+                  <LanguagePackList />
+                </>
+              ) : null}
+            </SegmentGroup>
+
+            <SegmentGroup title="Online services">
+              <Segment>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Open ListenBrainz settings"
@@ -614,11 +503,88 @@ export default function SettingsScreen() {
                     tintColor={colors.onSurfaceVariant}
                   />
                 </Pressable>
-              </View>
-            </Section>
+              </Segment>
 
-            <Section title="Privacy">
-              <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+              <LyricsSettings />
+
+              <Segment className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                <View className="flex-1">
+                  <Text className="text-body-large text-on-surface">
+                    Show artist images
+                  </Text>
+                  <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                    Off by default. Looks up portraits online.
+                  </Text>
+                </View>
+                <MaterialSwitch
+                  accessibilityLabel="Show artist images"
+                  value={!imagesDisabled}
+                  onValueChange={value => {
+                    if (value) {
+                      setConsentDialog('artist-images');
+                      return;
+                    }
+                    void updatePreferences({
+                      artistImages: 'off',
+                      artistImageDeezerFallback: false,
+                    });
+                  }}
+                />
+              </Segment>
+              <Segment
+                className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
+                style={{ opacity: imagesDisabled ? 0.4 : 1 }}
+              >
+                <View className="flex-1">
+                  <Text className="text-body-large text-on-surface">
+                    Deezer fallback
+                  </Text>
+                  <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                    Separate opt-in. Sends artist names to Deezer.
+                  </Text>
+                </View>
+                <MaterialSwitch
+                  accessibilityLabel="Look up missing artists on Deezer"
+                  disabled={imagesDisabled}
+                  value={
+                    !imagesDisabled && preferences.artistImageDeezerFallback
+                  }
+                  onValueChange={value => {
+                    if (value) {
+                      setConsentDialog('deezer');
+                      return;
+                    }
+                    void updatePreferences({
+                      artistImageDeezerFallback: false,
+                    });
+                  }}
+                />
+              </Segment>
+              {Platform.OS !== 'web' ? (
+                <Segment className="p-4">
+                  <Text className="text-body-large text-on-surface leading-tight">
+                    Search on YouTube
+                  </Text>
+                  <Text className="mt-1 text-body-medium text-on-surface-variant">
+                    App that opens when you search for a song that is not in
+                    your library.
+                  </Text>
+                  <RadioGroup
+                    options={externalSearchTargets()}
+                    value={effectiveExternalSearchTarget(
+                      preferences.externalSearchTarget,
+                    )}
+                    onChange={value =>
+                      void updatePreferences({ externalSearchTarget: value })
+                    }
+                  />
+                </Segment>
+              ) : null}
+              <HiddenRecommendations />
+            </SegmentGroup>
+
+            <SegmentGroup title="About">
+              <Segment>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Open privacy information"
@@ -647,12 +613,12 @@ export default function SettingsScreen() {
                     tintColor={colors.onSurfaceVariant}
                   />
                 </Pressable>
-              </View>
-            </Section>
+              </Segment>
+            </SegmentGroup>
 
-            <Section title="Support Zest">
+            <SegmentGroup title="Support Zest">
               <SupportSection />
-            </Section>
+            </SegmentGroup>
           </View>
         </ScrollView>
       </SafeAreaView>
