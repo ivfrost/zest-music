@@ -122,8 +122,6 @@ interface AudioReactContextValue {
   queueEnqueue: (uri: string, currentRoute?: string) => void;
   /** Inserts a track directly after the current one. */
   queuePlayNext: (uri: string, currentRoute?: string) => void;
-  /** Inserts a track after the current one and starts it immediately. */
-  queuePlayNow: (uri: string, currentRoute?: string) => void;
 }
 
 /**
@@ -163,7 +161,6 @@ export interface AudioActionsContextValue {
   stopAndClearQueue: () => void;
   queueEnqueue: (uri: string, currentRoute?: string) => void;
   queuePlayNext: (uri: string, currentRoute?: string) => void;
-  queuePlayNow: (uri: string, currentRoute?: string) => void;
   playSimilarQueue: (
     seedUri: string,
     upcomingUris: readonly string[],
@@ -831,7 +828,7 @@ export function AudioProvider({ children }: PropsWithChildren) {
       // "Next" is the slot after the currently playing track in the play
       // order. Both arrays get it there: insertion does not depend on shuffle.
       const at = activeQueue.currentIndex + 1;
-      // Already queued next. Play Now still starts it from the caller.
+      // Already queued next.
       if (activeQueue.order[at] === uri) return;
 
       const order = [
@@ -960,18 +957,6 @@ export function AudioProvider({ children }: PropsWithChildren) {
       insertIntoQueue(uri, 'next', currentRoute);
     },
     [insertIntoQueue],
-  );
-
-  const queuePlayNow = useCallback(
-    (uri: string, currentRoute = '') => {
-      const activeQueue = playbackQueue.current;
-      insertIntoQueue(uri, 'next', currentRoute);
-      // With no active queue, insertIntoQueue already started the track.
-      if (activeQueue) {
-        void playQueueTrackAt(activeQueue.currentIndex + 1);
-      }
-    },
-    [insertIntoQueue, playQueueTrackAt],
   );
 
   const playSimilarQueue = useCallback(
@@ -1150,7 +1135,6 @@ export function AudioProvider({ children }: PropsWithChildren) {
       playQueueTrackAt,
       queueEnqueue,
       queuePlayNext,
-      queuePlayNow,
       isShuffling,
       repeatMode,
       toggleShuffle,
@@ -1179,7 +1163,6 @@ export function AudioProvider({ children }: PropsWithChildren) {
       playQueueTrackAt,
       queueEnqueue,
       queuePlayNext,
-      queuePlayNow,
       isShuffling,
       repeatMode,
       toggleShuffle,
@@ -1206,7 +1189,6 @@ export function AudioProvider({ children }: PropsWithChildren) {
       stopAndClearQueue,
       queueEnqueue,
       queuePlayNext,
-      queuePlayNow,
       playSimilarQueue,
       replaceUpcomingWithSimilar,
       appendSimilarUris,
@@ -1228,7 +1210,6 @@ export function AudioProvider({ children }: PropsWithChildren) {
       stopAndClearQueue,
       queueEnqueue,
       queuePlayNext,
-      queuePlayNow,
       playSimilarQueue,
       replaceUpcomingWithSimilar,
       appendSimilarUris,
