@@ -6,7 +6,7 @@ module.exports = api => {
       'nativewind/babel',
     ],
     plugins: [
-      ['inline-import', { extensions: ['.sql'] }],
+      ['inline-import', { extensions: ['.sql', '.md', 'LICENSE'] }],
       // Hermes does not support the RegExp `v` (unicodeSets) flag yet, and
       // file-type@22 (used by music-metadata) relies on it. This transpiles
       // those regexes to an equivalent `u`-flag form.

@@ -616,6 +616,39 @@ export default function SettingsScreen() {
               </Segment>
             </SegmentGroup>
 
+            <SegmentGroup title="About">
+              <Segment>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open licenses"
+                  onPress={() => router.push('/(settings)/licenses')}
+                  android_ripple={{ color: rippleColor, foreground: true }}
+                  style={({ pressed }) =>
+                    pressed ? { opacity: 0.7 } : undefined
+                  }
+                  className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
+                >
+                  <View className="flex-1">
+                    <Text className="text-body-large text-on-surface">
+                      Licenses
+                    </Text>
+                    <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                      Zest Music and the code it uses
+                    </Text>
+                  </View>
+                  <SymbolView
+                    name={{
+                      ios: 'chevron.right',
+                      android: 'chevron_right',
+                      web: 'chevron_right',
+                    }}
+                    size={ICON_SIZES.medium}
+                    tintColor={colors.onSurfaceVariant}
+                  />
+                </Pressable>
+              </Segment>
+            </SegmentGroup>
+
             <SegmentGroup title="Support Zest">
               <SupportSection />
             </SegmentGroup>
