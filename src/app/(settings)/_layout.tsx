@@ -22,6 +22,7 @@ export default function SettingsLayout() {
         name="untagged/index"
         options={{ title: 'Untagged songs' }}
       />
+      <Stack.Screen name="licenses/index" options={{ title: 'Licenses' }} />
       <Stack.Screen name="privacy/index" options={{ title: 'Privacy' }} />
     </Stack>
   );
