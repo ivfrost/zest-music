@@ -38,6 +38,7 @@ The design is Material 3 Expressive, in light and dark, built for one-handed use
 - A button on the cover translates titles, album names and lyrics. The title and each lyric line show the original with the translation below it. Long press the button to choose the languages.
 - Artist names change only when MusicBrainz has a published name. They are never machine-translated.
 - The phone does the translation. Your files and the original text do not change.
+- The engine and language models are Mozilla's, from [Firefox Translations](https://github.com/mozilla/translations), under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/) and the other licenses in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Zest Music is not affiliated with or endorsed by Mozilla.
 - Languages are Chinese, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish and Ukrainian.
 - The button shows a download icon when a language is missing. A download is about 15 to 40 MB, and the app asks first. Two languages other than English need two downloads. You can remove downloads in Settings.
 - Translation needs Android 9 or newer and a 64-bit ARM processor. On Android 9, songs in Latin script get no button, because Android 10 added the language detection.
