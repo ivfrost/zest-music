@@ -1,4 +1,10 @@
-import { startTransition, useEffect, useRef, useState } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 /**
  * Whether the full player hides the screens behind it. Values read through
@@ -12,6 +18,17 @@ export function setPlayerCovering(next: boolean): void {
   if (covered === next) return;
   covered = next;
   for (const listener of listeners) listener();
+}
+
+const subscribeToCover = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+export function usePlayerCovering(): boolean {
+  return useSyncExternalStore(subscribeToCover, () => covered);
 }
 
 /**
