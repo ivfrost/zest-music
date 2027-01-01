@@ -15,6 +15,7 @@ import m0011 from './20261229205800_add_playlist_cover_song/migration.sql';
 import m0012 from './20261230004636_add_listening_identity/migration.sql';
 import m0013 from './20261230005905_add_genres_metadata_revision/migration.sql';
 import m0014 from './20261230235340_strong_phalanx/migration.sql';
+import m0015 from './20261231002058_add_artwork_color/migration.sql';
 
 export default {
   migrations: {
@@ -33,5 +34,6 @@ export default {
     '20261230004636_add_listening_identity': m0012,
     '20261230005905_add_genres_metadata_revision': m0013,
     '20261230235340_strong_phalanx': m0014,
+    '20261231002058_add_artwork_color': m0015,
   },
 };

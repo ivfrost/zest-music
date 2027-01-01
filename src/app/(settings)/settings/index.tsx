@@ -235,6 +235,40 @@ export default function SettingsScreen() {
               </Section>
             )}
 
+            {Platform.OS === 'android' ? (
+              <Section title="Appearance">
+                <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+                  <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+                    <View className="flex-1">
+                      <Text className="text-body-large text-on-surface">
+                        Artwork glow
+                      </Text>
+                      <Text className="mt-0.5 text-body-medium text-on-surface-variant">
+                        A soft halo around the player artwork, in its color
+                      </Text>
+                    </View>
+                    <Switch
+                      accessibilityLabel="Artwork glow"
+                      value={preferences.artworkGlow}
+                      onValueChange={value =>
+                        void updatePreferences({ artworkGlow: value })
+                      }
+                      trackColor={{
+                        false: colors.outlineVariant,
+                        true: colors.primary,
+                      }}
+                      thumbColor={
+                        preferences.artworkGlow
+                          ? colors.onPrimary
+                          : colors.outline
+                      }
+                      ios_backgroundColor={colors.outlineVariant}
+                    />
+                  </View>
+                </View>
+              </Section>
+            ) : null}
+
             <Section title="Lists">
               <View className="overflow-hidden rounded-md3-xl bg-surface-container">
                 <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
