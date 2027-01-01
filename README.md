@@ -127,9 +127,13 @@ Releases follow [Semantic Versioning](https://semver.org/) and use `vMAJOR.MINOR
 2. Increment `expo.android.versionCode` (integer) and `expo.ios.buildNumber` (string) in `app.json`.
 3. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`. Attach `android/app/build/outputs/apk/release/app-release.apk`, `LICENSE` and `THIRD_PARTY_NOTICES.md` to the GitHub release.
 
-## License
+## Support
 
-Copyright © 2026 ivfrost.
+If you enjoy Zest and find it useful, you can support it on Ko-fi.
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/G0O32DK1E5)
+
+## License
 
 Zest Music is free software under the GNU General Public License, version 3 or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE). Version 1.0.0, and source published before the change to GPL, stays available under Apache-2.0.
 
