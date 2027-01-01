@@ -1,7 +1,9 @@
 import { Segment } from '@/components/SegmentedList';
+import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { TRANSLATION_LANGUAGES } from '@/lib/translation/languages';
 import { downloadMegabytes } from '@/lib/translation/models';
 import { removePack, useLanguagePacks } from '@/lib/translation/packs';
+import { SymbolView } from 'expo-symbols';
 import { Pressable, Text, View } from 'react-native';
 
 const nameOf = (code: string) =>
@@ -11,15 +13,33 @@ const nameOf = (code: string) =>
 /** Rows for the downloaded translation languages, each removable. */
 export function LanguagePackList() {
   const { installed } = useLanguagePacks();
+  const { colors } = useMaterialTheme();
   return installed.map(pair => {
-    const label = pair.split('-').map(nameOf).join(' → ');
+    const [from = pair, to = ''] = pair.split('-').map(nameOf);
+    const label = `${from} to ${to}`;
     return (
       <Segment
         key={pair}
         className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
       >
         <View className="flex-1">
-          <Text className="text-body-large text-on-surface">{label}</Text>
+          <View
+            accessible
+            accessibilityLabel={label}
+            className="flex-row items-center gap-1.5"
+          >
+            <Text className="text-body-large text-on-surface">{from}</Text>
+            <SymbolView
+              name={{
+                ios: 'arrow.right',
+                android: 'arrow_forward',
+                web: 'arrow_forward',
+              }}
+              size={16}
+              tintColor={colors.onSurface}
+            />
+            <Text className="text-body-large text-on-surface">{to}</Text>
+          </View>
           <Text className="mt-0.5 text-body-medium text-on-surface-variant">
             {`${downloadMegabytes([pair])} MB download`}
           </Text>

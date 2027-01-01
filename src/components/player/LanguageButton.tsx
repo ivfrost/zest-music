@@ -182,7 +182,7 @@ export function LanguageButton({
               android: 'arrow_forward',
               web: 'arrow_forward',
             }}
-            size={20}
+            size={16}
             tintColor={ink}
           />
         )}
