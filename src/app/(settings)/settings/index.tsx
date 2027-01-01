@@ -614,9 +614,6 @@ export default function SettingsScreen() {
                   />
                 </Pressable>
               </Segment>
-            </SegmentGroup>
-
-            <SegmentGroup title="About">
               <Segment>
                 <Pressable
                   accessibilityRole="button"

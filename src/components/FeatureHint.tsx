@@ -5,6 +5,7 @@ import { nextHint } from '@/lib/hints';
 import { MINI_PLAYER_CLEARANCE, TAB_BAR_HEIGHT } from '@/lib/layout';
 import { usePlayerCovering } from '@/lib/playerCover';
 import { loadPreferences } from '@/lib/preferences';
+import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +18,7 @@ export function FeatureHint() {
   const { isPlaying } = useAudio();
   const { preferences, updatePreferences } = usePreferences();
   const covered = usePlayerCovering();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   // Defaults stand in until the saved values load.
   const [ready, setReady] = useState(false);
@@ -30,7 +32,7 @@ export function FeatureHint() {
     if (isPlaying) setStarted(true);
   }, [isPlaying]);
 
-  const hint = nextHint(preferences.seenHints);
+  const hint = nextHint(preferences.seenHints, pathname);
   if (!ready || !started || done || covered || !hint) return null;
 
   return (

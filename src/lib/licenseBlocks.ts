@@ -4,6 +4,18 @@ export interface LicenseBlock {
   text: string;
 }
 
+/**
+ * Drops Markdown marks and joins lines that a fixed width wrapped. Indented
+ * text, lists and tables keep their lines.
+ */
+function readable(paragraph: string): string {
+  return paragraph
+    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1 ($2)')
+    .replace(/\[([^\]]+)\]\((?!https?:)[^)]+\)/g, '$1')
+    .replace(/`/g, '')
+    .replace(/(\S.{55,})\n(?=[^\s\-*|\d(])/g, '$1 ');
+}
+
 /** Splits the notices into paragraphs, so the list renders only what shows. */
 export function licenseBlocks(markdown: string): LicenseBlock[] {
   return markdown
@@ -15,7 +27,7 @@ export function licenseBlocks(markdown: string): LicenseBlock[] {
       return {
         id: String(index),
         heading,
-        text: heading ? paragraph.replace(/^#{1,6} /, '') : paragraph,
+        text: heading ? paragraph.replace(/^#{1,6} /, '') : readable(paragraph),
       };
     });
 }
