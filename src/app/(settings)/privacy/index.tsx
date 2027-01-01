@@ -2,6 +2,7 @@ import { emitListeningEvent } from '@/audio/listeningEvents';
 import { BackupButtons } from '@/components/BackupButtons';
 import { CenteredDialog } from '@/components/CenteredDialog';
 import { PressableScale } from '@/components/PressableScale';
+import { Segment, SegmentGroup } from '@/components/SegmentedList';
 import {
   clearListeningHistory,
   isPrivateStorageAvailable,
@@ -16,25 +17,11 @@ import {
   PRIVACY_SERVICE_NOTICES,
 } from '@/lib/privacyNotices';
 import * as Linking from 'expo-linking';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const METABRAINZ_PROFILE_URL = 'https://metabrainz.org/profile';
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View>
-      <Text
-        accessibilityRole="header"
-        className="mb-2 px-1 text-title-small font-semibold text-primary"
-      >
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
 
 export default function PrivacyScreen() {
   const { vars: themeVars, rippleColor } = useMaterialTheme();
@@ -64,85 +51,82 @@ export default function PrivacyScreen() {
       <SafeAreaView edges={['bottom']} className="flex-1">
         <ScrollView contentContainerClassName="px-4 py-4 pb-10">
           <View className="gap-6">
-            <View className="rounded-md3-xl bg-surface-container p-4">
-              <Text className="text-body-large text-on-surface">
-                Works offline, with no account. No ads, tracking or crash
-                reports.
-              </Text>
-              <Text className="mt-2 text-body-medium text-on-surface-variant">
-                Nothing is sent unless you turn it on or ask for it. Any service
-                you contact sees your IP address.
-              </Text>
-            </View>
+            <SegmentGroup>
+              <Segment className="p-4">
+                <Text className="text-body-large text-on-surface">
+                  Works offline, with no account. No ads, tracking or crash
+                  reports.
+                </Text>
+                <Text className="mt-2 text-body-medium text-on-surface-variant">
+                  Nothing is sent unless you turn it on or ask for it. Any
+                  service you contact sees your IP address.
+                </Text>
+              </Segment>
+            </SegmentGroup>
 
-            <Section title="Network features">
-              <View className="gap-3">
-                {PRIVACY_SERVICE_NOTICES.map(notice => (
-                  <View
-                    key={notice.id}
-                    className="rounded-md3-xl bg-surface-container p-4"
-                  >
-                    <Text className="text-body-large text-on-surface">
-                      {notice.title}
-                    </Text>
-                    <Text className="mt-1 text-body-medium text-on-surface-variant">
-                      {notice.trigger}
-                    </Text>
-                    <Text className="mt-2 text-body-medium text-on-surface">
-                      Sent to: {notice.service}
-                    </Text>
-                    <Text className="mt-1 text-body-medium text-on-surface-variant">
-                      {notice.sent}
-                    </Text>
-                    {notice.id === 'listenbrainz' ? (
-                      <PressableScale
-                        accessibilityRole="link"
-                        accessibilityLabel="Delete your account on MetaBrainz"
-                        onPress={() =>
-                          void Linking.openURL(METABRAINZ_PROFILE_URL)
-                        }
-                        className="mt-1 min-h-12 justify-center self-start"
-                      >
-                        <Text className="text-label-large font-semibold text-primary">
-                          Delete your account on MetaBrainz
-                        </Text>
-                      </PressableScale>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-            </Section>
+            <SegmentGroup title="Network features">
+              {PRIVACY_SERVICE_NOTICES.map(notice => (
+                <Segment key={notice.id} className="p-4">
+                  <Text className="text-body-large text-on-surface">
+                    {notice.title}
+                  </Text>
+                  <Text className="mt-1 text-body-medium text-on-surface-variant">
+                    {notice.trigger}
+                  </Text>
+                  <Text className="mt-2 text-body-medium text-on-surface">
+                    Sent to: {notice.service}
+                  </Text>
+                  <Text className="mt-1 text-body-medium text-on-surface-variant">
+                    {notice.sent}
+                  </Text>
+                  {notice.id === 'listenbrainz' ? (
+                    <PressableScale
+                      accessibilityRole="link"
+                      accessibilityLabel="Delete your account on MetaBrainz"
+                      onPress={() =>
+                        void Linking.openURL(METABRAINZ_PROFILE_URL)
+                      }
+                      className="mt-1 min-h-12 justify-center self-start"
+                    >
+                      <Text className="text-label-large font-semibold text-primary">
+                        Delete your account on MetaBrainz
+                      </Text>
+                    </PressableScale>
+                  ) : null}
+                </Segment>
+              ))}
+            </SegmentGroup>
 
-            <Section title="Your data">
-              <View className="rounded-md3-xl bg-surface-container p-4">
+            <SegmentGroup title="Your data">
+              <Segment className="p-4">
                 <Text className="text-body-medium text-on-surface-variant">
                   {LISTENING_DATA_PRIVACY_TEXT}
                 </Text>
-              </View>
 
-              {storageAvailable ? <BackupButtons /> : null}
+                {storageAvailable ? <BackupButtons /> : null}
 
-              {storageAvailable ? (
-                <View className="mt-3 overflow-hidden rounded-md3-full">
-                  <PressableScale
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear listening history"
-                    onPress={() => setConfirmVisible(true)}
-                    android_ripple={{ color: rippleColor }}
-                    className="min-h-12 w-full items-center justify-center rounded-md3-full bg-error-container px-5"
-                  >
-                    <Text className="text-label-large font-medium text-on-error-container">
-                      Clear listening history
-                    </Text>
-                  </PressableScale>
-                </View>
-              ) : null}
-              {cleared ? (
-                <Text className="mt-2 px-1 text-body-medium text-on-surface-variant">
-                  Listening history cleared.
-                </Text>
-              ) : null}
-            </Section>
+                {storageAvailable ? (
+                  <View className="mt-3 overflow-hidden rounded-md3-full">
+                    <PressableScale
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear listening history"
+                      onPress={() => setConfirmVisible(true)}
+                      android_ripple={{ color: rippleColor }}
+                      className="min-h-12 w-full items-center justify-center rounded-md3-full bg-error-container px-5"
+                    >
+                      <Text className="text-label-large font-medium text-on-error-container">
+                        Clear listening history
+                      </Text>
+                    </PressableScale>
+                  </View>
+                ) : null}
+                {cleared ? (
+                  <Text className="mt-2 px-1 text-body-medium text-on-surface-variant">
+                    Listening history cleared.
+                  </Text>
+                ) : null}
+              </Segment>
+            </SegmentGroup>
           </View>
         </ScrollView>
       </SafeAreaView>

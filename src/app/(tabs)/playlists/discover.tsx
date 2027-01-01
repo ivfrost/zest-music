@@ -1,6 +1,7 @@
 import { createQueueFromSongList } from '@/audio/trackHelpers';
 import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
+import { IconButton } from '@/components/IconButton';
 import { PressableScale } from '@/components/PressableScale';
 import { Row } from '@/components/Row';
 import { Segment } from '@/components/SegmentedList';
@@ -20,6 +21,7 @@ import {
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import { getListenBrainz } from '@/lib/listenbrainz/service';
 import type { Recommendation } from '@/lib/listenbrainz/store';
+import { FILLED_SYMBOL_WEIGHT } from '@/lib/symbolWeights';
 import type { Song } from '@/types/songs';
 import * as Linking from 'expo-linking';
 import { router, usePathname } from 'expo-router';
@@ -30,33 +32,18 @@ type Entry =
   | { type: 'owned'; item: Recommendation; song: Song }
   | { type: 'new' | 'wish'; item: Recommendation };
 
-const BUTTON_STYLES = {
-  filled: ['bg-primary', 'text-on-primary'],
-  tonal: ['bg-primary-container', 'text-on-primary-container'],
-  text: ['', 'text-primary'],
-} as const;
-
-function Button({
-  label,
-  onPress,
-  variant = 'text',
-}: {
-  label: string;
-  onPress: () => void;
-  variant?: keyof typeof BUTTON_STYLES;
-}) {
+function ConnectButton() {
   const { rippleColor } = useMaterialTheme();
-  const [container, content] = BUTTON_STYLES[variant];
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
+      accessibilityLabel="Connect"
+      onPress={() => router.push('/(settings)/listenbrainz')}
       android_ripple={{ color: rippleColor }}
-      className={`min-h-12 items-center justify-center rounded-md3-full px-5 ${container}`}
+      className="min-h-12 items-center justify-center rounded-md3-full bg-primary px-5"
     >
-      <Text className={`text-label-large font-semibold ${content}`}>
-        {label}
+      <Text className="text-label-large font-semibold text-on-primary">
+        Connect
       </Text>
     </PressableScale>
   );
@@ -78,6 +65,12 @@ export default function DiscoverScreen() {
     links: StoreLink[];
     failed: boolean;
   } | null>(null);
+  // The item stays set while the sheet closes, so its text does not vanish.
+  const [sheet, setSheet] = useState<{
+    item: Recommendation;
+    saved: boolean;
+  } | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const connected = Boolean(status?.connected) && !status?.authError;
   const paused = Boolean(status?.paused);
 
@@ -154,25 +147,51 @@ export default function DiscoverScreen() {
     notifyDiscover();
   };
 
-  const remove = (item: Recommendation) => {
+  const forget = (item: Recommendation) => {
     getDiscoverStore()?.remove(item.recordingMbid);
     notifyDiscover();
   };
 
-  const hide = (item: Recommendation) => {
-    getDiscoverStore()?.save('hidden', item, Date.now());
-    notifyDiscover();
+  const offerUndo = (text: string, undo: () => void) => {
     setSnackbar({
       id: Date.now(),
-      text: `${item.title} hidden`,
+      text,
       action: {
         label: 'Undo',
         onPress: () => {
-          remove(item);
+          undo();
           setSnackbar(null);
         },
       },
     });
+  };
+
+  const unsave = (item: Recommendation) => {
+    forget(item);
+    offerUndo(`${item.title} removed from wishlist`, () => save(item));
+  };
+
+  const hide = (item: Recommendation, saved = false) => {
+    getDiscoverStore()?.save('hidden', item, Date.now());
+    notifyDiscover();
+    offerUndo(`${item.title} hidden`, () =>
+      saved ? save(item) : forget(item),
+    );
+  };
+
+  const openSheet = (item: Recommendation, saved: boolean) => {
+    setSheet({ item, saved });
+    setSheetOpen(true);
+  };
+
+  const choose = (index: number) => {
+    setSheetOpen(false);
+    if (!sheet) return;
+    const { item, saved } = sheet;
+    if (index === 0) void findIt(item);
+    else if (index === 2) hide(item, saved);
+    else if (saved) unsave(item);
+    else save(item);
   };
 
   const note = !connected
@@ -202,15 +221,7 @@ export default function DiscoverScreen() {
               title="No recommendations"
               description={note}
               icon={{ ios: 'sparkles', android: 'explore', web: 'explore' }}
-              action={
-                connected ? undefined : (
-                  <Button
-                    label="Connect"
-                    variant="filled"
-                    onPress={() => router.push('/(settings)/listenbrainz')}
-                  />
-                )
-              }
+              action={connected ? undefined : <ConnectButton />}
             />
           ) : note ? (
             <View className="gap-2 px-4 pt-2">
@@ -219,11 +230,7 @@ export default function DiscoverScreen() {
               </Text>
               {!connected ? (
                 <View className="self-start">
-                  <Button
-                    label="Connect"
-                    variant="filled"
-                    onPress={() => router.push('/(settings)/listenbrainz')}
-                  />
+                  <ConnectButton />
                 </View>
               ) : null}
             </View>
@@ -262,48 +269,65 @@ export default function DiscoverScreen() {
                 onLongPress={() => hide(entry.item)}
               />
             ) : (
-              <View className="px-4 py-3">
-                <Text
-                  numberOfLines={1}
-                  className="text-body-large text-on-surface"
-                >
-                  {entry.item.title}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  className="text-body-medium text-on-surface-variant"
-                >
-                  {[entry.item.artist, entry.item.year]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-                <View className="mt-1 flex-row items-start justify-between">
-                  <View className="items-center">
-                    <Button
-                      label="Find it"
-                      variant="tonal"
-                      onPress={() => void findIt(entry.item)}
-                    />
-                    <Text className="mt-0.5 text-label-small text-on-surface-variant">
-                      Searches MusicBrainz
-                    </Text>
-                  </View>
-                  {entry.type === 'new' ? (
-                    <View className="flex-row">
-                      <Button
-                        label="Not interested"
-                        onPress={() => hide(entry.item)}
-                      />
-                      <Button label="Save" onPress={() => save(entry.item)} />
-                    </View>
-                  ) : (
-                    <Button label="Remove" onPress={() => remove(entry.item)} />
-                  )}
+              <View className="flex-row items-center pr-2">
+                <View className="flex-1">
+                  <Row
+                    dense
+                    title={entry.item.title}
+                    subtitle={[entry.item.artist, entry.item.year]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    accessibilityHint="Opens options"
+                    icon={{
+                      ios: 'music.note',
+                      android: 'music_note',
+                      web: 'music_note',
+                    }}
+                    iconColor={colors.onSurfaceVariant}
+                    rippleColor={rippleColor}
+                    onPress={() => openSheet(entry.item, entry.type === 'wish')}
+                  />
                 </View>
+                <IconButton
+                  icon={{
+                    ios: entry.type === 'wish' ? 'bookmark.fill' : 'bookmark',
+                    android: 'bookmark',
+                    web: 'bookmark',
+                  }}
+                  weight={
+                    entry.type === 'wish' ? FILLED_SYMBOL_WEIGHT : undefined
+                  }
+                  tintColor={entry.type === 'wish' ? colors.primary : undefined}
+                  accessibilityLabel={
+                    entry.type === 'wish'
+                      ? `Remove ${entry.item.title} from wishlist`
+                      : `Save ${entry.item.title} to wishlist`
+                  }
+                  onPress={() =>
+                    entry.type === 'wish'
+                      ? unsave(entry.item)
+                      : save(entry.item)
+                  }
+                />
               </View>
             )}
           </Segment>
         )}
+      />
+      <ActionSheet
+        visible={sheetOpen}
+        title={sheet?.item.title}
+        message={[sheet?.item.artist, sheet?.item.year]
+          .filter(Boolean)
+          .join(' · ')}
+        options={[
+          'Find it',
+          sheet?.saved ? 'Remove from wishlist' : 'Save to wishlist',
+          'Not interested',
+        ]}
+        descriptions={['Searches MusicBrainz']}
+        onSelect={choose}
+        onCancel={() => setSheetOpen(false)}
       />
       <ActionSheet
         visible={links !== null}

@@ -31,6 +31,7 @@ type RowIcon = ComponentProps<typeof SymbolView>['name'];
 type RowProps = {
   title: string;
   subtitle?: string;
+  accessibilityHint?: string;
   artworkUri?: string | null;
   icon: RowIcon;
   onPress: () => void;
@@ -50,6 +51,7 @@ type RowProps = {
 export function Row({
   title,
   subtitle,
+  accessibilityHint,
   artworkUri,
   icon,
   onPress,
@@ -118,6 +120,7 @@ export function Row({
         ]
           .filter(Boolean)
           .join(', ')}
+        accessibilityHint={accessibilityHint}
         accessibilityState={{ selected: highlighted || undefined }}
         onPress={onPress}
         onLongPress={onLongPress}

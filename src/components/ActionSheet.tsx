@@ -27,6 +27,8 @@ type ActionSheetProps = {
   title?: string;
   message?: string;
   options: readonly string[];
+  /** Second line under the option at the same index. */
+  descriptions?: readonly (string | undefined)[];
   selectedIndex?: number;
   itemChevron?: boolean;
   onSelect: (index: number) => void;
@@ -38,6 +40,7 @@ export function ActionSheet({
   title,
   message,
   options,
+  descriptions,
   selectedIndex,
   itemChevron,
   onSelect,
@@ -174,16 +177,25 @@ export function ActionSheet({
               <Pressable
                 key={option}
                 accessibilityRole="button"
-                accessibilityLabel={option}
+                accessibilityLabel={[option, descriptions?.[index]]
+                  .filter(Boolean)
+                  .join(', ')}
                 onPress={() => onSelect(index)}
                 android_ripple={{ color: rippleColor }}
                 unstable_pressDelay={0}
                 className="min-h-14 justify-center px-6"
               >
                 <View className="flex-row items-center justify-between gap-3">
-                  <Text className="flex-1 text-body-large text-on-surface">
-                    {option}
-                  </Text>
+                  <View className="flex-1">
+                    <Text className="text-body-large text-on-surface">
+                      {option}
+                    </Text>
+                    {descriptions?.[index] ? (
+                      <Text className="text-body-medium text-on-surface-variant">
+                        {descriptions[index]}
+                      </Text>
+                    ) : null}
+                  </View>
                   {index === selectedIndex ? (
                     <View
                       className="h-7 w-7 items-center justify-center rounded-md3-full"
