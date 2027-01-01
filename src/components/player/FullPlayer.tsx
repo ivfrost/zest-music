@@ -26,6 +26,8 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   Easing,
+  FadeIn,
+  FadeOut,
   type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
@@ -748,6 +750,8 @@ export function FullPlayer({
     windowHeight - insets.top - insets.bottom,
   );
   const [artistBottom, setArtistBottom] = useState(0);
+  const [bodyTop, setBodyTop] = useState(0);
+  const [coverTop, setCoverTop] = useState(0);
   const [queueRowHeight, setQueueRowHeight] = useState(0);
   const rowHeight = queueRowHeight || QUEUE_ROW_HEIGHT;
   // Peek shows whole rows and stays below the artist, never a clipped row.
@@ -944,16 +948,14 @@ export function FullPlayer({
             />
           ) : null}
           <Text
-            accessibilityLiveRegion={notice ? 'polite' : 'none'}
             numberOfLines={1}
             className="shrink text-center text-label-medium font-medium text-on-surface-variant"
           >
-            {notice ??
-              (queueLabel
-                ? isShuffling
-                  ? `Shuffled · ${queueLabel}`
-                  : queueLabel
-                : '')}
+            {queueLabel
+              ? isShuffling
+                ? `Shuffled · ${queueLabel}`
+                : queueLabel
+              : ''}
           </Text>
         </View>
         <View
@@ -974,46 +976,81 @@ export function FullPlayer({
         </View>
       </View>
 
+      {/* A snackbar between the header label and the artwork. */}
+      {notice ? (
+        <View
+          pointerEvents="none"
+          className="absolute inset-x-0 items-center justify-center"
+          style={{
+            // The label sits mid-header, and is about 16 tall.
+            top: bodyTop - PLAYER_HEADER_HEIGHT / 2 + 8,
+            height: coverTop + PLAYER_HEADER_HEIGHT / 2 - 8,
+            // Sits a little nearer the artwork than the label.
+            paddingTop: 18,
+            zIndex: 10,
+          }}
+        >
+          <Animated.View
+            entering={FadeIn.duration(180)}
+            exiting={FadeOut.duration(140)}
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+            className="rounded-md3-full bg-inverse-surface px-5 py-2"
+            style={{ elevation: 6 }}
+          >
+            <Text className="text-label-large font-medium text-inverse-on-surface">
+              {notice}
+            </Text>
+          </Animated.View>
+        </View>
+      ) : null}
+
       <View
+        onLayout={event => setBodyTop(event.nativeEvent.layout.y)}
         className="flex-1 items-center justify-center px-8 py-6"
         style={{ paddingBottom: PLAYER_HEADER_HEIGHT + spacing.lg }}
       >
-        <CoverStrip
-          // A new queue starts from a fresh strip.
-          queue={queueCovers}
-          artworkUri={artworkUri}
-          size={artworkSize}
-          colors={colors}
-          onSettle={onSettleSlot}
-          blurred={lyricsOpen}
+        <View
+          className="self-stretch items-center"
+          onLayout={event => setCoverTop(event.nativeEvent.layout.y)}
         >
-          {({ gesture }) => (
-            <>
-              {lyrics !== null ? (
-                <LyricsOverlay
-                  trackKey={trackKey}
-                  swipeGesture={gesture}
-                  lyrics={shownLyrics.value ?? undefined}
-                  linesStyle={shownLyrics.style}
-                  open={lyricsOpen}
-                  onToggle={toggleLyrics}
-                  size={artworkSize}
-                  onSeek={onSeek}
-                  onTouchingChange={touching => {
-                    lyricsGuard.current.touching = touching;
-                  }}
-                />
-              ) : null}
-              {translation.visible ? (
-                <LanguageButton
-                  key={trackKey}
-                  translation={translation}
-                  onLeave={onCollapse}
-                />
-              ) : null}
-            </>
-          )}
-        </CoverStrip>
+          <CoverStrip
+            // A new queue starts from a fresh strip.
+            queue={queueCovers}
+            artworkUri={artworkUri}
+            size={artworkSize}
+            colors={colors}
+            onSettle={onSettleSlot}
+            blurred={lyricsOpen}
+          >
+            {({ gesture }) => (
+              <>
+                {lyrics !== null ? (
+                  <LyricsOverlay
+                    trackKey={trackKey}
+                    swipeGesture={gesture}
+                    lyrics={shownLyrics.value ?? undefined}
+                    linesStyle={shownLyrics.style}
+                    open={lyricsOpen}
+                    onToggle={toggleLyrics}
+                    size={artworkSize}
+                    onSeek={onSeek}
+                    onTouchingChange={touching => {
+                      lyricsGuard.current.touching = touching;
+                    }}
+                  />
+                ) : null}
+                {translation.visible ? (
+                  <LanguageButton
+                    key={trackKey}
+                    translation={translation}
+                    onLeave={onCollapse}
+                  />
+                ) : null}
+              </>
+            )}
+          </CoverStrip>
+        </View>
 
         {/* The line under the title is always there, so a translation never
             moves what is below. The smaller top margin pays for it. */}
