@@ -176,15 +176,9 @@ export function LanguageButton({
             tintColor={ink}
           />
         ) : (
-          <SymbolView
-            name={{
-              ios: 'arrow.right',
-              android: 'arrow_forward',
-              web: 'arrow_forward',
-            }}
-            size={20}
-            tintColor={ink}
-          />
+          <Text className="text-label-large font-medium" style={{ color: ink }}>
+            →
+          </Text>
         )}
         <Text
           numberOfLines={1}
