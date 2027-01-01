@@ -5,6 +5,7 @@ import { LanguagePackList } from '@/components/LanguagePackList';
 import { LyricsSettings } from '@/components/LyricsSettings';
 import { MaterialSwitch } from '@/components/MaterialSwitch';
 import RowSeparator from '@/components/RowSeparator';
+import { SupportSection } from '@/components/SupportSection';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useListenBrainzStatus } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -627,6 +628,10 @@ export default function SettingsScreen() {
                   />
                 </Pressable>
               </View>
+            </Section>
+
+            <Section title="Support Zest">
+              <SupportSection />
             </Section>
           </View>
         </ScrollView>

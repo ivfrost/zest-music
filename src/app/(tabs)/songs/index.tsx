@@ -399,8 +399,8 @@ export default function SongsTab() {
       label={[albumTitle ?? 'Album', albumArtist].filter(Boolean).join(' · ')}
       dismissLabel="Clear album filter"
       onDismiss={() => setAlbumFilter(null)}
-      backgroundColor={colors.primaryContainer}
-      contentColor={colors.onPrimaryContainer}
+      backgroundColor={colors.secondaryContainer}
+      contentColor={colors.onSecondaryContainer}
       rippleColor={rippleColor}
     />
   ) : null;
