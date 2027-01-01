@@ -134,16 +134,27 @@ export function PlayerLayer({
   const playSimilarFromCurrent = useCallback(() => {
     if (!currentUri) return;
     void playSimilar(currentUri).then(result => {
-      if (result.kind === 'none') setNoSimilarUri(currentUri);
+      if (result.kind === 'started') void Haptics.selectionAsync();
+      setSimilarNotice({
+        uri: currentUri,
+        text:
+          result.kind === 'started'
+            ? 'Similar songs on'
+            : 'No similar songs found',
+      });
     });
   }, [currentUri, playSimilar]);
   // Keyed by track, so the notice never carries over to another song.
-  const [noSimilarUri, setNoSimilarUri] = useState<string | null>(null);
+  // Shown in the player header: a snackbar would cover the controls.
+  const [similarNotice, setSimilarNotice] = useState<{
+    uri: string;
+    text: string;
+  } | null>(null);
   useEffect(() => {
-    if (!noSimilarUri) return;
-    const timer = setTimeout(() => setNoSimilarUri(null), 2500);
+    if (!similarNotice) return;
+    const timer = setTimeout(() => setSimilarNotice(null), 2500);
     return () => clearTimeout(timer);
-  }, [noSimilarUri]);
+  }, [similarNotice]);
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -617,8 +628,8 @@ export function PlayerLayer({
           isSimilarQueue={isSimilarQueue}
           onStopSimilar={stopSimilarQueue}
           notice={
-            noSimilarUri && noSimilarUri === currentUri
-              ? 'No similar songs found'
+            similarNotice && similarNotice.uri === currentUri
+              ? similarNotice.text
               : undefined
           }
           onOpenArtist={openArtist}
