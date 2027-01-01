@@ -58,8 +58,8 @@ export function ListCard({
         {/* Covers the separator at the viewport edge; sits over row padding only. */}
         <View
           pointerEvents="none"
-          className="absolute inset-x-0 bottom-0 bg-surface-container-low"
-          style={{ height: SEPARATOR_HEIGHT + 1 }}
+          className="absolute inset-x-0 bg-surface-container-low"
+          style={{ bottom: -1, height: SEPARATOR_HEIGHT + 2 }}
         />
       </View>
     </View>

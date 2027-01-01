@@ -312,8 +312,8 @@ export default function ArtistDetailScreen() {
         />
         <View
           pointerEvents="none"
-          className="absolute inset-x-0 bottom-0 bg-surface-container-low"
-          style={{ height: LIBRARY_SEPARATOR_HEIGHT + 1 }}
+          className="absolute inset-x-0 bg-surface-container-low"
+          style={{ bottom: -1, height: LIBRARY_SEPARATOR_HEIGHT + 2 }}
         />
       </View>
       <ActionSheet
