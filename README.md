@@ -21,6 +21,7 @@ The design is Material 3 Expressive, in light and dark, built for one-handed use
 **Library**
 
 - Scans the folders you choose and never changes your files. It reads tags and MusicBrainz IDs, and rescans only what changed.
+- For the best similar-song queues, tag with [MusicBrainz Picard](https://picard.musicbrainz.org/) and turn on **Use genres from MusicBrainz** (Options → Genres). Tags from beets or typed by hand also work.
 - Browse artists, albums, songs and playlists. The first three have Recent and Most played views.
 - Search that tolerates typos and accents.
 - Playlists you can pin, reorder and give a cover.

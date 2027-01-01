@@ -1,4 +1,11 @@
-import { genreParent, genreSubfamily, normalizeGenreText } from './genres';
+import {
+  canonicalGenre,
+  comparableGenres,
+  genreFamilies,
+  genreParents,
+  isBroadGenre,
+  isWeakGenre,
+} from './genres';
 
 export type SimilaritySong = {
   id: string;
@@ -88,23 +95,13 @@ const EMPTY_BREAKDOWN: SimilarityBreakdown = {
   recommendedBonus: 0,
 };
 
-function normalizedGenres(genres: readonly string[]): string[] {
-  return [
-    ...new Set(
-      genres
-        .map(normalizeGenreText)
-        .filter((genre): genre is string => !!genre),
-    ),
-  ];
-}
-
 function sharesArtist(a: readonly string[], b: readonly string[]): boolean {
   return a.some(artistId => b.includes(artistId));
 }
 
 export function rarityFactor(genre: string, stats?: GenreStats): number {
   if (!stats || stats.total <= 0) return 1;
-  const frequency = stats.counts.get(normalizeGenreText(genre)) ?? 0;
+  const frequency = stats.counts.get(canonicalGenre(genre)) ?? 0;
   const idf = Math.log((stats.total + 1) / (frequency + 1));
   const max = Math.log(stats.total + 1);
   if (max <= 0) return 1;
@@ -117,7 +114,7 @@ function hasSpecificGenreForParent(
   parent: string,
 ): boolean {
   return genres.some(
-    genre => genreParent(genre) === parent && genreSubfamily(genre) !== null,
+    genre => !isBroadGenre(genre) && genreParents(genre).includes(parent),
   );
 }
 
@@ -129,18 +126,14 @@ export function resolveSeedGenres(
   seed: SimilaritySong,
   songs: readonly SimilaritySong[],
 ): SimilaritySong {
-  if (normalizedGenres(seed.genres).length > 0) return seed;
-  const fallback: string[] = [];
+  if (comparableGenres(seed.genres).length > 0) return seed;
+  const fallback = new Set<string>();
   for (const song of songs) {
     if (song.id === seed.id) continue;
     if (!sharesArtist(song.artistIds, seed.artistIds)) continue;
-    for (const genre of song.genres) {
-      const normalized = normalizeGenreText(genre);
-      if (normalized && !fallback.includes(normalized))
-        fallback.push(normalized);
-    }
+    for (const genre of song.genres) fallback.add(genre);
   }
-  return fallback.length > 0 ? { ...seed, genres: fallback } : seed;
+  return fallback.size > 0 ? { ...seed, genres: [...fallback] } : seed;
 }
 
 export function computeSimilarity(
@@ -148,14 +141,24 @@ export function computeSimilarity(
   candidate: SimilaritySong,
   genreStats?: GenreStats,
 ): SimilarityResult {
-  const seedGenres = normalizedGenres(seed.genres);
-  const candidateGenres = normalizedGenres(candidate.genres);
+  const seedAll = comparableGenres(seed.genres);
+  const candidateAll = comparableGenres(candidate.genres);
+  // Weak labels score when shared, but only these can link two songs.
+  const seedGenres = seedAll.filter(genre => !isWeakGenre(genre));
+  const candidateGenres = candidateAll.filter(genre => !isWeakGenre(genre));
 
   const exactRatings = new Map<string, number>();
-  for (const genre of seedGenres) {
-    if (candidateGenres.includes(genre)) {
-      exactRatings.set(genre, rarityFactor(genre, genreStats));
-    }
+  for (const genre of seedAll) {
+    if (!candidateAll.includes(genre)) continue;
+    // A broad tag such as "rock" says nothing when both songs say more.
+    const parent = isBroadGenre(genre) ? genreParents(genre)[0] : undefined;
+    if (
+      parent &&
+      hasSpecificGenreForParent(seedGenres, parent) &&
+      hasSpecificGenreForParent(candidateGenres, parent)
+    )
+      continue;
+    exactRatings.set(genre, rarityFactor(genre, genreStats));
   }
 
   const subfamilyRatings = new Map<string, number>();
@@ -163,32 +166,26 @@ export function computeSimilarity(
   for (const seedGenre of seedGenres) {
     for (const candidateGenre of candidateGenres) {
       if (seedGenre === candidateGenre) continue;
-      const seedSub = genreSubfamily(seedGenre);
-      if (seedSub && seedSub === genreSubfamily(candidateGenre)) {
-        const rarity =
-          (rarityFactor(seedGenre, genreStats) +
-            rarityFactor(candidateGenre, genreStats)) /
-          2;
-        subfamilyRatings.set(
-          seedSub,
-          Math.max(subfamilyRatings.get(seedSub) ?? 0, rarity),
-        );
+      const rarity =
+        (rarityFactor(seedGenre, genreStats) +
+          rarityFactor(candidateGenre, genreStats)) /
+        2;
+      const best = (ratings: Map<string, number>, name: string) =>
+        ratings.set(name, Math.max(ratings.get(name) ?? 0, rarity));
+      const candidateFamilies = genreFamilies(candidateGenre);
+      for (const family of genreFamilies(seedGenre)) {
+        if (candidateFamilies.includes(family)) best(subfamilyRatings, family);
       }
-      const seedParent = genreParent(seedGenre);
-      if (seedParent && seedParent === genreParent(candidateGenre)) {
-        const rarity =
-          (rarityFactor(seedGenre, genreStats) +
-            rarityFactor(candidateGenre, genreStats)) /
-          2;
-        parentRatings.set(
-          seedParent,
-          Math.max(parentRatings.get(seedParent) ?? 0, rarity),
-        );
+      const otherParents = genreParents(candidateGenre);
+      for (const parent of genreParents(seedGenre)) {
+        if (otherParents.includes(parent)) best(parentRatings, parent);
       }
     }
   }
   const artistLinked = sharesArtist(seed.artistIds, candidate.artistIds);
-  const exactLinked = exactRatings.size > 0;
+  const exactLinked = [...exactRatings.keys()].some(
+    genre => !isWeakGenre(genre),
+  );
   const subfamilyLinked = subfamilyRatings.size > 0;
   let parentLinked = false;
   if (!exactLinked && !subfamilyLinked && parentRatings.size > 0) {
