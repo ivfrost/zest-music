@@ -1,7 +1,9 @@
 import { createQueueFromSongList } from '@/audio/trackHelpers';
 import { ActionSheet } from '@/components/ActionSheet';
+import { EmptyState } from '@/components/EmptyState';
 import { PressableScale } from '@/components/PressableScale';
 import { Row } from '@/components/Row';
+import { Segment } from '@/components/SegmentedList';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { useAudioActions } from '@/hooks/useAudio';
 import { useDiscoverVersion, useLibraryMatcher } from '@/hooks/useDiscover';
@@ -28,29 +30,32 @@ type Entry =
   | { type: 'owned'; item: Recommendation; song: Song }
   | { type: 'new' | 'wish'; item: Recommendation };
 
+const BUTTON_STYLES = {
+  filled: ['bg-primary', 'text-on-primary'],
+  tonal: ['bg-primary-container', 'text-on-primary-container'],
+  text: ['', 'text-primary'],
+} as const;
+
 function Button({
   label,
   onPress,
-  tonal = false,
+  variant = 'text',
 }: {
   label: string;
   onPress: () => void;
-  tonal?: boolean;
+  variant?: keyof typeof BUTTON_STYLES;
 }) {
+  const { rippleColor } = useMaterialTheme();
+  const [container, content] = BUTTON_STYLES[variant];
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      className={`min-h-12 justify-center rounded-md3-full px-4 ${
-        tonal ? 'bg-secondary-container' : ''
-      }`}
+      android_ripple={{ color: rippleColor }}
+      className={`min-h-12 items-center justify-center rounded-md3-full px-5 ${container}`}
     >
-      <Text
-        className={`text-label-large font-semibold ${
-          tonal ? 'text-on-secondary-container' : 'text-primary'
-        }`}
-      >
+      <Text className={`text-label-large font-semibold ${content}`}>
         {label}
       </Text>
     </PressableScale>
@@ -192,7 +197,22 @@ export default function DiscoverScreen() {
           paddingBottom: MINI_PLAYER_CLEARANCE + 24,
         }}
         ListHeaderComponent={
-          note ? (
+          note && sections.length === 0 ? (
+            <EmptyState
+              title="No recommendations"
+              description={note}
+              icon={{ ios: 'sparkles', android: 'explore', web: 'explore' }}
+              action={
+                connected ? undefined : (
+                  <Button
+                    label="Connect"
+                    variant="filled"
+                    onPress={() => router.push('/(settings)/listenbrainz')}
+                  />
+                )
+              }
+            />
+          ) : note ? (
             <View className="gap-2 px-4 pt-2">
               <Text className="text-body-medium text-on-surface-variant">
                 {note}
@@ -201,7 +221,7 @@ export default function DiscoverScreen() {
                 <View className="self-start">
                   <Button
                     label="Connect"
-                    tonal
+                    variant="filled"
                     onPress={() => router.push('/(settings)/listenbrainz')}
                   />
                 </View>
@@ -212,72 +232,78 @@ export default function DiscoverScreen() {
         renderSectionHeader={({ section }) => (
           <Text
             accessibilityRole="header"
-            className="px-4 pt-4 pb-1 text-title-small font-semibold text-primary"
+            className="px-5 pt-6 pb-2 text-title-small font-semibold text-primary"
           >
             {section.title}
           </Text>
         )}
-        renderItem={({ item: entry }) =>
-          entry.type === 'owned' ? (
-            <Row
-              dense
-              title={entry.item.title}
-              subtitle={entry.item.artist}
-              artworkUri={
-                releaseById.get(entry.song.releaseId)?.artworkUri ?? null
-              }
-              icon={{
-                ios: 'music.note',
-                android: 'music_note',
-                web: 'music_note',
-              }}
-              iconColor={colors.onSurfaceVariant}
-              rippleColor={rippleColor}
-              onPress={() => play(entry.song)}
-              onLongPress={() => hide(entry.item)}
-            />
-          ) : (
-            <View className="px-4 py-2">
-              <Text
-                numberOfLines={1}
-                className="text-body-large text-on-surface"
-              >
-                {entry.item.title}
-              </Text>
-              <Text
-                numberOfLines={1}
-                className="text-body-medium text-on-surface-variant"
-              >
-                {[entry.item.artist, entry.item.year]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-              <View className="mt-1 flex-row items-start justify-between">
-                <View className="items-center">
-                  <Button
-                    label="Find it"
-                    tonal
-                    onPress={() => void findIt(entry.item)}
-                  />
-                  <Text className="mt-0.5 text-label-small text-on-surface-variant">
-                    Searches MusicBrainz
-                  </Text>
-                </View>
-                {entry.type === 'new' ? (
-                  <View className="flex-row">
+        renderItem={({ item: entry, index, section }) => (
+          <Segment
+            className={`mx-4 mb-0.5 ${index === 0 ? 'rounded-t-md3-lg' : ''} ${
+              index === section.data.length - 1 ? 'rounded-b-md3-lg' : ''
+            }`}
+          >
+            {entry.type === 'owned' ? (
+              <Row
+                dense
+                title={entry.item.title}
+                subtitle={entry.item.artist}
+                artworkUri={
+                  releaseById.get(entry.song.releaseId)?.artworkUri ?? null
+                }
+                icon={{
+                  ios: 'music.note',
+                  android: 'music_note',
+                  web: 'music_note',
+                }}
+                iconColor={colors.onSurfaceVariant}
+                rippleColor={rippleColor}
+                onPress={() => play(entry.song)}
+                onLongPress={() => hide(entry.item)}
+              />
+            ) : (
+              <View className="px-4 py-3">
+                <Text
+                  numberOfLines={1}
+                  className="text-body-large text-on-surface"
+                >
+                  {entry.item.title}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  className="text-body-medium text-on-surface-variant"
+                >
+                  {[entry.item.artist, entry.item.year]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+                <View className="mt-1 flex-row items-start justify-between">
+                  <View className="items-center">
                     <Button
-                      label="Not interested"
-                      onPress={() => hide(entry.item)}
+                      label="Find it"
+                      variant="tonal"
+                      onPress={() => void findIt(entry.item)}
                     />
-                    <Button label="Save" onPress={() => save(entry.item)} />
+                    <Text className="mt-0.5 text-label-small text-on-surface-variant">
+                      Searches MusicBrainz
+                    </Text>
                   </View>
-                ) : (
-                  <Button label="Remove" onPress={() => remove(entry.item)} />
-                )}
+                  {entry.type === 'new' ? (
+                    <View className="flex-row">
+                      <Button
+                        label="Not interested"
+                        onPress={() => hide(entry.item)}
+                      />
+                      <Button label="Save" onPress={() => save(entry.item)} />
+                    </View>
+                  ) : (
+                    <Button label="Remove" onPress={() => remove(entry.item)} />
+                  )}
+                </View>
               </View>
-            </View>
-          )
-        }
+            )}
+          </Segment>
+        )}
       />
       <ActionSheet
         visible={links !== null}
