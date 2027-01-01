@@ -119,7 +119,6 @@ export default function UntaggedScreen() {
   );
   const running = useRef(false);
   const stopped = useRef(false);
-  const [unreachable, setUnreachable] = useState(false);
   /** The user's ticks and edits; without one, a match is ticked. */
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [showHidden, setShowHidden] = useState(false);
@@ -179,7 +178,6 @@ export default function UntaggedScreen() {
     if (running.current) return;
     running.current = true;
     stopped.current = false;
-    setUnreachable(false);
     const total =
       rows.length + (finish ? accepted.filter(needsDetails).length : 0);
     let at = 0;
@@ -205,7 +203,12 @@ export default function UntaggedScreen() {
           await load();
         }
       }
-      setUnreachable(failed > 0);
+      if (failed > 0) {
+        setSnackbar({
+          id: Date.now(),
+          text: 'MusicBrainz is busy. Try again in a moment.',
+        });
+      }
     } finally {
       running.current = false;
       setProgress(null);
@@ -362,12 +365,6 @@ export default function UntaggedScreen() {
                     </View>
                   ))
                 : null}
-              {unreachable ? (
-                <Text className="text-body-medium text-error">
-                  MusicBrainz is busy, so some songs were not checked. Open this
-                  screen again later.
-                </Text>
-              ) : null}
             </View>
           }
           ListEmptyComponent={
