@@ -30,6 +30,8 @@ export const AppPreferencesSchema = z.object({
   // titles and lyrics languages.
   musicBrainzLookup: z.boolean().default(false),
   // The player shows the title and lyrics in this language while on.
+  // One-time tips about hidden gestures that were dismissed.
+  seenHints: z.array(z.string()).default([]),
   translateOn: z.boolean().default(false),
   translationTarget: z.string().default('en'),
   // Source languages the user corrected, by a hash of the song's key. Kept

@@ -548,7 +548,9 @@ export function SearchOverlay({
                     accessibilityLabel="Search library"
                     value={query}
                     onChangeText={setQuery}
-                    placeholder="Search"
+                    placeholder={
+                      scope === 'songs' ? 'Songs or lyrics' : 'Search'
+                    }
                     placeholderTextColor={colors.onSurfaceVariant}
                     selectionColor={colors.primary}
                     returnKeyType="search"

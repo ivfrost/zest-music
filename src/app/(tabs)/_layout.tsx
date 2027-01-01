@@ -1,3 +1,4 @@
+import { FeatureHint } from '@/components/FeatureHint';
 import { GotItCard } from '@/components/GotItCard';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { SearchOverlay } from '@/components/SearchOverlay';
@@ -102,6 +103,8 @@ export default function TabsLayout() {
         onSnackbar={showSnackbar}
       />
 
+      {/* First, so the other cards draw over it. */}
+      <FeatureHint />
       <UntaggedCard />
       <GotItCard />
 
