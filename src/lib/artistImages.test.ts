@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const preferences = {
   artistImages: 'off' as 'off' | 'wikimedia',
-  artistImageDeezerFallback: false,
 };
 
 vi.mock('@/lib/preferences', () => ({
@@ -37,7 +36,6 @@ vi.mock('expo-file-system', () => ({
 describe('artist image network gate', () => {
   beforeEach(() => {
     preferences.artistImages = 'off';
-    preferences.artistImageDeezerFallback = false;
   });
 
   it('makes no request before artist images are opted in', async () => {
@@ -45,10 +43,7 @@ describe('artist image network gate', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(
-      fetchArtistImage(
-        { id: 'artist-1', name: 'Artist', musicBrainzId: null },
-        'wikimedia',
-      ),
+      fetchArtistImage({ id: 'artist-1', name: 'Artist', musicBrainzId: null }),
     ).rejects.toMatchObject({ name: 'AbortError' });
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -61,10 +56,7 @@ describe('artist image network gate', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(
-      fetchArtistImage(
-        { id: 'artist-2', name: 'Artist', musicBrainzId: null },
-        'wikimedia',
-      ),
+      fetchArtistImage({ id: 'artist-2', name: 'Artist', musicBrainzId: null }),
     ).rejects.toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
@@ -79,10 +71,7 @@ describe('artist image network gate', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const failed = expect(
-      fetchArtistImage(
-        { id: 'artist-3', name: 'Artist', musicBrainzId: null },
-        'wikimedia',
-      ),
+      fetchArtistImage({ id: 'artist-3', name: 'Artist', musicBrainzId: null }),
     ).rejects.toThrow('503');
     await vi.advanceTimersByTimeAsync(60_000);
     await failed;

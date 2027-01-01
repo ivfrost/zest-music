@@ -1,17 +1,4 @@
-import type { AppPreferences, ArtistImageSource } from '@/types/preferences';
-
-/** Collapses the two image switches into one lookup strategy. */
-export function artistImageSource(
-  preferences: Pick<
-    AppPreferences,
-    'artistImages' | 'artistImageDeezerFallback'
-  >,
-): ArtistImageSource {
-  if (preferences.artistImages === 'off') return 'off';
-  return preferences.artistImageDeezerFallback
-    ? 'wikimedia-deezer'
-    : 'wikimedia';
-}
+import type { AppPreferences } from '@/types/preferences';
 
 /**
  * Resets the legacy default-on artist image lookup once. A user who already
@@ -30,7 +17,6 @@ export function migrateArtistImagesPrivacy(preferences: AppPreferences): {
     preferences: {
       ...preferences,
       artistImages: 'off',
-      artistImageDeezerFallback: false,
       artistImagesPrivacyMigrated: true,
     },
     changed: true,
@@ -42,15 +28,11 @@ export const ARTIST_HERO_SIZE = 160;
 
 /** Wikimedia only serves its standard thumbnail widths. */
 const COMMONS_HERO_WIDTHS = [250, 330, 500, 960] as const;
-const DEEZER_HERO_WIDTHS = [250, 500, 1000] as const;
 
-/** The smallest download of each source that stays sharp on this screen. */
-export function heroImageWidths(pixelRatio: number) {
+/** The smallest download that stays sharp on this screen. */
+export function heroImageWidth(pixelRatio: number): number {
   const pixels = Math.round(ARTIST_HERO_SIZE * pixelRatio);
-  const cover = (widths: readonly number[]) =>
-    widths.find(width => width >= pixels) ?? widths[widths.length - 1]!;
-  return {
-    commons: cover(COMMONS_HERO_WIDTHS),
-    deezer: cover(DEEZER_HERO_WIDTHS),
-  };
+  return (
+    COMMONS_HERO_WIDTHS.find(width => width >= pixels) ?? COMMONS_HERO_WIDTHS[3]
+  );
 }

@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 /** MusicBrainz allows one request per second. */
 const REQUEST_INTERVAL_MS = 1_200;
 
-/** Failures are not cached on disk, so retry each source mode once per launch. */
+/** Failures are not cached on disk, so retry each artist once per launch. */
 const failed = new Set<string>();
 
 export function useArtistImages(
@@ -39,14 +39,13 @@ export function useArtistImages(
       };
     }
 
-    const mode = source;
     if (artists.length === 0) {
       setImages(new Map());
       return;
     }
 
     void (async () => {
-      const cached = await readCachedArtistImages(artists, mode);
+      const cached = await readCachedArtistImages(artists);
       if (cancelled) return;
       setImages(new Map(cached));
 
@@ -57,22 +56,21 @@ export function useArtistImages(
         if (
           isFetchingPaused() ||
           cached.has(artist.id) ||
-          failed.has(`${mode}:${artist.id}`)
+          failed.has(artist.id)
         ) {
           if (isFetchingPaused()) break;
           continue;
         }
 
         try {
-          const url = await fetchArtistImage(artist, mode);
+          const url = await fetchArtistImage(artist);
           if (cancelled) return;
           setImages(previous => new Map(previous).set(artist.id, url));
         } catch (error) {
           if (cancelled || isArtistImageCancellation(error)) return;
           if (noteFetchFailure(error)) break;
-          const key = `${mode}:${artist.id}`;
-          if (failed.has(key)) continue;
-          failed.add(key);
+          if (failed.has(artist.id)) continue;
+          failed.add(artist.id);
           console.warn('[ArtistImages] Lookup failed', { error });
           setImages(previous => new Map(previous).set(artist.id, null));
         }
@@ -91,14 +89,6 @@ export function useArtistImages(
     if (source === 'off') {
       return new Map(
         [...images].filter(([, image]) => image?.kind === 'local'),
-      );
-    }
-    if (source === 'wikimedia') {
-      // A remote Deezer URL would fetch from Deezer if rendered.
-      return new Map(
-        [...images].filter(
-          ([, image]) => image === null || image.kind !== 'deezer',
-        ),
       );
     }
     return images;

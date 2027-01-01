@@ -4,16 +4,18 @@ Zest Music is licensed under GPL-3.0-or-later. The following code keeps its own 
 
 ## Translation engine
 
-Zest Music translates on the phone with the engine from [mozilla/translations](https://github.com/mozilla/translations). bergamot-translator is licensed under the Mozilla Public License 2.0, Marian under the MIT License, and PCRE2 under the BSD License. The source is the pinned submodule in `modules/translator/vendor/translations`. See [the module's notices](modules/translator/NOTICES.md).
+Zest Music translates on the phone with the engine from [mozilla/translations](https://github.com/mozilla/translations). bergamot-translator is licensed under the Mozilla Public License 2.0, Marian under the MIT License, and PCRE2 under the BSD License. The source is the pinned submodule in `modules/translator/vendor/translations`, at commit [`69c16b73`](https://github.com/mozilla/translations/tree/69c16b73f5e907466799d79e14b8df2241479c41) with its submodules. Zest Music's own source is at <https://github.com/ivfrost/zest-music>. See [the module's notices](modules/translator/NOTICES.md).
 
 ## jaudiotagger 3.0.1
 
-Zest Music uses jaudiotagger to read audio tags on Android, without changes to the library. It is licensed under the GNU Lesser General Public License, version 2.1 or later. The full text of version 2.1 is below.
+Zest Music uses jaudiotagger to read audio tags on Android. Copyright (C) 2003-2010 Raphaël Slinckx, Christian Laireiter, JThink Ltd and the other authors named in its source. It is licensed under the GNU Lesser General Public License, version 2.1 or later. The full text of version 2.1 is below.
+
+Zest Music changes the library. Since 1 January 2027 the build leaves out its `org.jaudiotagger.utils.tree` package, whose nine files are headed "Oracle proprietary", and compiles replacements from `modules/audio-tags/android/src/main/java/org/jaudiotagger/utils/tree`, under the same license.
 
 - Source code of this exact version: <https://repo1.maven.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar>
 - Project: <https://bitbucket.org/ijabz/jaudiotagger>
 
-You can use a modified version of jaudiotagger. Change the `net.jthink:jaudiotagger` dependency in `modules/audio-tags/android/build.gradle` to your build of the library, then build the app as the [README](README.md#run-locally) describes.
+You can use a modified version of jaudiotagger. Change the `jaudiotaggerUpstream` dependency in `modules/audio-tags/android/build.gradle` to your build of the library (and remove the `exclude` line to keep your own `utils.tree`), then build the app as the [README](README.md#run-locally) describes.
 
 ## GNU Lesser General Public License, version 2.1
 
@@ -3817,6 +3819,8 @@ Copyright (c) 2026 Lukasz Kosmaty
 
 ### Expo modules
 
+This includes the Android code of @expo/dom-webview 58.0.2 and @expo/log-box 58.0.15.
+
 Same license text as under "Kolibri" above.
 
 ## JavaScript packages
@@ -3931,7 +3935,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### ansi-styles 4.3.0
+### ansi-styles 5.2.0
 
 ```text
 MIT License
@@ -3961,7 +3965,7 @@ Copyright (c) 2014 Jameson Little
 [MIT terms 1: see "Shared license texts" at the end of this file]
 ```
 
-### content-type 2.1.0
+### content-type 3.1.1
 
 ```text
 (The MIT License)
@@ -4286,6 +4290,38 @@ Copyright (c) 2025 Colin McDonnell
 ```
 
 No license text is published with: `expo-drizzle-studio-plugin` 0.2.1 (MIT).
+
+### NOTICE of Apache Commons Codec 1.10
+
+```text
+Apache Commons Codec
+Copyright 2002-2014 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+
+src/test/org/apache/commons/codec/language/DoubleMetaphoneTest.java
+contains test data from http://aspell.net/test/orig/batch0.tab.
+Copyright (C) 2002 Kevin Atkinson (kevina@gnu.org)
+
+===============================================================================
+
+The content of package org.apache.commons.codec.language.bm has been translated
+from the original php source code available at http://stevemorse.org/phoneticinfo.htm
+with permission from the original authors.
+Original source copyright:
+Copyright (c) 2008 Alexander Beider & Stephen P. Morse.
+```
+
+### NOTICE of Apache Commons IO 1.4
+
+```text
+Apache Commons IO
+Copyright 2001-2008 The Apache Software Foundation
+
+This product includes software developed by
+The Apache Software Foundation (http://www.apache.org/).
+```
 
 ## Translation models
 

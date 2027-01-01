@@ -1,11 +1,6 @@
-import {
-  artistImageSource,
-  migrateArtistImagesPrivacy,
-} from '@/lib/artistImagePolicy';
+import { migrateArtistImagesPrivacy } from '@/lib/artistImagePolicy';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { type AppPreferences, AppPreferencesSchema } from '@/types/preferences';
-
-export { artistImageSource };
 
 const defaults = (): AppPreferences => AppPreferencesSchema.parse({});
 

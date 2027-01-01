@@ -25,7 +25,6 @@ import { artistSongs as songsForArtist } from '@/lib/artistSongs';
 import { nameCollator } from '@/lib/collator';
 import { LIBRARY_LIST_PROPS, fixedItemLayout } from '@/lib/listVirtualization';
 import { usePlayStats } from '@/lib/playStats';
-import { artistImageSource } from '@/lib/preferences';
 import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { useTabReselect } from '@/lib/tabReselect';
 import { spacing } from '@/theme';
@@ -133,7 +132,7 @@ export default function ArtistTab() {
   ).current;
   const artistImages = useArtistImages(
     artists,
-    artistImageSource(preferences),
+    preferences.artistImages,
     visibleIds,
   );
   const renderSeparator = useRowSeparator(dividerColor, ROW_SEPARATOR_INSET);

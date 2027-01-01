@@ -1,28 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { licenseBlocks } from './licenseBlocks';
+import { licenseSections } from './licenseBlocks';
 
-describe('licenseBlocks', () => {
-  it('joins wrapped lines and drops Markdown marks', () => {
-    const line =
-      'This line is long enough to count as wrapped by a fixed width';
-    const [block] = licenseBlocks(
-      `${line}\nand continues with \`code\` and [docs](https://example.org).`,
+describe('licenseSections', () => {
+  it('splits by heading and keeps headings inside code as text', () => {
+    const sections = licenseSections(
+      '## Group\n\n### Part\n\n```text\n# not a heading\n```\n',
     );
 
-    expect(block.text).toBe(
-      `${line} and continues with code and docs (https://example.org).`,
-    );
+    expect(sections.map(({ title, body }) => [title, body])).toEqual([
+      ['Group', ''],
+      ['Part', '# not a heading'],
+    ]);
   });
 
-  it('splits paragraphs, marks headings and drops code fences', () => {
-    const blocks = licenseBlocks(
-      '# Title\n\nSome text\nmore.\n\n```text\n  Indented\n```\n',
+  it('cleans Markdown and joins wrapped lines', () => {
+    const line =
+      'This line is long enough to count as wrapped by a fixed width';
+    const [section] = licenseSections(
+      `## T\n${line}\nwith \`code\` and [docs](https://example.org).\n\n| A | B |\n| --- | --- |\n`,
     );
 
-    expect(blocks.map(({ heading, text }) => [heading, text])).toEqual([
-      [true, 'Title'],
-      [false, 'Some text\nmore.'],
-      [false, '  Indented'],
-    ]);
+    expect(section?.body).toBe(
+      `${line} with code and docs (https://example.org).\n\nA · B`,
+    );
   });
 });

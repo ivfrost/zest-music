@@ -15,8 +15,6 @@ export const AppPreferencesSchema = z.object({
   // Set after the one-time reset of legacy default-on lookups, or by an
   // explicit choice on the consent dialog.
   artistImagesPrivacyMigrated: z.boolean().default(false),
-  // Separate opt-in: sends artist names to Deezer.
-  artistImageDeezerFallback: z.boolean().default(false),
   // Off: archive Favorites of removed folders and restore them on re-add.
   forgetFavoritesOnRemoval: z.boolean().default(false),
   currentPlayingTapBehavior: TapBehaviorSchema.default('none'),
@@ -41,5 +39,5 @@ export const AppPreferencesSchema = z.object({
 
 export type AppPreferences = z.infer<typeof AppPreferencesSchema>;
 export type TapBehavior = z.infer<typeof TapBehaviorSchema>;
-export type ArtistImageSource = 'off' | 'wikimedia' | 'wikimedia-deezer';
+export type ArtistImageSource = z.infer<typeof ArtistImagesSchema>;
 export type ExternalSearchTarget = z.infer<typeof ExternalSearchTargetSchema>;

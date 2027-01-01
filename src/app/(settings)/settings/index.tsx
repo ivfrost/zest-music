@@ -19,7 +19,6 @@ import {
 } from '@/lib/externalSearch';
 import {
   ARTIST_IMAGE_CONSENT_PARAGRAPHS,
-  DEEZER_CONSENT_PARAGRAPHS,
   ENGLISH_TITLE_CONSENT_PARAGRAPHS,
 } from '@/lib/privacyNotices';
 import { TRANSLATION_LANGUAGES } from '@/lib/translation/languages';
@@ -134,7 +133,7 @@ export default function SettingsScreen() {
   const listenBrainz = useListenBrainzStatus();
   const [isAdding, setIsAdding] = useState(false);
   const [consentDialog, setConsentDialog] = useState<
-    'artist-images' | 'deezer' | 'lookup' | null
+    'artist-images' | 'lookup' | null
   >(null);
   const imagesDisabled = preferences.artistImages === 'off';
   const targetLanguage =
@@ -524,39 +523,7 @@ export default function SettingsScreen() {
                       setConsentDialog('artist-images');
                       return;
                     }
-                    void updatePreferences({
-                      artistImages: 'off',
-                      artistImageDeezerFallback: false,
-                    });
-                  }}
-                />
-              </Segment>
-              <Segment
-                className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
-                style={{ opacity: imagesDisabled ? 0.4 : 1 }}
-              >
-                <View className="flex-1">
-                  <Text className="text-body-large text-on-surface">
-                    Deezer fallback
-                  </Text>
-                  <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                    Separate opt-in. Sends artist names to Deezer.
-                  </Text>
-                </View>
-                <MaterialSwitch
-                  accessibilityLabel="Look up missing artists on Deezer"
-                  disabled={imagesDisabled}
-                  value={
-                    !imagesDisabled && preferences.artistImageDeezerFallback
-                  }
-                  onValueChange={value => {
-                    if (value) {
-                      setConsentDialog('deezer');
-                      return;
-                    }
-                    void updatePreferences({
-                      artistImageDeezerFallback: false,
-                    });
+                    void updatePreferences({ artistImages: 'off' });
                   }}
                 />
               </Segment>
@@ -684,24 +651,6 @@ export default function SettingsScreen() {
         onConfirm={() => {
           setConsentDialog(null);
           void updatePreferences({ musicBrainzLookup: true });
-        }}
-      />
-      <ConsentDialog
-        visible={consentDialog === 'deezer'}
-        title="Turn on Deezer?"
-        paragraphs={DEEZER_CONSENT_PARAGRAPHS}
-        confirmLabel="Turn on Deezer"
-        onClose={() => setConsentDialog(null)}
-        onDetails={() => {
-          setConsentDialog(null);
-          router.push('/(settings)/privacy');
-        }}
-        onConfirm={() => {
-          setConsentDialog(null);
-          void updatePreferences({
-            artistImagesPrivacyMigrated: true,
-            artistImageDeezerFallback: true,
-          });
         }}
       />
     </View>

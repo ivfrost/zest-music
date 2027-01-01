@@ -12,7 +12,7 @@ The design is Material 3 Expressive, in light and dark, built for one-handed use
 
 ## Screenshots
 
-| ![Artist page](assets/screenshots/artist-v3.png) | ![Playlists](assets/screenshots/playlists-v3.png) | ![Now playing](assets/screenshots/player-v3.png) |
+| ![Artist page](assets/screenshots/artist-v4.png) | ![Playlists](assets/screenshots/playlists-v4.png) | ![Now playing](assets/screenshots/player-v4.png) |
 | :---: | :---: | :---: |
 | **Artist**: albums, play and shuffle | **Playlists**: Favorites and Discover | **Now playing**: queue, seek and similar songs |
 
@@ -58,7 +58,7 @@ Each of these needs a network connection and works on its own. Nothing is sent u
 
 | Feature | Service | What it does |
 | --- | --- | --- |
-| Artist images | MusicBrainz, Wikidata, Wikimedia Commons | Finds artist pictures. Deezer is a separate fallback. |
+| Artist images | MusicBrainz, Wikidata, Wikimedia Commons | Finds artist pictures and who made them. |
 | Lyrics download | LRCLIB | Finds synced lyrics for songs without them. |
 | Translation languages | Google Cloud Storage | Downloads the Mozilla model for a language when you tap Download. |
 | English titles and names | MusicBrainz | Finds published titles and names, and the language of a song's lyrics from its recording ID. Lyric text is not sent. Off until you agree, and you can turn it off in Settings. |
@@ -127,6 +127,11 @@ Releases follow [Semantic Versioning](https://semver.org/) and use `vMAJOR.MINOR
 1. Update `expo.version` in `app.json` and `version` in `package.json`.
 2. Increment `expo.android.versionCode` (integer) and `expo.ios.buildNumber` (string) in `app.json`.
 3. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`. Attach `android/app/build/outputs/apk/release/app-release.apk`, `LICENSE` and `THIRD_PARTY_NOTICES.md` to the GitHub release.
+4. Push the exact commit you built and tag it. GitHub's source archives leave out the submodules, so say in the release notes where the rest of the source is:
+   - the [translation engine](https://github.com/mozilla/translations/tree/69c16b73f5e907466799d79e14b8df2241479c41) and its `inference` submodules
+   - [PCRE2 10.39](https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.39)
+   - the [audio codec libraries](https://github.com/software-mansion-labs/rn-audio-libs/tree/v4.0.0)
+   - the [jaudiotagger 3.0.1 sources](https://repo1.maven.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar)
 
 ## Support
 

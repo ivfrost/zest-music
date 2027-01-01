@@ -1,5 +1,10 @@
-import { artistImageSource, heroImageWidths } from '@/lib/artistImagePolicy';
+import { heroImageWidth } from '@/lib/artistImagePolicy';
 import { USER_AGENT } from '@/lib/http';
+import {
+  type ImageCredit,
+  creditFromCommons,
+  parseCredit,
+} from '@/lib/imageCredit';
 import { musicBrainzQueue } from '@/lib/musicbrainzQueue';
 import { busyDelay, sleepFor } from '@/lib/musicbrainzRetry';
 import { getPreferences, subscribeToPreferences } from '@/lib/preferences';
@@ -12,7 +17,7 @@ import { PixelRatio } from 'react-native';
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const MUSICBRAINZ_API = 'https://musicbrainz.org/ws/2';
 const COMMONS_FILE_PATH = 'https://commons.wikimedia.org/wiki/Special:FilePath';
-const DEEZER_API = 'https://api.deezer.com/search/artist';
+const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
 const DEFAULT_HEADERS = {
   'User-Agent': USER_AGENT,
   Accept: 'application/json',
@@ -53,10 +58,10 @@ let watchedSource: ArtistImageSource | null = null;
 let stopWatchingSource: (() => void) | null = null;
 
 function currentSource(): ArtistImageSource {
-  return artistImageSource(getPreferences());
+  return getPreferences().artistImages;
 }
 
-/** Aborts in-flight lookups whenever the enabled artist image sources narrow. */
+/** Aborts in-flight lookups when artist images are turned off. */
 function ensureSourceWatch() {
   if (stopWatchingSource) return;
   watchedSource = currentSource();
@@ -79,29 +84,22 @@ function throwIfCancelled(signal: AbortSignal): void {
   if (signal.aborted) throw new ArtistImageRequestCancelled();
 }
 
-type EnabledSource = Exclude<ArtistImageSource, 'off'>;
-
 type ArtistImageSize = 'thumb' | 'hero';
 
 /**
- * A resolved artwork source. Remote sources pick the width at read time. A
+ * A resolved portrait. A `commons` entry picks the width at read time. A
  * `local` entry has both sizes downloaded once, so the artists tab and the
- * artist page never fetch the same picture twice.
+ * artist page never fetch the same picture twice. Both carry who made it.
  */
 export type ArtistImage =
-  | { kind: 'commons'; file: string }
-  | { kind: 'deezer'; url: string }
-  | { kind: 'local'; thumb: string; hero: string };
+  | { kind: 'commons'; file: string; credit: ImageCredit }
+  | { kind: 'local'; thumb: string; hero: string; credit: ImageCredit };
 
 const ARTIST_IMAGE_DIRECTORY = 'artist-images';
 
-/** Deezer only serves a fixed set of square sizes, so it gets its own scale. */
-const IMAGE_WIDTHS: Record<
-  ArtistImageSize,
-  { commons: number; deezer: number }
-> = {
-  thumb: { commons: 256, deezer: 250 },
-  hero: heroImageWidths(PixelRatio.get()),
+const IMAGE_WIDTHS: Record<ArtistImageSize, number> = {
+  thumb: 256,
+  hero: heroImageWidth(PixelRatio.get()),
 };
 
 function errorText(error: unknown): string {
@@ -143,19 +141,12 @@ export function artistImageUrl(
     return size === 'thumb' ? image.thumb : image.hero;
   }
 
-  if (image.kind === 'commons') {
-    const width = IMAGE_WIDTHS[size].commons;
-    return `${COMMONS_FILE_PATH}/${encodeURIComponent(image.file)}?width=${width}`;
-  }
-
-  // Deezer encodes the square size in the CDN path.
-  const width = IMAGE_WIDTHS[size].deezer;
-  return image.url.replace(/\/\d+x\d+-/, `/${width}x${width}-`);
+  const width = IMAGE_WIDTHS[size];
+  return `${COMMONS_FILE_PATH}/${encodeURIComponent(image.file)}?width=${width}`;
 }
 
 interface CacheEntry {
   image: ArtistImage | null;
-  lookedWith: EnabledSource;
   fetchedAt: number;
   lastSeenAt: number;
 }
@@ -167,67 +158,63 @@ type ArtistIdentity = Pick<Artist, 'id' | 'name' | 'musicBrainzId'>;
 let cache: ArtistImageCache | null = null;
 let loadPromise: Promise<ArtistImageCache> | null = null;
 
-function parseImage(raw: unknown): ArtistImage | null | undefined {
-  if (raw === null) return null;
+/** Undefined for a picture that has no credit, so cannot be shown. */
+function parseImage(raw: unknown): ArtistImage | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
 
-  const { kind, file, url, thumb, hero } = raw as Record<string, unknown>;
+  const { kind, file, thumb, hero, credit } = raw as Record<string, unknown>;
+  const parsed = parseCredit(credit);
+  if (!parsed) return undefined;
   if (kind === 'commons' && typeof file === 'string') {
-    return { kind: 'commons', file };
-  }
-  if (kind === 'deezer' && typeof url === 'string') {
-    return { kind: 'deezer', url };
+    return { kind: 'commons', file, credit: parsed };
   }
   if (
     kind === 'local' &&
     typeof thumb === 'string' &&
     typeof hero === 'string'
   ) {
-    return { kind: 'local', thumb, hero };
+    return { kind: 'local', thumb, hero, credit: parsed };
   }
   return undefined;
 }
 
-/** Entries written before the source was cached baked the width into the URL. */
-function migrateLegacyUrl(raw: unknown): ArtistImage | null | undefined {
-  if (raw === null) return null;
-  if (typeof raw !== 'string') return undefined;
-
-  const prefix = `${COMMONS_FILE_PATH}/`;
-  if (raw.startsWith(prefix)) {
-    const file = decodeURIComponent(raw.slice(prefix.length).split('?')[0]);
-    return file ? { kind: 'commons', file } : undefined;
+/**
+ * Keeps cached misses and credited pictures. `uncredited` lists the artists
+ * whose saved picture came without a credit, as older versions stored them.
+ */
+function sanitize(value: unknown): {
+  entries: ArtistImageCache;
+  uncredited: string[];
+} {
+  const entries: ArtistImageCache = {};
+  const uncredited: string[] = [];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { entries, uncredited };
   }
-  if (raw.includes('dzcdn.net')) return { kind: 'deezer', url: raw };
-  return undefined;
-}
 
-function sanitize(value: unknown): ArtistImageCache {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-
-  const result: ArtistImageCache = {};
   for (const [id, entry] of Object.entries(value)) {
     if (!entry || typeof entry !== 'object') continue;
 
     const record = entry as Partial<CacheEntry> & { url?: unknown };
-    const { image, lookedWith, fetchedAt, lastSeenAt } = record;
+    const { fetchedAt, lastSeenAt } = record;
     if (!Number.isFinite(fetchedAt)) continue;
 
-    const parsed =
-      'image' in record ? parseImage(image) : migrateLegacyUrl(record.url);
-    if (parsed === undefined) continue;
+    const raw = 'image' in record ? record.image : record.url;
+    const image = raw === null ? null : parseImage(raw);
+    if (image === undefined) {
+      uncredited.push(id);
+      continue;
+    }
 
-    result[id] = {
-      image: parsed,
-      lookedWith:
-        lookedWith === 'wikimedia-deezer' ? 'wikimedia-deezer' : 'wikimedia',
+    entries[id] = {
+      image,
       fetchedAt: fetchedAt as number,
       lastSeenAt: Number.isFinite(lastSeenAt)
         ? (lastSeenAt as number)
         : (fetchedAt as number),
     };
   }
-  return result;
+  return { entries, uncredited };
 }
 
 function loadCache(): Promise<ArtistImageCache> {
@@ -237,7 +224,9 @@ function loadCache(): Promise<ArtistImageCache> {
     loadPromise = (async () => {
       try {
         const raw = await storage.getItem(STORAGE_KEYS.artistImages);
-        cache = sanitize(raw ? JSON.parse(raw) : null);
+        const { entries, uncredited } = sanitize(raw ? JSON.parse(raw) : null);
+        uncredited.forEach(deleteArtistImageFiles);
+        cache = entries;
       } catch (error) {
         console.warn('[ArtistImages] Could not read cache', error);
         cache = {};
@@ -375,6 +364,25 @@ function stripFilePrefix(fileName: string): string {
   return fileName.startsWith('File:') ? fileName.slice(5) : fileName;
 }
 
+async function findImageCredit(
+  file: string,
+  signal: AbortSignal,
+): Promise<ImageCredit | null> {
+  const query = new URLSearchParams({
+    action: 'query',
+    titles: `File:${file}`,
+    prop: 'imageinfo',
+    iiprop: 'url|extmetadata',
+    iiextmetadatafilter: 'Artist|Attribution|LicenseShortName',
+    format: 'json',
+    formatversion: '2',
+  });
+  return creditFromCommons(
+    await getJson(`${COMMONS_API}?${query}`, {}, 0, signal),
+  );
+}
+
+/** Null when there is no portrait, or none that can be credited. */
 async function findWikimediaImage(
   artist: ArtistIdentity,
   signal: AbortSignal,
@@ -387,53 +395,17 @@ async function findWikimediaImage(
     ? await findWikidataId(musicBrainzId, signal)
     : null;
   throwIfCancelled(signal);
-  const file = wikidataId ? await findImageFile(wikidataId, signal) : null;
-  return file ? { kind: 'commons', file: stripFilePrefix(file) } : null;
-}
+  const found = wikidataId ? await findImageFile(wikidataId, signal) : null;
+  if (!found) return null;
 
-function normalizeName(value: string): string {
-  const lower = value.toLowerCase();
-  const stripped =
-    typeof lower.normalize === 'function'
-      ? lower.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      : lower;
-  return stripped.replace(/[^a-z0-9]+/g, ' ').trim();
-}
-
-async function findDeezerImage(
-  name: string,
-  signal: AbortSignal,
-): Promise<ArtistImage | null> {
-  const query = new URLSearchParams({ q: name, limit: '5' });
-  const data = (await getJson(`${DEEZER_API}?${query}`, {}, 0, signal)) as {
-    data?: { name?: unknown; picture_xl?: unknown }[];
-  };
-
-  const target = normalizeName(name);
-  if (!target) return null;
-
-  for (const candidate of data.data ?? []) {
-    if (typeof candidate.name !== 'string') continue;
-    if (normalizeName(candidate.name) !== target) continue;
-    if (typeof candidate.picture_xl === 'string') {
-      return { kind: 'deezer', url: candidate.picture_xl };
-    }
-  }
-  return null;
-}
-
-/** An entry only counts if it was resolved with the currently enabled sources. */
-function matchesMode(entry: CacheEntry, mode: EnabledSource): boolean {
-  // Local files are already on the device; showing them makes no request.
-  if (entry.image?.kind === 'local') return true;
-  if (mode === 'wikimedia') return entry.lookedWith === 'wikimedia';
-  return entry.lookedWith === 'wikimedia-deezer' || entry.image !== null;
+  const file = stripFilePrefix(found);
+  const credit = await findImageCredit(file, signal);
+  return credit ? { kind: 'commons', file, credit } : null;
 }
 
 /** Cached entries newer than the TTL, including cached misses. */
 export async function readCachedArtistImages(
   artists: readonly ArtistIdentity[],
-  mode: EnabledSource,
 ): Promise<Map<string, ArtistImage | null>> {
   const index = await loadCache();
   const now = Date.now();
@@ -449,7 +421,7 @@ export async function readCachedArtistImages(
       entry.lastSeenAt = now;
       mutated = true;
     }
-    if (now - entry.fetchedAt < CACHE_TTL_MS && matchesMode(entry, mode)) {
+    if (now - entry.fetchedAt < CACHE_TTL_MS) {
       // Remote entries render from expo-image's disk cache. Downloading them
       // here pre-warmed the whole library on every reload and hit the rate limit.
       result.set(artist.id, entry.image);
@@ -510,7 +482,7 @@ function deleteArtistImageFiles(artistId: string) {
 /** Artist ids whose download is already running, so reads do not duplicate it. */
 const materializing = new Set<string>();
 
-/** Lookups already running, keyed by source and artist. */
+/** Lookups already running, keyed by artist. */
 const lookups = new Map<string, Promise<ArtistImage | null>>();
 
 let nextDownloadAt = 0;
@@ -612,7 +584,12 @@ async function materializeArtistImage(
       signal,
     );
 
-    return { kind: 'local', thumb: thumbFile.uri, hero: heroFile.uri };
+    return {
+      kind: 'local',
+      thumb: thumbFile.uri,
+      hero: heroFile.uri,
+      credit: image.credit,
+    };
   } catch (error) {
     if (signal.aborted || isArtistImageCancellation(error)) {
       throw new ArtistImageRequestCancelled();
@@ -628,10 +605,8 @@ async function materializeArtistImage(
 
 export function fetchArtistImage(
   artist: ArtistIdentity,
-  mode: EnabledSource,
 ): Promise<ArtistImage | null> {
-  const key = `${mode}:${artist.id}`;
-  const running = lookups.get(key);
+  const running = lookups.get(artist.id);
   if (running) return running;
 
   let signal: AbortSignal;
@@ -642,32 +617,23 @@ export function fetchArtistImage(
   }
 
   // Concurrent readers share one request, so a 503 is reported once.
-  const lookup = lookupArtistImage(artist, mode, signal).finally(() => {
-    lookups.delete(key);
+  const lookup = lookupArtistImage(artist, signal).finally(() => {
+    lookups.delete(artist.id);
   });
-  lookups.set(key, lookup);
+  lookups.set(artist.id, lookup);
   return lookup;
 }
 
 async function lookupArtistImage(
   artist: ArtistIdentity,
-  mode: EnabledSource,
   signal: AbortSignal,
 ): Promise<ArtistImage | null> {
   throwIfCancelled(signal);
   const index = await loadCache();
   throwIfCancelled(signal);
 
-  let image = await findWikimediaImage(artist, signal);
+  const image = await findWikimediaImage(artist, signal);
   throwIfCancelled(signal);
-  if (
-    !image &&
-    mode === 'wikimedia-deezer' &&
-    getPreferences().artistImageDeezerFallback
-  ) {
-    image = await findDeezerImage(artist.name, signal);
-    throwIfCancelled(signal);
-  }
 
   const cached = image
     ? await materializeArtistImage(artist.id, image, signal)
@@ -679,7 +645,6 @@ async function lookupArtistImage(
   const now = Date.now();
   index[artist.id] = {
     image: cached,
-    lookedWith: mode,
     fetchedAt: now,
     lastSeenAt: now,
   };

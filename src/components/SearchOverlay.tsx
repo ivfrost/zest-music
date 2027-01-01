@@ -35,7 +35,6 @@ import {
 } from '@/lib/listVirtualization';
 import { getLyricsDatabase } from '@/lib/lyrics/database';
 import { usePlayStats } from '@/lib/playStats';
-import { artistImageSource } from '@/lib/preferences';
 import { foldForSearch, scoreSearchMatch } from '@/lib/search';
 import { useEnglishTitles } from '@/lib/titles/service';
 import { translatedNames } from '@/lib/translation/translate';
@@ -343,7 +342,7 @@ export function SearchOverlay({
   // Only rows on screen ask MusicBrainz for a photo.
   const artistImages = useArtistImages(
     scope === 'artists' ? artistResults : NO_ARTISTS,
-    artistImageSource(preferences),
+    preferences.artistImages,
     visibleArtistIds,
   );
 

@@ -14,6 +14,26 @@ android {
   }
 }
 
+// jaudiotagger ships nine copies of javax.swing.tree classes that are headed
+// "ORACLE PROPRIETARY/CONFIDENTIAL". They are left out of the build, and
+// src/main/java/org/jaudiotagger/utils/tree has what the library calls.
+configurations {
+  jaudiotaggerUpstream {
+    transitive = false
+  }
+}
+
+def jaudiotagger = tasks.register('jaudiotaggerWithoutOracle', Jar) {
+  from { zipTree(configurations.jaudiotaggerUpstream.singleFile) }
+  exclude 'org/jaudiotagger/utils/tree/**'
+  duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+  archiveBaseName = 'jaudiotagger-without-oracle'
+  destinationDirectory = layout.buildDirectory.dir('jaudiotagger')
+  preserveFileTimestamps = false
+  reproducibleFileOrder = true
+}
+
 dependencies {
-  implementation("net.jthink:jaudiotagger:3.0.1")
+  jaudiotaggerUpstream 'net.jthink:jaudiotagger:3.0.1'
+  implementation files(jaudiotagger)
 }

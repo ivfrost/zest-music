@@ -2,10 +2,6 @@ export const ARTIST_IMAGE_CONSENT_PARAGRAPHS = [
   'Zest Music will send artist names and MusicBrainz artist IDs from your library to online services to fetch portraits.',
 ] as const;
 
-export const DEEZER_CONSENT_PARAGRAPHS = [
-  'Zest Music will send artist names to Deezer when Wikimedia has no portrait.',
-] as const;
-
 export const LISTENBRAINZ_CONSENT_PARAGRAPHS = [
   'Zest Music will send your existing listening history and Favorites to ListenBrainz, then new listens and favorite changes. Listens include artist, title, album, length, time, MusicBrainz IDs and the app version. It also looks up songs by artist and title, and uses your username to read your data and recommendations.',
   'Listens and favorited tracks are public and may remain in published copies after deletion.',
@@ -44,13 +40,6 @@ export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
     trigger: 'Off until you turn it on.',
     service: 'MusicBrainz, Wikidata and Wikimedia',
     sent: 'Artist names and IDs, to find their pictures.',
-  },
-  {
-    id: 'deezer',
-    title: 'Deezer fallback',
-    trigger: 'Off until you turn it on. Used when Wikimedia has no picture.',
-    service: 'Deezer',
-    sent: 'Artist names.',
   },
   {
     id: 'external-search',

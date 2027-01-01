@@ -20,6 +20,7 @@ import { artistSongs as songsForArtist } from '@/lib/artistSongs';
 import { nameCollator } from '@/lib/collator';
 import { openExternalSearch } from '@/lib/externalSearch';
 import { imageSource } from '@/lib/http';
+import { creditLine, creditName } from '@/lib/imageCredit';
 import { MINI_PLAYER_CLEARANCE } from '@/lib/layout';
 import {
   DENSE_ROW_HEIGHT,
@@ -27,10 +28,10 @@ import {
   LIBRARY_SEPARATOR_HEIGHT,
   fixedItemLayout,
 } from '@/lib/listVirtualization';
-import { artistImageSource } from '@/lib/preferences';
 import { queueSongs, queuedSongsMessage } from '@/lib/songQueue';
 import { spacing } from '@/theme';
 import { Image } from 'expo-image';
+import { openURL } from 'expo-linking';
 import {
   Stack,
   router,
@@ -40,7 +41,7 @@ import {
 } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 
 const ALBUM_ICON = {
   ios: 'square.stack',
@@ -63,10 +64,7 @@ export default function ArtistDetailScreen() {
   const artist = artists.find(candidate => candidate.id === id);
 
   const artistList = useMemo(() => (artist ? [artist] : []), [artist]);
-  const artistImages = useArtistImages(
-    artistList,
-    artistImageSource(preferences),
-  );
+  const artistImages = useArtistImages(artistList, preferences.artistImages);
   const image = artist ? (artistImages.get(artist.id) ?? null) : null;
   const imageUri = image ? artistImageUrl(image, 'hero') : null;
 
@@ -251,10 +249,39 @@ export default function ArtistDetailScreen() {
                   />
                 )}
               </View>
+              {/* 4dp under the picture and 8dp above the name, kept when there is
+                  no credit. The 48dp touch area reaches up over the picture. */}
+              <View style={{ height: 48, marginTop: -spacing.xl }}>
+                {image ? (
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel={creditLine(image.credit)}
+                    accessibilityHint="Opens the picture on Wikimedia Commons"
+                    onPress={() => void openURL(image.credit.page)}
+                    className="h-full flex-row items-start active:opacity-70"
+                    style={{ paddingTop: spacing.xxl }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.2}
+                      className="shrink text-body-small text-on-surface-variant"
+                    >
+                      {creditName(image.credit)}
+                    </Text>
+                    {image.credit.license ? (
+                      <Text
+                        maxFontSizeMultiplier={1.2}
+                        className="text-body-small text-on-surface-variant"
+                      >
+                        {` · ${image.credit.license}`}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                ) : null}
+              </View>
               <Text
                 numberOfLines={2}
                 className="text-center text-headline-small font-semibold text-on-surface"
-                style={{ marginTop: 20 }}
               >
                 {artist?.name ?? 'Unknown artist'}
               </Text>

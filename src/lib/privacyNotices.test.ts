@@ -1,6 +1,5 @@
 import {
   ARTIST_IMAGE_CONSENT_PARAGRAPHS,
-  DEEZER_CONSENT_PARAGRAPHS,
   ENGLISH_TITLE_CONSENT_PARAGRAPHS,
   EXPORT_WARNING_PARAGRAPHS,
   LISTENING_DATA_PRIVACY_TEXT,
@@ -13,7 +12,6 @@ describe('privacy notices', () => {
   it('lists every network service and what is sent', () => {
     expect(PRIVACY_SERVICE_NOTICES.map(notice => notice.id)).toEqual([
       'artist-images',
-      'deezer',
       'external-search',
       'listenbrainz',
       'lrclib',
@@ -31,32 +29,28 @@ describe('privacy notices', () => {
   });
 
   it('keeps consent dialogs short and free of endpoints or IP wording', () => {
-    const consentText = [
-      ...ARTIST_IMAGE_CONSENT_PARAGRAPHS,
-      ...DEEZER_CONSENT_PARAGRAPHS,
-    ].join(' ');
+    const consentText = [...ARTIST_IMAGE_CONSENT_PARAGRAPHS].join(' ');
     expect(consentText).not.toMatch(/http/i);
     expect(consentText).not.toMatch(/IP address/i);
     expect(ARTIST_IMAGE_CONSENT_PARAGRAPHS.join(' ')).toBe(
       'Zest Music will send artist names and MusicBrainz artist IDs from your library to online services to fetch portraits.',
     );
     expect(ARTIST_IMAGE_CONSENT_PARAGRAPHS.length).toBeLessThanOrEqual(2);
-    expect(DEEZER_CONSENT_PARAGRAPHS.length).toBeLessThanOrEqual(2);
   });
 
   it('covers ListenBrainz and Find it in the privacy screen data', () => {
-    expect(PRIVACY_SERVICE_NOTICES[3].sent).toMatch(
+    expect(PRIVACY_SERVICE_NOTICES[2].sent).toMatch(
       /MusicBrainz IDs and the app version\. Artist and title, to match songs/,
     );
-    expect(PRIVACY_SERVICE_NOTICES[5].title).toBe('Find it');
-    expect(PRIVACY_SERVICE_NOTICES[5].service).toMatch(/MusicBrainz/);
-    expect(PRIVACY_SERVICE_NOTICES[5].service).toMatch(/Bandcamp/);
+    expect(PRIVACY_SERVICE_NOTICES[4].title).toBe('Find it');
+    expect(PRIVACY_SERVICE_NOTICES[4].service).toMatch(/MusicBrainz/);
+    expect(PRIVACY_SERVICE_NOTICES[4].service).toMatch(/Bandcamp/);
   });
 
   it('says what LRCLIB receives, and never that nothing is uploaded', () => {
     const text = [
       ...LRCLIB_CONSENT_PARAGRAPHS,
-      PRIVACY_SERVICE_NOTICES[4].sent,
+      PRIVACY_SERVICE_NOTICES[3].sent,
     ].join(' ');
     expect(text).toMatch(/title, artist, album and length/i);
     expect(text).not.toMatch(/nothing is uploaded/i);
@@ -65,7 +59,7 @@ describe('privacy notices', () => {
   it('says that names read from files are looked up', () => {
     expect(ENGLISH_TITLE_CONSENT_PARAGRAPHS.join(' ')).toMatch(/file names/);
     expect(ENGLISH_TITLE_CONSENT_PARAGRAPHS.join(' ')).toMatch(/Cover Art/);
-    expect(PRIVACY_SERVICE_NOTICES[6].sent).toMatch(/file name/);
+    expect(PRIVACY_SERVICE_NOTICES[5].sent).toMatch(/file name/);
   });
 
   it('states that listening data is local and excluded from backups', () => {
