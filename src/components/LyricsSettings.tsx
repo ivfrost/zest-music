@@ -1,6 +1,6 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
 import { MaterialSwitch } from '@/components/MaterialSwitch';
-import RowSeparator from '@/components/RowSeparator';
+import { Segment } from '@/components/SegmentedList';
 import { useDownloadedLyricsCount } from '@/hooks/useDownloadedLyricsCount';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { usePreferences } from '@/hooks/usePreferences';
@@ -31,7 +31,7 @@ function describe({ status, done, total }: DownloadState): string {
 
 export function LyricsSettings() {
   const { preferences, updatePreferences } = usePreferences();
-  const { colors, rippleColor, dividerColor } = useMaterialTheme();
+  const { rippleColor } = useMaterialTheme();
   const [asking, setAsking] = useState(false);
   const state = useSyncExternalStore(
     lyricsDownloader.subscribe,
@@ -62,8 +62,8 @@ export function LyricsSettings() {
     );
 
   return (
-    <View className="overflow-hidden rounded-md3-xl bg-surface-container">
-      <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
+    <>
+      <Segment className="min-h-[72px] flex-row items-center gap-4 px-4 py-2">
         <View className="flex-1">
           <Text className="text-body-large text-on-surface">
             Download synced lyrics
@@ -84,10 +84,9 @@ export function LyricsSettings() {
             void updatePreferences({ downloadLyrics: false });
           }}
         />
-      </View>
+      </Segment>
       {downloaded > 0 ? (
-        <>
-          <RowSeparator dividerColor={dividerColor} />
+        <Segment>
           <Pressable
             accessibilityRole="button"
             android_ripple={{ color: rippleColor }}
@@ -98,7 +97,7 @@ export function LyricsSettings() {
               Delete downloaded lyrics ({downloaded})
             </Text>
           </Pressable>
-        </>
+        </Segment>
       ) : null}
 
       <ConsentDialog
@@ -117,6 +116,6 @@ export function LyricsSettings() {
           void updatePreferences({ downloadLyrics: true });
         }}
       />
-    </View>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import RowSeparator from '@/components/RowSeparator';
+import { Segment } from '@/components/SegmentedList';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import { SUPPORT_LINKS, type SupportLink } from '@/lib/supportLinks';
@@ -14,7 +15,7 @@ export function SupportSection() {
   );
 
   return (
-    <View className="overflow-hidden rounded-md3-xl bg-surface-container">
+    <Segment>
       <View className="p-4">
         <Text className="text-body-medium text-on-surface-variant">
           I enjoy working on Zest. I tried other music players, then built this
@@ -64,6 +65,6 @@ export function SupportSection() {
           </Pressable>
         </View>
       ))}
-    </View>
+    </Segment>
   );
 }
