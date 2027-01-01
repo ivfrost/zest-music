@@ -4325,7 +4325,7 @@ The Apache Software Foundation (http://www.apache.org/).
 
 ## Translation models
 
-The APK contains no translation model. When the user asks for a language, the app downloads Mozilla's Firefox Translations model from Mozilla's server. The models are under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/).
+The APK contains no translation model. When the user asks for a language, the app downloads Mozilla's Firefox Translations model from Google Cloud Storage, where Mozilla keeps its models. The models are under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/).
 
 ## Genre data
 
