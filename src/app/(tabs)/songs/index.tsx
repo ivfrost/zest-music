@@ -85,7 +85,6 @@ const SONG_ACTIONS = [
   'Add to playlist',
   'Enqueue',
   'Play Next',
-  'Play Now',
   'Play similar songs',
 ];
 
@@ -137,8 +136,7 @@ export default function SongsTab() {
     artistNameById,
     isScanning: isLibraryLoading,
   } = useMusicLocations();
-  const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
-    useAudioActions();
+  const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
   const { playSimilar } = useSimilarQueue();
   const currentRoute = usePathname();
   const isFocused = useIsFocused();
@@ -247,9 +245,6 @@ export default function SongsTab() {
         setSnackbar({ id: Date.now(), text: `${title} will play next` });
         break;
       }
-      case 'Play Now':
-        queuePlayNow(song.uri, currentRoute);
-        break;
       case 'Play similar songs':
         void playSimilar(song.uri).then(result => {
           if (result.kind === 'none') {

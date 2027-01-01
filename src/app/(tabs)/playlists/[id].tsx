@@ -64,7 +64,6 @@ const SONG_ACTIONS = [
   'Add to playlist',
   'Enqueue',
   'Play Next',
-  'Play Now',
   'Play similar songs',
   'Use as playlist cover',
   'Remove from playlist',
@@ -76,8 +75,7 @@ export default function PlaylistDetailScreen() {
   const currentRoute = usePathname();
   const { colors, rippleColor, dividerColor } = useMaterialTheme();
   const { songs, releaseById, artistNameById } = useMusicLocations();
-  const { playTrack, queueEnqueue, queuePlayNext, queuePlayNow } =
-    useAudioActions();
+  const { playTrack, queueEnqueue, queuePlayNext } = useAudioActions();
   const { playSimilar } = useSimilarQueue();
   const db = useLibraryDatabase();
   const playlists = usePlaylists();
@@ -252,9 +250,6 @@ export default function PlaylistDetailScreen() {
         setSnackbar({ id: Date.now(), text: `${title} will play next` });
         break;
       }
-      case 'Play Now':
-        queuePlayNow(song.uri, currentRoute);
-        break;
       case 'Play similar songs':
         void playSimilar(song.uri).then(result => {
           if (result.kind === 'none') {
