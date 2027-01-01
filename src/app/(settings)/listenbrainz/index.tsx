@@ -2,6 +2,7 @@ import { ConsentDialog } from '@/components/ConsentDialog';
 import { FavoritesImport } from '@/components/FavoritesImport';
 import { MaterialSwitch } from '@/components/MaterialSwitch';
 import { PressableScale } from '@/components/PressableScale';
+import { Segment, SegmentGroup } from '@/components/SegmentedList';
 import { TextField } from '@/components/TextField';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import {
@@ -211,69 +212,71 @@ export default function ListenBrainzScreen() {
             </Text>
           ) : connected ? (
             <>
-              <View className="rounded-md3-xl bg-surface-container p-4">
-                <Text className="text-body-large text-on-surface">
-                  Connected as {status?.username}
-                </Text>
-                <Text className="mt-1 text-body-medium text-on-surface-variant">
-                  {waiting > 0
-                    ? `${waiting} waiting to be sent`
-                    : 'Everything is sent'}
-                </Text>
-                {waiting > 0 && status && status.lastError !== null ? (
-                  <Text className="mt-1 text-body-medium text-on-surface-variant">
-                    {status.lastError === 0
-                      ? 'Last try: could not reach ListenBrainz.'
-                      : `Last try: ListenBrainz answered ${status.lastError}.`}
+              <SegmentGroup>
+                <Segment className="p-4">
+                  <Text className="text-body-large text-on-surface">
+                    Connected as {status?.username}
                   </Text>
-                ) : null}
-                {status && status.unmatchedFavorites > 0 ? (
                   <Text className="mt-1 text-body-medium text-on-surface-variant">
-                    {status.unmatchedFavorites} favorites not matched on
-                    ListenBrainz yet
+                    {waiting > 0
+                      ? `${waiting} waiting to be sent`
+                      : 'Everything is sent'}
                   </Text>
-                ) : null}
-                <View className="mt-3">
-                  <ActionButton
-                    label={status?.sending ? 'Syncing…' : 'Sync now'}
-                    filled
-                    icon={{
-                      ios: 'arrow.clockwise',
-                      android: 'refresh',
-                      web: 'refresh',
-                    }}
-                    busy={status?.sending}
-                    disabled={status?.sending || status?.paused || cooling}
-                    onPress={() => void sync()}
-                  />
-                  {!status?.sending && (status?.paused || cooling) ? (
-                    <Text
-                      accessibilityLiveRegion="polite"
-                      className="mt-2 text-center text-body-small text-on-surface-variant"
-                    >
-                      {status?.paused
-                        ? 'Sync is paused. Turn off Pause sync to send.'
-                        : 'You can sync again in a minute.'}
+                  {waiting > 0 && status && status.lastError !== null ? (
+                    <Text className="mt-1 text-body-medium text-on-surface-variant">
+                      {status.lastError === 0
+                        ? 'Last try: could not reach ListenBrainz.'
+                        : `Last try: ListenBrainz answered ${status.lastError}.`}
                     </Text>
                   ) : null}
-                </View>
-              </View>
-
-              <View className="flex-row items-center gap-4 rounded-md3-xl bg-surface-container p-4">
-                <View className="flex-1">
-                  <Text className="text-body-large text-on-surface">
-                    Pause sync
-                  </Text>
-                  <Text className="mt-1 text-body-medium text-on-surface-variant">
-                    Listens and favorites stay on this device until you resume.
-                  </Text>
-                </View>
-                <MaterialSwitch
-                  accessibilityLabel="Pause sync"
-                  value={status?.paused ?? false}
-                  onValueChange={value => engine.setPaused(value)}
-                />
-              </View>
+                  {status && status.unmatchedFavorites > 0 ? (
+                    <Text className="mt-1 text-body-medium text-on-surface-variant">
+                      {status.unmatchedFavorites} favorites not matched on
+                      ListenBrainz yet
+                    </Text>
+                  ) : null}
+                  <View className="mt-3">
+                    <ActionButton
+                      label={status?.sending ? 'Syncing…' : 'Sync now'}
+                      filled
+                      icon={{
+                        ios: 'arrow.clockwise',
+                        android: 'refresh',
+                        web: 'refresh',
+                      }}
+                      busy={status?.sending}
+                      disabled={status?.sending || status?.paused || cooling}
+                      onPress={() => void sync()}
+                    />
+                    {!status?.sending && (status?.paused || cooling) ? (
+                      <Text
+                        accessibilityLiveRegion="polite"
+                        className="mt-2 text-center text-body-small text-on-surface-variant"
+                      >
+                        {status?.paused
+                          ? 'Sync is paused. Turn off Pause sync to send.'
+                          : 'You can sync again in a minute.'}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Segment>
+                <Segment className="flex-row items-center gap-4 p-4">
+                  <View className="flex-1">
+                    <Text className="text-body-large text-on-surface">
+                      Pause sync
+                    </Text>
+                    <Text className="mt-1 text-body-medium text-on-surface-variant">
+                      Listens and favorites stay on this device until you
+                      resume.
+                    </Text>
+                  </View>
+                  <MaterialSwitch
+                    accessibilityLabel="Pause sync"
+                    value={status?.paused ?? false}
+                    onValueChange={value => engine.setPaused(value)}
+                  />
+                </Segment>
+              </SegmentGroup>
 
               <FavoritesImport
                 offer={offerImport}
@@ -299,7 +302,7 @@ export default function ListenBrainzScreen() {
               <Text className="text-body-medium text-on-surface-variant">
                 {status?.authError
                   ? 'ListenBrainz no longer accepts your token. Paste a new one. Nothing is sent until then.'
-                  : 'ListenBrainz is a free, open service that keeps your listening history on an online profile, even if you lose this phone. Over time, its website shows your listening stats and suggests new music.'}
+                  : "ListenBrainz is a free, open service that keeps your listening history and stats online, even if you lose this phone.\n\nWhen ListenBrainz has suggestions for you, Zest shows them in Discover, including songs you don't have yet."}
               </Text>
               <TextField
                 value={token}
