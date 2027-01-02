@@ -27,6 +27,18 @@ const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 /** Refresh `lastSeenAt` at most daily to avoid a write per read. */
 const LAST_SEEN_RESOLUTION_MS = 24 * 60 * 60 * 1000;
+/** Raise when a lookup can find more, so earlier misses are searched again. */
+const LOOKUP_VERSION = 2;
+/** A few languages are enough, and each one is another request. */
+const MAX_WIKIPEDIAS = 4;
+/** Sitelinks that end like a Wikipedia but are not one. */
+const NOT_WIKIPEDIA = new Set([
+  'commonswiki',
+  'mediawikiwiki',
+  'metawiki',
+  'specieswiki',
+  'wikidatawiki',
+]);
 /** Ignore loose MusicBrainz name matches to avoid the wrong person. */
 const MIN_MATCH_SCORE = 90;
 const RETRY_DELAY_MS = 2_000;
@@ -149,6 +161,7 @@ interface CacheEntry {
   image: ArtistImage | null;
   fetchedAt: number;
   lastSeenAt: number;
+  lookup?: number;
 }
 
 type ArtistImageCache = Record<string, CacheEntry>;
@@ -200,6 +213,8 @@ function sanitize(value: unknown): {
     if (!Number.isFinite(fetchedAt)) continue;
 
     const raw = 'image' in record ? record.image : record.url;
+    if (raw === null && record.lookup !== LOOKUP_VERSION) continue;
+
     const image = raw === null ? null : parseImage(raw);
     if (image === undefined) {
       uncredited.push(id);
@@ -208,6 +223,7 @@ function sanitize(value: unknown): {
 
     entries[id] = {
       image,
+      lookup: record.lookup,
       fetchedAt: fetchedAt as number,
       lastSeenAt: Number.isFinite(lastSeenAt)
         ? (lastSeenAt as number)
@@ -342,6 +358,34 @@ async function findWikidataId(
   return typeof title === 'string' ? title : null;
 }
 
+/** For artists whose MusicBrainz id Wikidata has not recorded. */
+async function findMusicBrainzLinks(
+  musicBrainzId: string,
+  signal: AbortSignal,
+): Promise<{ wikidataId: string | null; file: string | null }> {
+  const data = (await getJson(
+    `${MUSICBRAINZ_API}/artist/${encodeURIComponent(musicBrainzId)}?inc=url-rels&fmt=json`,
+    {},
+    0,
+    signal,
+  )) as { relations?: { type?: unknown; url?: { resource?: unknown } }[] };
+
+  const linked = (type: string, prefix: string): string | null => {
+    for (const relation of data.relations ?? []) {
+      const resource = relation.url?.resource;
+      if (relation.type !== type || typeof resource !== 'string') continue;
+      if (resource.startsWith(prefix)) return resource.slice(prefix.length);
+    }
+    return null;
+  };
+
+  const file = linked('image', 'https://commons.wikimedia.org/wiki/File:');
+  return {
+    wikidataId: linked('wikidata', 'https://www.wikidata.org/wiki/'),
+    file: file ? decodeURIComponent(file) : null,
+  };
+}
+
 async function findImageFile(
   wikidataId: string,
   signal: AbortSignal,
@@ -353,11 +397,74 @@ async function findImageFile(
     format: 'json',
   });
   const data = (await getJson(`${WIKIDATA_API}?${query}`, {}, 0, signal)) as {
-    claims?: { P18?: { mainsnak?: { datavalue?: { value?: unknown } } }[] };
+    claims?: {
+      P18?: {
+        rank?: unknown;
+        mainsnak?: { datavalue?: { value?: unknown } };
+      }[];
+    };
   };
 
-  const value = data.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+  const claims = data.claims?.P18?.filter(claim => claim.rank !== 'deprecated');
+  const best = claims?.find(claim => claim.rank === 'preferred') ?? claims?.[0];
+  const value = best?.mainsnak?.datavalue?.value;
   return typeof value === 'string' ? value : null;
+}
+
+/** Lead images are sometimes a logo or an autograph instead of the artist. */
+function isPhoto(file: string): boolean {
+  return (
+    /\.jpe?g$/i.test(file) && !/logo|autograph|signature|_sig\b/i.test(file)
+  );
+}
+
+/** The free lead image of the artist's articles, English first. */
+async function findWikipediaImage(
+  wikidataId: string,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const query = new URLSearchParams({
+    action: 'wbgetentities',
+    ids: wikidataId,
+    props: 'sitelinks',
+    format: 'json',
+  });
+  const data = (await getJson(`${WIKIDATA_API}?${query}`, {}, 0, signal)) as {
+    entities?: Record<
+      string,
+      { sitelinks?: Record<string, { title?: unknown }> }
+    >;
+  };
+
+  const wikis = Object.entries(data.entities?.[wikidataId]?.sitelinks ?? {})
+    .filter(([site]) => site.endsWith('wiki') && !NOT_WIKIPEDIA.has(site))
+    .sort(([a], [b]) => Number(b === 'enwiki') - Number(a === 'enwiki'))
+    .slice(0, MAX_WIKIPEDIAS);
+
+  for (const [site, { title }] of wikis) {
+    if (typeof title !== 'string') continue;
+
+    const language = site.slice(0, -'wiki'.length).replaceAll('_', '-');
+    const page = new URLSearchParams({
+      action: 'query',
+      titles: title,
+      prop: 'pageimages',
+      piprop: 'name',
+      pilicense: 'free',
+      format: 'json',
+      formatversion: '2',
+    });
+    const found = (await getJson(
+      `https://${language}.wikipedia.org/w/api.php?${page}`,
+      {},
+      0,
+      signal,
+    )) as { query?: { pages?: { pageimage?: unknown }[] } };
+
+    const file = found.query?.pages?.[0]?.pageimage;
+    if (typeof file === 'string' && isPhoto(file)) return file;
+  }
+  return null;
 }
 
 function stripFilePrefix(fileName: string): string {
@@ -391,11 +498,20 @@ async function findWikimediaImage(
   const musicBrainzId =
     artist.musicBrainzId ?? (await findMusicBrainzId(artist.name, signal));
   throwIfCancelled(signal);
-  const wikidataId = musicBrainzId
-    ? await findWikidataId(musicBrainzId, signal)
-    : null;
+  if (!musicBrainzId) return null;
+  let wikidataId = await findWikidataId(musicBrainzId, signal);
+  let linkedFile: string | null = null;
+  if (!wikidataId) {
+    const links = await findMusicBrainzLinks(musicBrainzId, signal);
+    wikidataId = links.wikidataId;
+    linkedFile = links.file;
+  }
   throwIfCancelled(signal);
-  const found = wikidataId ? await findImageFile(wikidataId, signal) : null;
+  const found =
+    (wikidataId
+      ? ((await findImageFile(wikidataId, signal)) ??
+        (await findWikipediaImage(wikidataId, signal)))
+      : null) ?? linkedFile;
   if (!found) return null;
 
   const file = stripFilePrefix(found);
@@ -645,6 +761,7 @@ async function lookupArtistImage(
   const now = Date.now();
   index[artist.id] = {
     image: cached,
+    lookup: LOOKUP_VERSION,
     fetchedAt: now,
     lastSeenAt: now,
   };

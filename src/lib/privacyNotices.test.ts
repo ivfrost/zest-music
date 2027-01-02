@@ -33,7 +33,7 @@ describe('privacy notices', () => {
     expect(consentText).not.toMatch(/http/i);
     expect(consentText).not.toMatch(/IP address/i);
     expect(ARTIST_IMAGE_CONSENT_PARAGRAPHS.join(' ')).toBe(
-      'Zest Music will send artist names and MusicBrainz artist IDs from your library to online services to fetch portraits.',
+      'Zest Music will send artist names and MusicBrainz artist IDs from your library to MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons to find portraits.',
     );
     expect(ARTIST_IMAGE_CONSENT_PARAGRAPHS.length).toBeLessThanOrEqual(2);
   });
@@ -73,5 +73,24 @@ describe('privacy notices', () => {
     expect(warning).toContain('no password');
     expect(warning).toContain('cloud');
     expect(warning).toContain('Delete it');
+  });
+});
+
+describe('artist image privacy text', () => {
+  const consent = ARTIST_IMAGE_CONSENT_PARAGRAPHS.join(' ');
+  const notice = PRIVACY_SERVICE_NOTICES.find(
+    ({ id }) => id === 'artist-images',
+  );
+
+  it('names every service a lookup contacts', () => {
+    for (const service of [
+      'MusicBrainz',
+      'Wikidata',
+      'Wikipedia',
+      'Wikimedia Commons',
+    ]) {
+      expect(consent).toContain(service);
+      expect(notice?.service).toContain(service);
+    }
   });
 });
