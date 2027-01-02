@@ -1,5 +1,4 @@
 import { emitListeningEvent } from '@/audio/listeningEvents';
-import { BackupButtons } from '@/components/BackupButtons';
 import { CenteredDialog } from '@/components/CenteredDialog';
 import { PressableScale } from '@/components/PressableScale';
 import { Segment, SegmentGroup } from '@/components/SegmentedList';
@@ -102,8 +101,6 @@ export default function PrivacyScreen() {
                 <Text className="text-body-medium text-on-surface-variant">
                   {LISTENING_DATA_PRIVACY_TEXT}
                 </Text>
-
-                {storageAvailable ? <BackupButtons /> : null}
 
                 {storageAvailable ? (
                   <View className="mt-3 overflow-hidden rounded-md3-full">

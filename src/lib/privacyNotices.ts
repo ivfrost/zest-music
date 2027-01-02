@@ -25,7 +25,7 @@ export type PrivacyServiceNotice = {
 };
 
 export const LISTENING_DATA_PRIVACY_TEXT =
-  "Stored only on this device. Phone backups don't include it. To move it to a new phone, export a file.";
+  "Stored only on this device. Phone backups don't include it. To move it to a new phone, export a file from Settings.";
 
 export const EXPORT_WARNING_PARAGRAPHS = [
   'The file shows your Favorites, what you played and when.',

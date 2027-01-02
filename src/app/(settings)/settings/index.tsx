@@ -1,3 +1,4 @@
+import { BackupButtons } from '@/components/BackupButtons';
 import { ConsentDialog } from '@/components/ConsentDialog';
 import { FilterDropdown } from '@/components/FilterDropdown';
 import { HiddenRecommendations } from '@/components/HiddenRecommendations';
@@ -8,6 +9,7 @@ import { PressableScale } from '@/components/PressableScale';
 import RowSeparator from '@/components/RowSeparator';
 import { Segment, SegmentGroup } from '@/components/SegmentedList';
 import { SupportSection } from '@/components/SupportSection';
+import { isPrivateStorageAvailable } from '@/db/privateDb';
 import { ICON_SIZES } from '@/hooks/materialPalette';
 import { useListenBrainzStatus } from '@/hooks/useListenBrainz';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
@@ -372,6 +374,18 @@ export default function SettingsScreen() {
                 />
               </Segment>
             </SegmentGroup>
+
+            {isPrivateStorageAvailable() ? (
+              <SegmentGroup title="Your data">
+                <Segment className="p-4">
+                  <Text className="text-body-medium text-on-surface-variant">
+                    Save your Favorites and listening history to a file, or
+                    bring them back from one.
+                  </Text>
+                  <BackupButtons />
+                </Segment>
+              </SegmentGroup>
+            ) : null}
 
             <SegmentGroup title="Playback and display">
               <Segment className="p-4">
