@@ -51,6 +51,13 @@
     "test": "vitest run",
     "prepare": "husky"
   },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [".*"]
+      }
+    }
+  },
   "private": true,
   "devDependencies": {
     "@babel/plugin-transform-unicode-sets-regex": "^7.29.7",

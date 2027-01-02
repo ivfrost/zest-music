@@ -1,0 +1,1 @@
+Offline music player with lyrics, translation and similar-song queues

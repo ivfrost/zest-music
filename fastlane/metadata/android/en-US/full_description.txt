@@ -1,0 +1,27 @@
+Zest Music plays the files already on your phone. It learns what you play and skip, and builds queues of similar songs from your own library, with no network and no account.
+
+<b>Library</b>
+<ul>
+<li>Scans the folders you choose and never changes your files.</li>
+<li>Browse artists, albums, songs and playlists, with Recent and Most played views.</li>
+<li>Search that tolerates typos and accents.</li>
+<li>Playlists you can pin, reorder and give a cover.</li>
+</ul>
+
+<b>Playback</b>
+<ul>
+<li>Background playback with media controls.</li>
+<li>Swipe the cover to change songs. Hold the seek bar for fine seeking.</li>
+<li>Lyrics from .lrc files or tags. Timed lyrics follow the song.</li>
+</ul>
+
+<b>Optional online features</b>
+Each is off until you turn it on or ask for it:
+<ul>
+<li>Artist photos from MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons</li>
+<li>Synced lyrics from LRCLIB</li>
+<li>ListenBrainz scrobbling, recommendations and favorites import</li>
+<li>On-phone translation of titles and lyrics with Mozilla's engine. Languages are downloaded from Google Cloud Storage.</li>
+</ul>
+
+There are no ads, analytics or crash reporting. Material 3 Expressive design in light and dark.

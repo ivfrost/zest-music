@@ -1,0 +1,6 @@
+- More artist photos, through Wikipedia and MusicBrainz links
+- Export and Import moved to Settings, under Your data
+- Imported favorites wait for their songs
+- Shorter licenses screen
+- Fixed the Favorites star and Duplicate on empty playlists
+- PCRE2 updated to 10.50

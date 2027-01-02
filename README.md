@@ -77,6 +77,16 @@ The Privacy screen in Settings lists what each one sends. The ListenBrainz token
 - `react-native-audio-api` for playback, with a patch in `patches/`
 - `music-metadata` for tags, `zod` for validation, Vitest for tests
 
+## F-Droid build
+
+A release built only from source compiles the audio codecs first:
+
+```sh
+ANDROID_NDK=/path/to/ndk scripts/fdroid/build-codecs.sh /tmp/codecs node_modules/react-native-audio-api
+```
+
+The script needs CMake, and replaces the download of prebuilt libraries. `plugins/with-fdroid.js` and `package.json` make Gradle compile the Expo modules. The draft recipe is `scripts/fdroid/io.github.ivfrost.zestmusic.yml`.
+
 ## Playback
 
 The engine opens a song's SAF URI as a file descriptor and plays `/proc/self/fd/<fd>`. If a provider cannot give a playable descriptor, it plays a copy from the app cache.

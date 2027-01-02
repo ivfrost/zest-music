@@ -20,7 +20,12 @@
       },
       "package": "io.github.ivfrost.zestmusic",
       "versionCode": 4,
-      "permissions": ["android.permission.READ_MEDIA_AUDIO"]
+      "permissions": ["android.permission.READ_MEDIA_AUDIO"],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -54,6 +59,7 @@
         }
       ],
       "expo-image",
+      "./plugins/with-fdroid",
       [
         "expo-secure-store",
         {
