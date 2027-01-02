@@ -9,21 +9,31 @@ import NOTICES from '../../../../THIRD_PARTY_NOTICES.md';
 
 // The app's own license first, then everything it ships with.
 const SECTIONS = licenseSections(
-  `## Zest Music (GPL-3.0-or-later)\n\`\`\`\n${LICENSE}\n\`\`\`\n${NOTICES}`,
+  `### Zest Music (GPL-3.0-or-later)\n\`\`\`\n${LICENSE}\n\`\`\`\n${NOTICES}`,
 );
 
 function Row({ section }: { section: LicenseSection }) {
   const { colors, rippleColor } = useMaterialTheme();
   const [open, setOpen] = useState(false);
 
-  if (!section.body) {
+  if (section.header) {
     return (
-      <Text
-        accessibilityRole="header"
-        className="mt-4 mb-2 px-1 text-title-small font-semibold text-primary"
-      >
-        {section.title}
-      </Text>
+      <View className="mt-4 mb-2 px-1">
+        <Text
+          accessibilityRole="header"
+          className="text-title-small font-semibold text-primary"
+        >
+          {section.title}
+        </Text>
+        {section.body ? (
+          <Text
+            selectable
+            className="mt-1 text-body-small text-on-surface-variant"
+          >
+            {section.body}
+          </Text>
+        ) : null}
+      </View>
     );
   }
 
