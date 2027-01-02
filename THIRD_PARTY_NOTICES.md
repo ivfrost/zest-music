@@ -2,11 +2,9 @@
 
 Zest Music is licensed under GPL-3.0-or-later. The following code keeps its own license.
 
-## Translation engine
+## Tag reading
 
-Zest Music translates on the phone with the engine from [mozilla/translations](https://github.com/mozilla/translations). bergamot-translator is licensed under the Mozilla Public License 2.0, Marian under the MIT License, and PCRE2 under the BSD License. The source is the pinned submodule in `modules/translator/vendor/translations`, at commit [`69c16b73`](https://github.com/mozilla/translations/tree/69c16b73f5e907466799d79e14b8df2241479c41) with its submodules. Zest Music's own source is at <https://github.com/ivfrost/zest-music>. See [the module's notices](modules/translator/NOTICES.md).
-
-## jaudiotagger 3.0.1
+### jaudiotagger 3.0.1 (LGPL-2.1-or-later)
 
 Zest Music uses jaudiotagger to read audio tags on Android. Copyright (C) 2003-2010 Raphaël Slinckx, Christian Laireiter, JThink Ltd and the other authors named in its source. It is licensed under the GNU Lesser General Public License, version 2.1 or later. The full text of version 2.1 is below.
 
@@ -17,7 +15,7 @@ Zest Music changes the library. Since 1 January 2027 the build leaves out its `o
 
 You can use a modified version of jaudiotagger. Change the `jaudiotaggerUpstream` dependency in `modules/audio-tags/android/build.gradle` to your build of the library (and remove the `exclude` line to keep your own `utils.tree`), then build the app as the [README](README.md#run-locally) describes.
 
-## GNU Lesser General Public License, version 2.1
+**GNU Lesser General Public License, version 2.1**
 
 ```text
                   GNU LESSER GENERAL PUBLIC LICENSE
@@ -523,11 +521,11 @@ necessary.  Here is a sample; alter the names:
 That's all there is to it!
 ```
 
-## What the Android app contains
-
 The sections below cover the code in the arm64 APK beyond Zest Music itself. A component under a GPL-compatible license keeps that license. The license texts are copied from the component's source.
 
-## Translation engine components
+## Translation engine
+
+Zest Music translates on the phone with the engine from [mozilla/translations](https://github.com/mozilla/translations). bergamot-translator is licensed under the Mozilla Public License 2.0, Marian under the MIT License, and PCRE2 under the BSD License. The source is the pinned submodule in `modules/translator/vendor/translations`, at commit [`69c16b73`](https://github.com/mozilla/translations/tree/69c16b73f5e907466799d79e14b8df2241479c41) with its submodules. Zest Music's own source is at <https://github.com/ivfrost/zest-music>. See [the module's notices](modules/translator/NOTICES.md).
 
 `libzest_translator.so` is built from [mozilla/translations](https://github.com/mozilla/translations) at commit `69c16b73f5e907466799d79e14b8df2241479c41` and its submodules, plus PCRE2 10.39. The corresponding source is that commit. All of the following are linked into the library.
 

@@ -1,8 +1,9 @@
 export interface LicenseSection {
   id: string;
   title: string;
-  /** Empty for a title that only groups the sections after it. */
   body: string;
+  /** A title over the components after it, with the body as its caption. */
+  header: boolean;
 }
 
 /**
@@ -24,22 +25,38 @@ function readable(text: string): string {
     .replace(/^\n+|\s+$/g, '');
 }
 
-/** One section per Markdown heading. Headings inside code blocks are text. */
+/**
+ * Level 2 headings group the components, which have level 3 and deeper. Level 1
+ * is the file's own title. Headings inside code blocks are text. A header's
+ * tables are left out, since they repeat the components listed below it.
+ */
 export function licenseSections(markdown: string): LicenseSection[] {
-  const sections: { title: string; lines: string[] }[] = [];
+  const sections: { title: string; level: number; lines: string[] }[] = [];
   let fenced = false;
   for (const line of markdown.split('\n')) {
     if (line.startsWith('```')) {
       fenced = !fenced;
       continue;
     }
-    const heading = fenced ? null : /^#{1,6} (.*)$/.exec(line);
-    if (heading) sections.push({ title: heading[1] ?? '', lines: [] });
-    else sections.at(-1)?.lines.push(line);
+    const heading = fenced ? null : /^(#{1,6}) (.*)$/.exec(line);
+    if (heading) {
+      sections.push({
+        title: heading[2] ?? '',
+        level: heading[1]?.length ?? 1,
+        lines: [],
+      });
+    } else sections.at(-1)?.lines.push(line);
   }
-  return sections.map(({ title, lines }, index) => ({
-    id: String(index),
-    title: readable(title),
-    body: readable(lines.join('\n')),
-  }));
+  return sections
+    .filter(({ level }) => level > 1)
+    .map(({ title, level, lines }, index) => {
+      const header = level === 2;
+      const kept = header ? lines.filter(line => !line.startsWith('|')) : lines;
+      return {
+        id: String(index),
+        title: readable(title),
+        body: readable(kept.join('\n')),
+        header,
+      };
+    });
 }
