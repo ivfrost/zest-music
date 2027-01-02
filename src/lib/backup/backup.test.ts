@@ -7,9 +7,13 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   type Backup,
+  WAITING_FAVORITES_SCHEMA,
+  importMessage,
   parseBackup,
   planFavoriteRestore,
   readListening,
+  readWaitingFavorites,
+  restoreFavorites,
   restoreListening,
 } from './backup';
 
@@ -30,6 +34,7 @@ function setup() {
       skip_count INTEGER, last_played_at INTEGER, updated_at INTEGER
     );
     ${LISTENBRAINZ_SCHEMA}
+    ${WAITING_FAVORITES_SCHEMA}
   `);
   const db: SqlDatabase = {
     runSync: (sql, ...params) => sqlite.prepare(sql).run(...params),
@@ -130,6 +135,108 @@ describe('the backup file', () => {
       new Set(['One']),
     );
     expect(plan.add).toEqual([{ songId: 'Two', addedAt: 5 }]);
-    expect(plan.unmatched).toEqual(['Band – Gone']);
+    expect(plan.waiting).toEqual([favorite('Gone')]);
+  });
+});
+
+const favorite = (title: string) => ({
+  identityKey: `id-${title}`,
+  title,
+  artists: ['Band'],
+  recordingMbid: null,
+  addedAt: 5,
+});
+const song = (title: string) => ({
+  songId: title,
+  identityKey: `id-${title}`,
+  title,
+  artists: ['Band'],
+  recordingMbid: null,
+});
+
+describe('favorites that wait for their songs', () => {
+  function restore(db: SqlDatabase) {
+    const added: string[] = [];
+    return {
+      added,
+      run: (incoming: ReturnType<typeof favorite>[], library: string[]) =>
+        restoreFavorites(
+          db,
+          incoming,
+          library.map(song),
+          new Set(added),
+          async songId => {
+            added.push(songId);
+          },
+        ),
+    };
+  }
+
+  it('keeps them when imported into an empty library, then adds them', async () => {
+    const db = setup();
+    const { added, run } = restore(db);
+
+    expect(await run([favorite('One'), favorite('Two')], [])).toEqual({
+      added: 0,
+      waiting: 2,
+    });
+    expect(await run([], ['One'])).toEqual({ added: 1, waiting: 1 });
+    expect(added).toEqual(['One']);
+    expect(readWaitingFavorites(db)).toEqual([favorite('Two')]);
+  });
+
+  it('does not keep two copies after importing twice', async () => {
+    const db = setup();
+    const { run } = restore(db);
+
+    await run([favorite('One')], []);
+    expect(await run([favorite('One')], [])).toEqual({
+      added: 0,
+      waiting: 1,
+    });
+  });
+
+  it('keeps them waiting when adding fails', async () => {
+    const db = setup();
+    await restoreFavorites(
+      db,
+      [favorite('One')],
+      [],
+      new Set(),
+      async () => {},
+    );
+
+    await expect(
+      restoreFavorites(db, [], [song('One')], new Set(), async () => {
+        throw new Error('disk full');
+      }),
+    ).rejects.toThrow('disk full');
+    expect(readWaitingFavorites(db)).toEqual([favorite('One')]);
+  });
+});
+
+describe('the message after an import', () => {
+  it('reminds about the music folder when the library is empty', () => {
+    expect(
+      importMessage({ libraryEmpty: true, added: 0, plays: 12, waiting: 3 }),
+    ).toBe(
+      'Added 12 plays. Add your music folder next, and your 3 favorites will appear on their own.',
+    );
+    expect(
+      importMessage({ libraryEmpty: true, added: 0, plays: 1, waiting: 0 }),
+    ).toBe('Added 1 play. Add your music folder next.');
+  });
+
+  it('says what is still waiting', () => {
+    expect(
+      importMessage({ libraryEmpty: false, added: 2, plays: 0, waiting: 1 }),
+    ).toBe(
+      'Added 2 favorites and 0 plays. 1 favorite will be added when its song is found.',
+    );
+    expect(
+      importMessage({ libraryEmpty: false, added: 0, plays: 0, waiting: 0 }),
+    ).toBe(
+      'Everything in that file that matches your library is already here.',
+    );
   });
 });

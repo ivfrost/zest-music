@@ -1,3 +1,4 @@
+import { WAITING_FAVORITES_SCHEMA } from '@/lib/backup/backup';
 import { DISCOVER_SCHEMA } from '@/lib/discover/store';
 import { LISTENBRAINZ_SCHEMA } from '@/lib/listenbrainz/store';
 import { NAME_MATCH_SCHEMA } from '@/lib/names/store';
@@ -7,7 +8,7 @@ import { type SQLiteDatabase, openDatabaseSync } from 'expo-sqlite';
 import { getPrivateDirectory } from '../../modules/private-storage';
 
 const PRIVATE_DB_NAME = 'zestmusic-private';
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 let database: SQLiteDatabase | null = null;
 
@@ -77,6 +78,7 @@ export function getPrivateDatabase(): SQLiteDatabase {
     ${DISCOVER_SCHEMA}
     ${ENGLISH_TITLE_SCHEMA}
     ${NAME_MATCH_SCHEMA}
+    ${WAITING_FAVORITES_SCHEMA}
     PRAGMA user_version = ${SCHEMA_VERSION};
   `);
 

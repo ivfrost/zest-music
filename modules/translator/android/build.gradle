@@ -3,7 +3,7 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 
-// An unpacked PCRE2 10.39 source directory, for builds without network access.
+// An unpacked PCRE2 10.50 source directory, for builds without network access.
 def pcre2SourceDir = findProperty("zest.pcre2SourceDir") ?: System.getenv("ZEST_PCRE2_SOURCE_DIR")
 
 group = 'expo.modules.translator'

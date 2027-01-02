@@ -2,7 +2,7 @@
 
 The engine is [mozilla/translations](https://github.com/mozilla/translations),
 `inference/`, built from the pinned submodule in `vendor/translations`. The
-build also downloads PCRE2 10.39. All the components below are linked into
+build also downloads PCRE2 10.50. All the components below are linked into
 `libzest_translator.so`. Their license texts are in
 [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md#translation-engine-components).
 
@@ -12,7 +12,8 @@ build also downloads PCRE2 10.39. All the components below are linked into
 | Marian | MIT | 2016 Marcin Junczys-Dowmunt, the University of Edinburgh, Adam Mickiewicz University |
 | Intel contributions to Marian | MIT | 2017-2018 Intel Corporation |
 | ssplit-cpp | Apache-2.0 | 2019 University of Edinburgh |
-| PCRE2, with sljit | BSD | 1997-2021 University of Cambridge; 2009-2021 Zoltan Herczeg |
+| PCRE2 | BSD-3-Clause with PCRE2 exception | 1997-2007 University of Cambridge; 2007-2024 Philip Hazel; 2010-2024 Zoltan Herczeg |
+| sljit, in PCRE2 | BSD-2-Clause | Zoltan Herczeg |
 | SentencePiece | Apache-2.0 | 2016 Google Inc. |
 | Abseil parts | Apache-2.0 | 2017 The Abseil Authors |
 | protobuf-lite | BSD-3-Clause | 2008 Google Inc. |

@@ -8,6 +8,7 @@ import { SimilarQueueSync } from '@/audio/SimilarQueueSync';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import {
   type SQLiteDatabase,
@@ -22,8 +23,10 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import migrations from '../../drizzle/migrations';
 import './global.css';
+import { WaitingFavoritesSync } from '@/components/WaitingFavoritesSync';
 import { MusicLocationsProvider } from '@/context/MusicLocationContext';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
+import { SYMBOL_FONTS } from '@/lib/symbolWeights';
 import { spacing } from '@/theme';
 
 const DB_NAME = 'zestmusic';
@@ -53,6 +56,8 @@ export default function RootLayout() {
       journal: { entries: [] },
     },
   );
+
+  const [fontsLoaded, fontError] = useFonts(SYMBOL_FONTS);
 
   // Keeps the native window behind React in step with the theme, including dark mode.
   useEffect(() => {
@@ -86,7 +91,7 @@ export default function RootLayout() {
     );
   }
 
-  if (!dbMigrateSuccess) {
+  if (!dbMigrateSuccess || (!fontsLoaded && !fontError)) {
     return (
       <View
         style={{
@@ -118,6 +123,7 @@ export default function RootLayout() {
                 <LyricsDownloadSync />
                 <ListenBrainzSync />
                 <SimilarQueueSync />
+                <WaitingFavoritesSync />
                 <PlaybackNotificationSync />
                 <StatusBar style="auto" />
                 {/* Keeps the Material palette available to every route. */}

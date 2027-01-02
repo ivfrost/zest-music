@@ -109,7 +109,7 @@ Queue, shuffle order, repeat mode and position are saved and restored after a re
 
 You need Node, the Android SDK and the Android NDK. Expo Go does not run this app.
 
-The translation engine is a Git submodule, and the commands below fetch it. The first build of the engine also downloads the PCRE2 source and checks its hash. To build without that download, set `ZEST_PCRE2_SOURCE_DIR` to an unpacked copy of PCRE2 10.39.
+The translation engine is a Git submodule, and the commands below fetch it. The first build of the engine also downloads the PCRE2 source and checks its hash. To build without that download, set `ZEST_PCRE2_SOURCE_DIR` to an unpacked copy of PCRE2 10.50.
 
 ```bash
 git clone https://github.com/ivfrost/zest-music.git
@@ -130,7 +130,7 @@ Releases follow [Semantic Versioning](https://semver.org/) and use `vMAJOR.MINOR
 3. Run `npx expo prebuild --platform android --no-install` and `./gradlew assembleRelease`. Attach `android/app/build/outputs/apk/release/app-release.apk`, `LICENSE` and `THIRD_PARTY_NOTICES.md` to the GitHub release.
 4. Push the exact commit you built and tag it. GitHub's source archives leave out the submodules, so say in the release notes where the rest of the source is:
    - the [translation engine](https://github.com/mozilla/translations/tree/69c16b73f5e907466799d79e14b8df2241479c41) and its `inference` submodules
-   - [PCRE2 10.39](https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.39)
+   - [PCRE2 10.50](https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.50)
    - the [audio codec libraries](https://github.com/software-mansion-labs/rn-audio-libs/tree/v4.0.0)
    - the [jaudiotagger 3.0.1 sources](https://repo1.maven.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar)
 

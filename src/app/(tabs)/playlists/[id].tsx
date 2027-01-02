@@ -303,9 +303,9 @@ export default function PlaylistDetailScreen() {
     ...(hasSongs
       ? ['Play all next', 'Add all to queue', 'Add all to playlist']
       : []),
-    ...(playlist?.isFavorites
-      ? ['Duplicate playlist']
-      : ['Rename playlist', 'Duplicate playlist', 'Delete playlist']),
+    ...(playlist?.isFavorites ? [] : ['Rename playlist']),
+    ...(hasSongs ? ['Duplicate playlist'] : []),
+    ...(playlist?.isFavorites ? [] : ['Delete playlist']),
   ];
 
   const confirmDeletePlaylist = () => {
@@ -385,20 +385,22 @@ export default function PlaylistDetailScreen() {
       <Stack.Screen
         options={{
           title: '',
-          headerRight: playlist
-            ? () => (
-                <IconButton
-                  icon={{
-                    ios: 'ellipsis',
-                    android: 'more_vert',
-                    web: 'more_vert',
-                  }}
-                  accessibilityLabel="Playlist actions"
-                  tintColor={colors.onBackground}
-                  onPress={() => setMenuOpen(true)}
-                />
-              )
-            : undefined,
+          // An empty Favorites has nothing to offer in the menu.
+          headerRight:
+            playlistMenuOptions.length && playlist
+              ? () => (
+                  <IconButton
+                    icon={{
+                      ios: 'ellipsis',
+                      android: 'more_vert',
+                      web: 'more_vert',
+                    }}
+                    accessibilityLabel="Playlist actions"
+                    tintColor={colors.onBackground}
+                    onPress={() => setMenuOpen(true)}
+                  />
+                )
+              : undefined,
         }}
       />
 

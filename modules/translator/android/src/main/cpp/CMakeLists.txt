@@ -19,13 +19,13 @@ set(GIT_SUBMODULE OFF CACHE BOOL "")
 # The engine would download PCRE2 without checking it, so it is built here and
 # handed to the engine as a ready library. The hash is of the release tarball,
 # whose signature was checked with the PCRE2 release key
-# 45F68D54BBE23FB3039B46E59766E084FB0F43D8.
+# A95536204A3BB489715231282A98E77EB6F24CA8, listed in PCRE2's SECURITY.md.
 # To build without a download, set FETCHCONTENT_SOURCE_DIR_PCRE2 to an unpacked
 # copy of the source. CMake does not check the hash of that copy.
 include(FetchContent)
 FetchContent_Declare(pcre2
-  URL https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.39/pcre2-10.39.tar.gz
-  URL_HASH SHA256=0781bd2536ef5279b1943471fdcdbd9961a2845e1d2c9ad849b9bd98ba1a9bd4)
+  URL https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.50/pcre2-10.50.tar.gz
+  URL_HASH SHA256=6b82c13aec938cc8187e31d067277160ebd2262524c3ecd2dbf392511d623e4d)
 set(PCRE2_SUPPORT_JIT ON CACHE BOOL "")
 set(PCRE2_STATIC_PIC ON CACHE BOOL "")
 set(PCRE2_BUILD_PCRE2GREP OFF CACHE BOOL "")
@@ -33,7 +33,7 @@ set(PCRE2_BUILD_TESTS OFF CACHE BOOL "")
 FetchContent_MakeAvailable(pcre2)
 set(SSPLIT_USE_INTERNAL_PCRE2 OFF CACHE BOOL "" FORCE)
 set(PCRE2_LIBRARIES pcre2-8-static CACHE INTERNAL "")
-set(PCRE2_INCLUDE_DIRS ${pcre2_BINARY_DIR} CACHE INTERNAL "")
+set(PCRE2_INCLUDE_DIRS ${pcre2_BINARY_DIR}/interface CACHE INTERNAL "")
 
 # The engine finds its git history by a path that is wrong inside a submodule.
 # It is only used to stamp a revision, so drop the dependency on it.

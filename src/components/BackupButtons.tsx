@@ -1,17 +1,19 @@
 import { ConsentDialog } from '@/components/ConsentDialog';
 import { PressableScale } from '@/components/PressableScale';
-import { addSongToPlaylist } from '@/db/library';
 import { getPrivateDatabase } from '@/db/privateDb';
 import * as schema from '@/db/schema';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useMaterialTheme } from '@/hooks/useMaterialTheme';
 import useMusicLocations from '@/hooks/useMusicLocation';
 import { useLibraryDatabase } from '@/hooks/usePlaylists';
+import { useRestoreFavorites } from '@/hooks/useRestoreFavorites';
 import {
   type Backup,
+  count,
+  importMessage,
   parseBackup,
-  planFavoriteRestore,
   readListening,
+  readWaitingFavorites,
   restoreListening,
 } from '@/lib/backup/backup';
 import { resetSessionPlayStats } from '@/lib/playStats';
@@ -21,26 +23,15 @@ import { Directory, File } from 'expo-file-system';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
 /** Saves Favorites and listening data to a file, and reads it back. */
 export function BackupButtons() {
   const db = useLibraryDatabase();
-  const { songs, artistNameById, reloadLibrary } = useMusicLocations();
-  const { playlistId, songIds } = useFavorites();
+  const { reloadLibrary } = useMusicLocations();
+  const { library, playlistId, restore: addFavorites } = useRestoreFavorites();
   const { rippleColor } = useMaterialTheme();
   const [warning, setWarning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-
-  const library = () =>
-    songs.map(song => ({
-      songId: song.id,
-      identityKey: song.identityKey ?? null,
-      title: song.title,
-      artists: song.artistIds.flatMap(id => artistNameById.get(id) ?? []),
-      recordingMbid: song.musicBrainzRecordingId ?? null,
-    }));
 
   /** Cancelling a system picker is not a failure. */
   const run = async (work: () => Promise<string | null>, failed: string) => {
@@ -70,13 +61,15 @@ export function BackupButtons() {
         app: 'zest-music',
         version: 1,
         exportedAt: Date.now(),
-        favorites: library()
+        // Waiting favorites go too, so saving again does not drop them.
+        favorites: library
           .filter(song => addedAt.has(song.songId))
           .map(({ songId, artists, ...song }) => ({
             ...song,
             artists: [...artists],
             addedAt: addedAt.get(songId) ?? null,
-          })),
+          }))
+          .concat(readWaitingFavorites(getPrivateDatabase())),
         ...readListening(getPrivateDatabase()),
       };
       const day = new Date().toISOString().slice(0, 10);
@@ -97,19 +90,15 @@ export function BackupButtons() {
       if (!playlistId) return 'Favorites are not ready. Try again.';
 
       const plays = restoreListening(getPrivateDatabase(), backup);
-      const plan = planFavoriteRestore(backup.favorites, library(), songIds);
-      for (const { songId, addedAt } of plan.add) {
-        await addSongToPlaylist(db, songId, playlistId, addedAt ?? Date.now());
-      }
+      const { added, waiting } = await addFavorites(backup.favorites);
       resetSessionPlayStats();
       await reloadLibrary();
-      const missing =
-        plan.unmatched.length > 0
-          ? ` Not in your library: ${count(plan.unmatched.length, 'favorite')}. Add the songs and import again.`
-          : '';
-      return plan.add.length === 0 && plays === 0
-        ? `Everything in that file that matches your library is already here.${missing}`
-        : `Added ${count(plan.add.length, 'favorite')} and ${count(plays, 'play')}.${missing}`;
+      return importMessage({
+        libraryEmpty: library.length === 0,
+        added,
+        plays,
+        waiting,
+      });
     }, 'Could not import the file.');
 
   const button = (label: string, onPress: () => void) => (

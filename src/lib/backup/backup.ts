@@ -57,6 +57,54 @@ const PLAY_COLUMNS = Object.keys(PlaySchema.shape) as (keyof z.infer<
   typeof PlaySchema
 >)[];
 
+/** Imported favorites whose songs are not in the library yet. */
+export const WAITING_FAVORITES_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS waiting_favorites (
+    key TEXT PRIMARY KEY NOT NULL,
+    data TEXT NOT NULL
+  );
+`;
+
+const favoriteKey = (favorite: BackupFavorite) =>
+  favorite.identityKey ?? JSON.stringify([favorite.title, favorite.artists]);
+
+export function readWaitingFavorites(db: SqlDatabase): BackupFavorite[] {
+  return db
+    .getAllSync<{ data: string }>('SELECT data FROM waiting_favorites')
+    .map(row => FavoriteSchema.parse(JSON.parse(row.data)));
+}
+
+/**
+ * Removes only what was handled, so that an import running at the same time
+ * as a scan does not lose what it has just stored.
+ */
+function saveWaitingFavorites(
+  db: SqlDatabase,
+  handled: readonly BackupFavorite[],
+  waiting: readonly BackupFavorite[],
+) {
+  const keep = new Set(waiting.map(favoriteKey));
+  db.runSync('BEGIN');
+  try {
+    for (const favorite of handled) {
+      const key = favoriteKey(favorite);
+      if (keep.has(key)) continue;
+      db.runSync('DELETE FROM waiting_favorites WHERE key = ?', key);
+    }
+    for (const favorite of waiting) {
+      db.runSync(
+        'INSERT OR REPLACE INTO waiting_favorites (key, data) VALUES (?, ?)',
+        favoriteKey(favorite),
+        JSON.stringify(favorite),
+      );
+    }
+    db.runSync('COMMIT');
+  } catch (error) {
+    db.runSync('ROLLBACK');
+    throw error;
+  }
+}
+
 export function readListening(
   db: SqlDatabase,
 ): Pick<Backup, 'plays' | 'stats'> {
@@ -143,12 +191,15 @@ export type LibrarySong = {
   recordingMbid: string | null;
 };
 
-/** Which backed-up favorites are in the library and not yet in Favorites. */
+/** Splits favorites into those to add now and those to keep for later. */
 export function planFavoriteRestore(
   favorites: readonly BackupFavorite[],
   library: readonly LibrarySong[],
   favorited: ReadonlySet<string>,
-): { add: { songId: string; addedAt: number | null }[]; unmatched: string[] } {
+): {
+  add: { songId: string; addedAt: number | null }[];
+  waiting: BackupFavorite[];
+} {
   const byIdentity = new Map(
     library.flatMap(song =>
       song.identityKey ? [[song.identityKey, song.songId] as const] : [],
@@ -156,7 +207,7 @@ export function planFavoriteRestore(
   );
   const find = createMatcher(library);
   const add: { songId: string; addedAt: number | null }[] = [];
-  const unmatched: string[] = [];
+  const waiting = new Map<string, BackupFavorite>();
   const seen = new Set(favorited);
 
   const oldestFirst = [...favorites].sort(
@@ -172,12 +223,57 @@ export function planFavoriteRestore(
         firstArtist: favorite.artists[0] ?? null,
       });
     if (!songId) {
-      unmatched.push(`${favorite.artists.join(', ')} – ${favorite.title}`);
+      waiting.set(favoriteKey(favorite), favorite);
       continue;
     }
     if (seen.has(songId)) continue;
     seen.add(songId);
     add.push({ songId, addedAt: favorite.addedAt });
   }
-  return { add, unmatched };
+  return { add, waiting: [...waiting.values()] };
+}
+
+/**
+ * Adds what the library has, from these favorites and those already waiting,
+ * and keeps the rest for after a later scan. Nothing stops waiting until every
+ * addition has succeeded.
+ */
+export async function restoreFavorites(
+  db: SqlDatabase,
+  incoming: readonly BackupFavorite[],
+  library: readonly LibrarySong[],
+  favorited: ReadonlySet<string>,
+  add: (songId: string, addedAt: number | null) => Promise<unknown>,
+): Promise<{ added: number; waiting: number }> {
+  const favorites = [...readWaitingFavorites(db), ...incoming];
+  if (favorites.length === 0) return { added: 0, waiting: 0 };
+  const plan = planFavoriteRestore(favorites, library, favorited);
+  for (const { songId, addedAt } of plan.add) await add(songId, addedAt);
+  saveWaitingFavorites(db, favorites, plan.waiting);
+  return { added: plan.add.length, waiting: plan.waiting.length };
+}
+
+export const count = (n: number, one: string) =>
+  `${n} ${one}${n === 1 ? '' : 's'}`;
+
+export function importMessage(result: {
+  libraryEmpty: boolean;
+  added: number;
+  plays: number;
+  waiting: number;
+}): string {
+  const { added, plays, waiting } = result;
+  if (result.libraryEmpty) {
+    const reminder = waiting
+      ? `Add your music folder next, and your ${count(waiting, 'favorite')} will appear on their own.`
+      : 'Add your music folder next.';
+    return `Added ${count(plays, 'play')}. ${reminder}`;
+  }
+  const done =
+    added === 0 && plays === 0
+      ? 'Everything in that file that matches your library is already here.'
+      : `Added ${count(added, 'favorite')} and ${count(plays, 'play')}.`;
+  if (!waiting) return done;
+  const song = waiting === 1 ? 'its song is' : 'their songs are';
+  return `${done} ${count(waiting, 'favorite')} will be added when ${song} found.`;
 }
