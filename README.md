@@ -59,7 +59,7 @@ Each of these needs a network connection and works on its own. Nothing is sent u
 
 | Feature | Service | What it does |
 | --- | --- | --- |
-| Artist images | MusicBrainz, Wikidata, Wikimedia Commons | Finds artist pictures and who made them. |
+| Artist images | MusicBrainz, Wikidata, Wikipedia, Wikimedia Commons | Finds artist pictures and who made them. |
 | Lyrics download | LRCLIB | Finds synced lyrics for songs without them. |
 | Translation languages | Google Cloud Storage | Downloads the Mozilla model for a language when you tap Download. |
 | English titles and names | MusicBrainz | Finds published titles and names, and the language of a song's lyrics from its recording ID. Lyric text is not sent. Off until you agree, and you can turn it off in Settings. |

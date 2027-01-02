@@ -10,10 +10,12 @@ vi.mock('@/lib/preferences', () => ({
   subscribeToPreferences: () => () => {},
 }));
 
+const stored = vi.hoisted(() => ({ cache: null as string | null }));
+
 vi.mock('@/lib/storage', () => ({
   STORAGE_KEYS: { artistImages: '@test/artistImages' },
   storage: {
-    getItem: async () => null,
+    getItem: async () => stored.cache,
     setItem: async () => {},
   },
 }));
@@ -26,7 +28,9 @@ vi.mock('expo-file-system', () => ({
     create() {}
   },
   File: class {
+    static async downloadFileAsync() {}
     exists = false;
+    uri = 'file:///document/picture.jpg';
     delete() {}
     move() {}
   },
@@ -79,5 +83,160 @@ describe('artist image network gate', () => {
 
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+});
+
+type Claim = { rank: string; file: string };
+
+/** Answers Wikidata, Wikipedia and Commons the way the lookup asks for them. */
+function fakeWikimedia({
+  claims = [],
+  wikis = {},
+  musicBrainzLinks,
+}: {
+  claims?: Claim[];
+  wikis?: Record<string, string>;
+  /** Set when Wikidata does not know the artist's MusicBrainz id. */
+  musicBrainzLinks?: { type: string; url: string }[];
+}) {
+  return vi.fn(async (input: string) => {
+    const url = new URL(input);
+    const action = url.searchParams.get('action');
+    const json = (body: unknown) => new Response(JSON.stringify(body));
+
+    if (url.searchParams.get('list') === 'search') {
+      const search = musicBrainzLinks ? [] : [{ title: 'Q1' }];
+      return json({ query: { search } });
+    }
+    if (url.searchParams.get('inc') === 'url-rels') {
+      return json({
+        relations: musicBrainzLinks?.map(({ type, url: resource }) => ({
+          type,
+          url: { resource },
+        })),
+      });
+    }
+    if (action === 'wbgetclaims') {
+      return json({
+        claims: {
+          P18: claims.map(({ rank, file }) => ({
+            rank,
+            mainsnak: { datavalue: { value: file } },
+          })),
+        },
+      });
+    }
+    if (action === 'wbgetentities') {
+      const sitelinks = Object.fromEntries(
+        Object.keys(wikis).map(site => [site, { title: 'Band' }]),
+      );
+      return json({ entities: { Q1: { sitelinks } } });
+    }
+    if (url.hostname.endsWith('.wikipedia.org')) {
+      const site = `${url.hostname.split('.')[0]}wiki`;
+      return json({ query: { pages: [{ pageimage: wikis[site] }] } });
+    }
+    const file = url.searchParams.get('titles')?.replace('File:', '');
+    return json({
+      query: {
+        pages: [
+          {
+            imageinfo: [
+              {
+                descriptionurl: `https://commons.wikimedia.org/wiki/File:${file}`,
+                extmetadata: { LicenseShortName: { value: 'CC0' } },
+              },
+            ],
+          },
+        ],
+      },
+    });
+  });
+}
+
+describe('choosing an artist photo', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    stored.cache = null;
+    preferences.artistImages = 'wikimedia';
+    vi.unstubAllGlobals();
+  });
+
+  async function pictureFor(wikimedia: Parameters<typeof fakeWikimedia>[0]) {
+    vi.stubGlobal('fetch', fakeWikimedia(wikimedia));
+    const { fetchArtistImage } = await import('@/lib/artistImages');
+    const image = await fetchArtistImage({
+      id: 'band',
+      name: 'Band',
+      musicBrainzId: 'mbid',
+    });
+    return image?.credit.page.split('File:')[1] ?? null;
+  }
+
+  it('takes the preferred Wikidata photo over the first one', async () => {
+    await expect(
+      pictureFor({
+        claims: [
+          { rank: 'normal', file: 'Old.jpg' },
+          { rank: 'preferred', file: 'Current.jpg' },
+        ],
+      }),
+    ).resolves.toBe('Current.jpg');
+  });
+
+  it('falls back to the free Wikipedia photo, English first', async () => {
+    await expect(
+      pictureFor({ wikis: { dewiki: 'German.jpg', enwiki: 'English.jpg' } }),
+    ).resolves.toBe('English.jpg');
+  });
+
+  it('skips a Wikipedia logo or signature', async () => {
+    await expect(
+      pictureFor({
+        wikis: {
+          enwiki: 'Band_sig.svg',
+          ptwiki: 'Band_(duo)_logo.jpg',
+          dewiki: 'Band_live.jpg',
+        },
+      }),
+    ).resolves.toBe('Band_live.jpg');
+  });
+
+  it('follows the MusicBrainz link to Wikidata', async () => {
+    await expect(
+      pictureFor({
+        musicBrainzLinks: [
+          { type: 'wikidata', url: 'https://www.wikidata.org/wiki/Q1' },
+        ],
+        claims: [{ rank: 'normal', file: 'Linked.jpg' }],
+      }),
+    ).resolves.toBe('Linked.jpg');
+  });
+
+  it('takes the Commons photo MusicBrainz links to', async () => {
+    await expect(
+      pictureFor({
+        musicBrainzLinks: [
+          {
+            type: 'image',
+            url: 'https://commons.wikimedia.org/wiki/File:Caf%C3%A9_band.jpg',
+          },
+        ],
+      }),
+    ).resolves.toBe('Café_band.jpg');
+  });
+
+  it('looks again for an artist an older version found nothing for', async () => {
+    const now = Date.now();
+    stored.cache = JSON.stringify({
+      band: { image: null, fetchedAt: now, lastSeenAt: now },
+    });
+    const { readCachedArtistImages } = await import('@/lib/artistImages');
+
+    const cached = await readCachedArtistImages([
+      { id: 'band', name: 'Band', musicBrainzId: null },
+    ]);
+
+    expect(cached.has('band')).toBe(false);
   });
 });

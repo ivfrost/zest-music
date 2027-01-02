@@ -1,5 +1,5 @@
 export const ARTIST_IMAGE_CONSENT_PARAGRAPHS = [
-  'Zest Music will send artist names and MusicBrainz artist IDs from your library to online services to fetch portraits.',
+  'Zest Music will send artist names and MusicBrainz artist IDs from your library to MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons to find portraits.',
 ] as const;
 
 export const LISTENBRAINZ_CONSENT_PARAGRAPHS = [
@@ -38,8 +38,8 @@ export const PRIVACY_SERVICE_NOTICES: readonly PrivacyServiceNotice[] = [
     id: 'artist-images',
     title: 'Artist images',
     trigger: 'Off until you turn it on.',
-    service: 'MusicBrainz, Wikidata and Wikimedia',
-    sent: 'Artist names and IDs, to find their pictures.',
+    service: 'MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons',
+    sent: 'Artist names and IDs, and the article and picture names found for them, to fetch their pictures.',
   },
   {
     id: 'external-search',
