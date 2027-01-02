@@ -69,7 +69,7 @@ export function LyricsSettings() {
             Download synced lyrics
           </Text>
           <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-            {enabled ? describe(state) : 'Off by default. Uses LRCLIB.'}
+            {enabled ? describe(state) : 'Downloads synced lyrics from LRCLIB.'}
           </Text>
         </View>
         <MaterialSwitch

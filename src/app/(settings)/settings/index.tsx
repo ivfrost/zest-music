@@ -526,7 +526,8 @@ export default function SettingsScreen() {
                     Show artist images
                   </Text>
                   <Text className="mt-0.5 text-body-medium text-on-surface-variant">
-                    Off by default. Looks up portraits online.
+                    Looks up portraits online. A large library takes a while to
+                    fill in.
                   </Text>
                 </View>
                 <MaterialSwitch

@@ -240,3 +240,65 @@ describe('choosing an artist photo', () => {
     expect(cached.has('band')).toBe(false);
   });
 });
+
+describe('a busy service', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    vi.unstubAllGlobals();
+    stored.cache = null;
+    preferences.artistImages = 'wikimedia';
+  });
+
+  const band = { id: 'band', name: 'Band', musicBrainzId: 'mbid' };
+
+  /** Turns the first `busy` requests away, then answers. */
+  function busyFor(busy: number) {
+    const answer = fakeWikimedia({
+      claims: [{ rank: 'normal', file: 'Band.jpg' }],
+    });
+    let calls = 0;
+    const fetchMock = vi.fn(async (url: string) =>
+      calls++ < busy ? new Response('', { status: 503 }) : answer(url),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('tries the same artist again after a pause', async () => {
+    // Two turned away: the request and its one quick retry.
+    busyFor(2);
+    const images = await import('@/lib/artistImages');
+
+    const found = images.fetchArtistImageWhenFree(band, () => false);
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    await expect(found).resolves.toMatchObject({ kind: 'local' });
+    vi.useRealTimers();
+  });
+
+  it('waits twice as long each time it is turned away', async () => {
+    const images = await import('@/lib/artistImages');
+    const busy = new Error('Request failed with status 503');
+
+    images.noteFetchFailure(busy);
+    expect(images.fetchPauseRemaining()).toBe(30_000);
+    images.noteFetchFailure(busy);
+    expect(images.fetchPauseRemaining()).toBe(60_000);
+    vi.useRealTimers();
+  });
+
+  it('gives up after a few tries', async () => {
+    const fetchMock = busyFor(Number.POSITIVE_INFINITY);
+    const images = await import('@/lib/artistImages');
+
+    const failed = expect(
+      images.fetchArtistImageWhenFree(band, () => false),
+    ).rejects.toThrow('503');
+    await vi.advanceTimersByTimeAsync(3_600_000);
+
+    await failed;
+    expect(fetchMock).toHaveBeenCalledTimes(8);
+    vi.useRealTimers();
+  });
+});

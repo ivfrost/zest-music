@@ -1,8 +1,8 @@
 import {
   type ArtistImage,
-  fetchArtistImage,
+  fetchArtistImageWhenFree,
+  fetchPauseRemaining,
   isArtistImageCancellation,
-  isFetchingPaused,
   noteFetchFailure,
   readCachedArtistImages,
   readOfflineCachedArtistImages,
@@ -25,9 +25,12 @@ export function useArtistImages(
   const [images, setImages] = useState<ReadonlyMap<string, ArtistImage | null>>(
     new Map(),
   );
+  // Bumped after a pause, so a stopped round starts again without a scroll.
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    let wake: ReturnType<typeof setTimeout> | undefined;
 
     if (source === 'off') {
       void (async () => {
@@ -53,22 +56,23 @@ export function useArtistImages(
         if (cancelled) return;
         // Only rows on screen ask the network and decode artwork.
         if (visible && !visible.has(artist.id)) continue;
-        if (
-          isFetchingPaused() ||
-          cached.has(artist.id) ||
-          failed.has(artist.id)
-        ) {
-          if (isFetchingPaused()) break;
-          continue;
-        }
+        if (cached.has(artist.id) || failed.has(artist.id)) continue;
 
         try {
-          const url = await fetchArtistImage(artist);
+          const url = await fetchArtistImageWhenFree(artist, () => cancelled);
           if (cancelled) return;
           setImages(previous => new Map(previous).set(artist.id, url));
         } catch (error) {
           if (cancelled || isArtistImageCancellation(error)) return;
-          if (noteFetchFailure(error)) break;
+          if (noteFetchFailure(error)) {
+            const pause = fetchPauseRemaining();
+            console.warn('[ArtistImages] Paused', {
+              seconds: Math.round(pause / 1000),
+              error: String(error),
+            });
+            wake = setTimeout(() => setRound(value => value + 1), pause);
+            break;
+          }
           if (failed.has(artist.id)) continue;
           failed.add(artist.id);
           console.warn('[ArtistImages] Lookup failed', { error });
@@ -82,8 +86,9 @@ export function useArtistImages(
 
     return () => {
       cancelled = true;
+      clearTimeout(wake);
     };
-  }, [artists, source, visible]);
+  }, [artists, source, visible, round]);
 
   return useMemo(() => {
     if (source === 'off') {

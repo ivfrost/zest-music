@@ -46,10 +46,14 @@ const RETRY_DELAY_MS = 2_000;
 const OFFLINE_RETRY_MS = 30_000;
 /** Wikimedia rate-limits bursts of image requests, so downloads are spaced out. */
 const DOWNLOAD_INTERVAL_MS = 500;
-/** A 429 means the quota tripped. Pause instead of logging a warning per artist. */
-const THROTTLE_RETRY_MS = 60_000;
+/** A busy answer (429 or 503) pauses lookups, twice as long each time. */
+const BUSY_PAUSE_MS = 30_000;
+const MAX_BUSY_PAUSE_MS = 8 * 60_000;
+/** Tries for one artist before leaving it for later. */
+const BUSY_TRIES = 4;
 
 let pausedUntil = 0;
+let busyInARow = 0;
 
 class ArtistImageRequestCancelled extends Error {
   constructor() {
@@ -131,13 +135,23 @@ export function isFetchingPaused(): boolean {
   return Date.now() < pausedUntil;
 }
 
+export function fetchPauseRemaining(): number {
+  return Math.max(0, pausedUntil - Date.now());
+}
+
+function isBusyError(error: unknown): boolean {
+  return /status:? (429|503)|Too Many Requests/i.test(errorText(error));
+}
+
 /**
- * Starts a cooldown after a network error or an HTTP 429. Returns true when the
- * caller should stop fetching, so bursts fail once instead of per artist.
+ * Starts a cooldown after a network error or a busy answer. Returns true when
+ * the caller should stop fetching, so bursts fail once instead of per artist.
  */
 export function noteFetchFailure(error: unknown): boolean {
-  if (/status:? 429|Too Many Requests/i.test(errorText(error))) {
-    pausedUntil = Date.now() + THROTTLE_RETRY_MS;
+  if (isBusyError(error)) {
+    const pause = Math.min(BUSY_PAUSE_MS * 2 ** busyInARow, MAX_BUSY_PAUSE_MS);
+    busyInARow += 1;
+    pausedUntil = Date.now() + pause;
     return true;
   }
   if (!isNetworkError(error)) return false;
@@ -738,6 +752,25 @@ export function fetchArtistImage(
   });
   lookups.set(artist.id, lookup);
   return lookup;
+}
+
+/** Waits out any pause, and tries again while the services are busy. */
+export async function fetchArtistImageWhenFree(
+  artist: ArtistIdentity,
+  isCancelled: () => boolean,
+): Promise<ArtistImage | null> {
+  for (let attempt = 1; ; attempt += 1) {
+    await sleepFor(fetchPauseRemaining());
+    if (isCancelled()) throw new ArtistImageRequestCancelled();
+    try {
+      const image = await fetchArtistImage(artist);
+      busyInARow = 0;
+      return image;
+    } catch (error) {
+      if (!isBusyError(error) || attempt === BUSY_TRIES) throw error;
+      noteFetchFailure(error);
+    }
+  }
 }
 
 async function lookupArtistImage(

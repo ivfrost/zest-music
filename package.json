@@ -1,6 +1,6 @@
 {
   "name": "zest-music",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.0.27",

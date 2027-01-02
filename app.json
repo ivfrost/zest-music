@@ -2,14 +2,14 @@
   "expo": {
     "name": "Zest Music",
     "slug": "zest-music",
-    "version": "2.0.1",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "io.github.ivfrost.zestmusic",
-      "buildNumber": "3"
+      "buildNumber": "4"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +19,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "io.github.ivfrost.zestmusic",
-      "versionCode": 3,
+      "versionCode": 4,
       "permissions": ["android.permission.READ_MEDIA_AUDIO"]
     },
     "web": {
